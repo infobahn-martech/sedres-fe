@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import PropTypes from "prop-types";
-import { FiFilePlus } from "react-icons/fi";
+import { FiFilePlus, FiPrinter } from "react-icons/fi";
 import DOMPurify from "dompurify";
 import groService from "@/services/groService";
 import vesselService from "@/services/vesselService";
@@ -605,6 +605,9 @@ export default function CrewImmigrationFormView({
     onPrint({ batchName: activeBatch, entryHtml: htmlOf("entry"), returnHtml: htmlOf("return") });
   };
 
+  // Label only: a generated batch offers "Print", otherwise "Generate" (same action either way).
+  const actionLabel = generatedBatch ? "Print" : "Generate";
+
   const printControls =
     onPrint && activeBatch ? (
       <div className="gro-crew-imm-print-actions">
@@ -617,17 +620,19 @@ export default function CrewImmigrationFormView({
           title={
             crew.length === 0
               ? "No crew in this batch"
-              : `Generate ${letterLabel.toLowerCase()} for ${activeBatch} (${crew.length} crew) as one PDF`
+              : `${actionLabel} ${letterLabel.toLowerCase()} for ${activeBatch} (${crew.length} crew) as one PDF`
           }
         >
           {isPrinting ? (
             <span className="spinner-border spinner-border-sm" role="status">
               <span className="visually-hidden">Generating…</span>
             </span>
+          ) : generatedBatch ? (
+            <FiPrinter aria-hidden />
           ) : (
             <FiFilePlus aria-hidden />
           )}
-          {isPrinting ? "Generating PDF…" : `Generate ${activeBatch}`}
+          {isPrinting ? "Generating PDF…" : `${actionLabel} ${activeBatch}`}
         </button>
       </div>
     ) : null;
