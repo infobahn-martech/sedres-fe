@@ -886,15 +886,14 @@ function GeneralAdd({
     await createTemplateCallFile(pending, items, []);
   };
 
-  // The button is busy while the card is being created, and also while a selected
-  // template's fields (re)load — handleSubmit ignores clicks then, so say so.
+  // The button is disabled while the card is being created or a selected template's fields
+  // (re)load — handleSubmit ignores clicks then. Template refresh progress is shown in the form
+  // panel itself, so the button only shows a spinner while saving.
   const isTemplateBusy = isTemplateFieldsLoading || isTemplateRefetching;
   const isAddCardBusy = isSavingGeneral || isTemplateBusy;
-  const addCardLabel = isSavingGeneral
-    ? "Adding Card..."
-    : isTemplateBusy
-      ? "Loading template..."
-      : "Add Card";
+  const addCardLabel = isSavingGeneral ? "Adding Card..." : "Add Card";
+  // File-field uploads (e.g. Appointment Email) already show an inline loader on that field.
+  const showTemplateRefetchStatus = isTemplateRefetching && !templateRefetchFileFieldId;
 
   const handleSubmit = async () => {
     if (!canAddCard || isTemplateBusy) return;
@@ -2251,6 +2250,12 @@ function GeneralAdd({
               <div className="general-info-two-column general-add-3col-layout general-add-card-layout general-tab-form-layout">
                 {canViewBasicFields && (
                   <div className="general-info-left general-add-form-panel">
+                    {showTemplateRefetchStatus && (
+                      <div className="template-refetch-progress" role="status" aria-live="polite">
+                        <span className="template-refetch-progress__bar" aria-hidden="true" />
+                        <span className="template-refetch-progress__label">Updating fields…</span>
+                      </div>
+                    )}
                     <div className="general-add-form-scroll">
                       {templateFields ? (
                         <div className="pre-arrival-form">
@@ -2885,12 +2890,12 @@ function GeneralAdd({
                 <div className="general-add-page-actions">
                   <button
                     type="button"
-                    className={`form-save-button general-add-card-btn${isAddCardBusy ? " is-busy" : ""}`}
+                    className={`form-save-button general-add-card-btn${isSavingGeneral ? " is-busy" : ""}`}
                     onClick={handleSubmit}
                     disabled={isAddCardBusy}
-                    aria-busy={isAddCardBusy || undefined}
+                    aria-busy={isSavingGeneral || undefined}
                   >
-                    {isAddCardBusy && <span className="general-add-card-spinner" aria-hidden="true" />}
+                    {isSavingGeneral && <span className="general-add-card-spinner" aria-hidden="true" />}
                     <span>{addCardLabel}</span>
                   </button>
                 </div>
