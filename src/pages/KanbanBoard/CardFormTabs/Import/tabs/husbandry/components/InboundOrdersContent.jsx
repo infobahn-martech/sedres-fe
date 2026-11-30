@@ -2179,9 +2179,25 @@ const InboundOrdersContent = ({ formValues, cardColor, showLaunchHire = true }) 
 
   // View Order Modal Render Functions
   const renderViewHeader = () => (
-    <>
-      <h1 className="modal-title">View Inbound Order Details</h1>
-    </>
+    <div className="se-approval-header">
+      <span className="se-approval-header__icon">
+        <FiEye />
+      </span>
+      <div className="se-approval-header__text">
+        <h5 className="se-approval-header__title">Inbound Order Details</h5>
+        <p className="se-approval-header__subtitle">
+          {viewingOrder?.inbound_no || "Review the inbound order and its items"}
+        </p>
+      </div>
+      <button
+        type="button"
+        className="se-approval-header__close"
+        onClick={handleCloseViewModal}
+        aria-label="Close"
+      >
+        <FiX />
+      </button>
+    </div>
   );
 
   const renderViewBody = () => {
@@ -2454,8 +2470,8 @@ const InboundOrdersContent = ({ formValues, cardColor, showLaunchHire = true }) 
   };
 
   const renderViewFooter = () => (
-    <div className="modal-footer">
-      <button type="button" onClick={handleCloseViewModal} className="btn btn-secondary">
+    <div className="modal-footer se-approval-footer">
+      <button type="button" onClick={handleCloseViewModal} className="se-approval-footer__cancel">
         Close
       </button>
       {viewingOrder && canPrintInbound && (
@@ -2463,11 +2479,11 @@ const InboundOrdersContent = ({ formValues, cardColor, showLaunchHire = true }) 
           type="button"
           onClick={() => handlePrintOrder(viewingOrder)}
           disabled={Boolean(printingId)}
-          className="btn btn-primary"
+          className="se-approval-footer__upload"
         >
           {printingId
             ? <span className="btn-spinner-content"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" className="icon-spinning"><circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" strokeDasharray="31.4 31.4" strokeLinecap="round" /></svg>Printing...</span>
-            : "Print"
+            : <><FiPrinter />Print</>
           }
         </button>
       )}
@@ -2643,27 +2659,7 @@ const InboundOrdersContent = ({ formValues, cardColor, showLaunchHire = true }) 
                                     >
                                       <FiEye size={17} />
                                     </button>
-                                    {canPrintInbound && (
-                                      <>
-                                        <button
-                                          type="button"
-                                          onClick={() => handlePrintOrder(order)}
-                                          data-tip="Print"
-                                          disabled={printingId === inboundId}
-                                          className="inbound-table__icon-action"
-                                          aria-label="Print order"
-                                        >
-                                          {printingId === inboundId ? (
-                                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" className="icon-spinning">
-                                              <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" strokeDasharray="31.4 31.4" strokeLinecap="round" />
-                                            </svg>
-                                          ) : (
-                                            <FiPrinter size={17} />
-                                          )}
-                                        </button>
-                                      </>
-                                    )}
-                                    {(canUpdateInbound || canDeleteInbound) && (
+                                    {(canPrintInbound || canUpdateInbound || canDeleteInbound) && (
                                       <div className={`action-dropdown-wrapper${openDropdownId === rowKey ? " action-dropdown-wrapper--open" : ""}`}>
                                         <button
                                           type="button"
@@ -2680,6 +2676,17 @@ const InboundOrdersContent = ({ formValues, cardColor, showLaunchHire = true }) 
                                             className="dispatch-note-dropdown-menu"
                                             style={{ top: `${dropdownPosition.top}px`, right: `${dropdownPosition.right}px` }}
                                           >
+                                            {canPrintInbound && (
+                                              <button
+                                                type="button"
+                                                onClick={() => { handleCloseDropdown(); handlePrintOrder(order); }}
+                                                disabled={printingId === inboundId}
+                                                className="dispatch-note-dropdown-btn"
+                                              >
+                                                <FiPrinter size={14} className="dispatch-note-dropdown-icon" aria-hidden="true" />
+                                                <span>{printingId === inboundId ? "Printing..." : "Print"}</span>
+                                              </button>
+                                            )}
                                             {canUpdateInbound && (
                                               <button
                                                 type="button"
@@ -2765,13 +2772,13 @@ const InboundOrdersContent = ({ formValues, cardColor, showLaunchHire = true }) 
       />
 
       <CustomModal
-        className="material-management-modal inbound-orders-modal"
+        className="material-management-modal inbound-orders-modal se-approval-modal-root inbound-view-modal"
         show={showViewModal}
         closeModal={handleCloseViewModal}
         header={renderViewHeader()}
         body={renderViewBody()}
         footer={renderViewFooter()}
-        dialgName="modal-dialog modal-dialog-centered"
+        dialgName="modal-dialog modal-dialog-centered se-approval-dialog"
       />
 
       <DeleteConfirmationModal
