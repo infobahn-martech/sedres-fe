@@ -394,3 +394,229 @@ body .inbound-view-modal {
     cursor: default;
   }
 }
+
+/* ===========================================================
+   CONVERT TO DISPATCH NOTE modal (Landing Notes) — same card
+   sections / order cards / field look as Convert to Landing Note.
+   Modal root also carries .inbound-convert-modal (body bg, width,
+   field sizing), so only the landing-convert-* pieces live here.
+   =========================================================== */
+body .inbound-convert-modal {
+  .landing-convert-section {
+    margin-bottom: 16px;
+    padding: 18px 20px 10px;
+    background: var(--surface-primary, #ffffff);
+    border: 1px solid var(--border-primary);
+    border-radius: 12px;
+
+    &:last-child {
+      margin-bottom: 0;
+    }
+  }
+
+  .landing-convert-section-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0 0 14px;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text-primary);
+
+    &::before {
+      content: "";
+      width: 4px;
+      height: 16px;
+      border-radius: 2px;
+      background: var(--color-primary, #00368c);
+    }
+  }
+
+  .landing-convert-section-header .landing-convert-section-title {
+    margin-bottom: 0;
+  }
+
+  // Consistent vertical rhythm between field rows (dispatch modal only —
+  // the Inbound convert modal shares this root and uses its own mb-* spacing).
+  .landing-convert-section .row.g-2 {
+    --bs-gutter-x: 16px;
+    --bs-gutter-y: 12px;
+
+    > [class*="col-"] {
+      margin-bottom: 0 !important;
+    }
+  }
+
+  .landing-convert-error {
+    margin-top: 4px;
+  }
+
+  // Order cards
+  .landing-convert-order-card {
+    margin-bottom: 14px;
+    border-radius: 10px;
+    transition: border-color 0.2s, box-shadow 0.2s;
+
+    &:hover {
+      border-color: color-mix(in srgb, #00368c 40%, var(--border-primary));
+      box-shadow: 0 2px 8px rgba(0, 54, 140, 0.08);
+    }
+
+    &:last-child {
+      margin-bottom: 4px;
+    }
+  }
+
+  .landing-convert-order-header {
+    padding: 12px 16px;
+    background: #f5f8fd;
+    border-bottom: 1px solid var(--border-primary);
+  }
+
+  .landing-convert-order-title {
+    color: var(--color-primary, #00368c);
+  }
+
+  .landing-convert-order-body {
+    padding: 16px;
+  }
+
+  .landing-convert-qty-max {
+    font-size: 11.5px;
+    color: var(--text-muted);
+  }
+
+  // "Dispatch Details" sub-block
+  .landing-convert-dispatch-section {
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px dashed var(--border-primary);
+  }
+
+  .landing-convert-dispatch-title {
+    margin-bottom: 10px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-secondary);
+  }
+
+  // Checkboxes (Launch hire / Packing / Transportation) as tidy option rows.
+  .landing-convert-checkbox-label {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 12px 0 10px;
+    padding: 10px 14px;
+    border: 1px solid var(--border-primary);
+    border-radius: 10px;
+    background: var(--bg-secondary, #f8fafc);
+    transition: border-color 0.2s, background 0.2s;
+
+    &:has(.landing-convert-checkbox:checked) {
+      border-color: color-mix(in srgb, #00368c 35%, var(--border-primary));
+      background: color-mix(in srgb, #00368c 5%, var(--surface-primary));
+    }
+  }
+
+  .landing-convert-checkbox {
+    flex-shrink: 0;
+    accent-color: #00368c;
+  }
+
+  .landing-convert-checkbox-text {
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  // Documents & Remarks: dropzone + editor in the shared se-approval look.
+  .landing-convert-section--docs {
+    padding-bottom: 16px;
+
+    .document-upload-zone {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 84px;
+      padding: 16px;
+      text-align: center;
+      background: #f8fbff;
+      border: 1.5px dashed #9fb8e0;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: background 0.2s ease, border-color 0.2s ease;
+
+      &:hover,
+      &.dragging {
+        background: #eaf2fd;
+        border-color: #00368c;
+      }
+    }
+
+    .upload-zone-content {
+      justify-content: center;
+    }
+
+    .upload-icon-wrapper:empty {
+      display: none;
+    }
+
+    .upload-main-text {
+      margin: 0;
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .upload-link {
+      color: #00368c;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+
+    .upload-sub-text {
+      margin: 4px 0 0;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .ql-toolbar.ql-snow {
+      border-color: var(--border-primary);
+      border-radius: 10px 10px 0 0;
+      background: var(--bg-secondary, #f8fafc);
+    }
+
+    .ql-container.ql-snow {
+      min-height: 120px;
+      border-color: var(--border-primary);
+      border-radius: 0 0 10px 10px;
+      background: var(--surface-primary, #ffffff);
+    }
+
+    .ql-editor {
+      min-height: 120px;
+      font-size: 13.5px;
+    }
+
+    .ql-editor.ql-blank::before {
+      font-style: normal;
+      color: var(--text-muted);
+    }
+  }
+
+  [data-theme="dark"] & {
+    .landing-convert-order-header {
+      background: var(--surface-secondary);
+    }
+
+    .landing-convert-section--docs .document-upload-zone {
+      background: var(--surface-secondary);
+      border-color: var(--border-primary);
+    }
+
+    .landing-convert-section--docs .upload-link {
+      color: var(--text-primary);
+    }
+  }
+}

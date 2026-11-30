@@ -1737,18 +1737,18 @@ const LandingNoteContent = ({ formValues, cardColor }) => {
                   {convertFormErrors.warehouse_id && <span className="landing-convert-error">{convertFormErrors.warehouse_id}</span>}
                 </FormField>
               </div>
-              <div className="col-md-4 mb-2">
+              <div className="col-md-6 mb-2">
                 <FormField label="Signature">
                   <FormInput type="text" value={convertFormData.signature} onChange={(e) => handleConvertFormChange("signature", e.target.value)} placeholder="Enter signature..." />
                 </FormField>
               </div>
-              <div className="col-md-4 mb-2">
+              <div className="col-md-6 mb-2">
                 <FormField label="Delivery Location *">
                   <FormInput type="text" value={convertFormData.delivery_location} onChange={(e) => { handleConvertFormChange("delivery_location", e.target.value); setConvertFormErrors((p) => { const n = { ...p }; delete n.delivery_location; return n; }); }} placeholder="Enter delivery location..." className={convertFormErrors.delivery_location ? "is-invalid" : ""} />
                   {convertFormErrors.delivery_location && <span className="landing-convert-error">{convertFormErrors.delivery_location}</span>}
                 </FormField>
               </div>
-              <div className="col-md-4 mb-2">
+              <div className="col-md-6 mb-2">
                 <FormField label="Delivered To *">
                   <FormInput type="text" value={convertFormData.delivered_to} onChange={(e) => { handleConvertFormChange("delivered_to", e.target.value); setConvertFormErrors((p) => { const n = { ...p }; delete n.delivered_to; return n; }); }} placeholder="Enter person name..." className={convertFormErrors.delivered_to ? "is-invalid" : ""} />
                   {convertFormErrors.delivered_to && <span className="landing-convert-error">{convertFormErrors.delivered_to}</span>}
@@ -1901,12 +1901,12 @@ const LandingNoteContent = ({ formValues, cardColor }) => {
                       </div>
                     </div>
                     <div className="row g-2 mb-2">
-                      <div className="col-md-8">
+                      <div className="col-md-6">
                         <FormField label="Description">
                           <FormInput type="text" value={order.description} onChange={(e) => handleConvertOrderChange(order.id, "description", e.target.value)} placeholder="Description..." disabled />
                         </FormField>
                       </div>
-                      <div className="col-md-4">
+                      <div className="col-md-6">
                         <FormField label="Dispatch Quantity *">
                           <FormInput type="text" inputMode="numeric" value={order.quantity} onChange={(e) => { const val = e.target.value; if (val === "" || /^\d+$/.test(val)) { handleConvertOrderChange(order.id, "quantity", val); setConvertFormErrors((p) => { const n = { ...p }; delete n[`co${index}_quantity`]; return n; }); } }} placeholder="Quantity..." className={convertFormErrors[`co${index}_quantity`] ? "is-invalid" : ""} />
                           {order.maxQty != null && (
@@ -1921,12 +1921,12 @@ const LandingNoteContent = ({ formValues, cardColor }) => {
                     <div className="landing-convert-dispatch-section">
                       <p className="landing-convert-dispatch-title">Dispatch Details</p>
                       <div className="row g-2">
-                        <div className="col-md-4">
+                        <div className="col-md-6">
                           <FormField label="Slot">
                             <FormSelect value={order.slot} onChange={(e) => handleConvertOrderChange(order.id, "slot", e.target.value)} options={mergeOptionForValue(slotOptions, order.slot)} placeholder="Select slot..." disabled />
                           </FormField>
                         </div>
-                        <div className="col-md-4">
+                        <div className="col-md-6">
                           <FormField label="Reason">
                             <FormSelect value={order.reason} onChange={(e) => handleConvertOrderChange(order.id, "reason", e.target.value)} options={reasonOptions} placeholder="Select reason..." disabled />
                           </FormField>
@@ -1941,7 +1941,7 @@ const LandingNoteContent = ({ formValues, cardColor }) => {
                         </label>
                         {order.packing_required && (
                           <div className="row g-2">
-                            <div className="col-md-4">
+                            <div className="col-md-6">
                               <FormField label="Repacking Pallets">
                                 <FormInput
                                   type="text"
@@ -1953,7 +1953,7 @@ const LandingNoteContent = ({ formValues, cardColor }) => {
                                 />
                               </FormField>
                             </div>
-                            <div className="col-md-4">
+                            <div className="col-md-6">
                               <FormField label="Repacking Rolls">
                                 <FormInput
                                   type="text"
@@ -1977,17 +1977,17 @@ const LandingNoteContent = ({ formValues, cardColor }) => {
                         </label>
                         {order.transportation_required && (
                           <div className="row g-2">
-                            <div className="col-md-4">
+                            <div className="col-md-6">
                               <FormField label="Vehicle Type">
                                 <FormSelect value={order.typeOfVehicle} onChange={(e) => handleConvertOrderChange(order.id, "typeOfVehicle", e.target.value)} options={mergeOptionForValue(vehicleOptions, order.typeOfVehicle)} placeholder="Select vehicle..." />
                               </FormField>
                             </div>
-                            <div className="col-md-4">
+                            <div className="col-md-6">
                               <FormField label="From Location">
                                 <FormSelect value={order.fromLocation} onChange={(e) => handleConvertOrderChange(order.id, "fromLocation", e.target.value)} options={mergeOptionForValue(locationOptions, order.fromLocation)} placeholder="From location..." />
                               </FormField>
                             </div>
-                            <div className="col-md-4">
+                            <div className="col-md-6">
                               <FormField label="Pick-Up From *">
                                 <LocationAutocomplete
                                   value={order.pickUpFrom}
@@ -1997,17 +1997,17 @@ const LandingNoteContent = ({ formValues, cardColor }) => {
                               </FormField>
                               {convertFormErrors[`co${index}_pickup`] && <span className="landing-convert-error">{convertFormErrors[`co${index}_pickup`]}</span>}
                             </div>
-                            <div className="col-md-4">
+                            <div className="col-md-6">
                               <FormField label="To Location">
                                 <FormSelect value={order.toLocation} onChange={(e) => handleConvertOrderChange(order.id, "toLocation", e.target.value)} options={mergeOptionForValue(locationOptions, order.toLocation)} placeholder="To location..." />
                               </FormField>
                             </div>
-                            <div className="col-md-4">
+                            <div className="col-md-6">
                               <FormField label="Driver">
                                 <FormSelect value={order.driverName} onChange={(e) => handleConvertOrderChange(order.id, "driverName", e.target.value)} options={mergeOptionForValue(driverOptions, order.driverName)} placeholder="Select driver..." />
                               </FormField>
                             </div>
-                            <div className="col-md-4">
+                            <div className="col-md-6">
                               <FormField label="Remarks">
                                 <FormInput type="text" value={order.transportRemarks} onChange={(e) => handleConvertOrderChange(order.id, "transportRemarks", e.target.value)} placeholder="Transport remarks..." />
                               </FormField>
@@ -2023,7 +2023,7 @@ const LandingNoteContent = ({ formValues, cardColor }) => {
           </div>
 
           {/* Documents & Remarks */}
-          <div>
+          <div className="landing-convert-section landing-convert-section--docs">
             <h3 className="landing-convert-section-title">Documents & Remarks</h3>
             <div className="mb-2">
               <FormField label="File">
