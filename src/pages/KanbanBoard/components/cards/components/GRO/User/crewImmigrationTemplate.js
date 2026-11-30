@@ -171,3 +171,15 @@ export const renderCrewImmigrationTemplate = (html, fieldValues = {}, crewRows =
 
   return fillTokens(out, (key) => fieldValues?.[key]);
 };
+
+const compactBatchName = (name) => String(name ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
+
+/** The generated_documents batch matching `batchName`, only when its status is "generated". */
+export const findGeneratedBatch = (generatedBatches, batchName) => {
+  const target = compactBatchName(batchName);
+  if (!target) return null;
+  const match = (Array.isArray(generatedBatches) ? generatedBatches : []).find(
+    (b) => compactBatchName(b?.batch_name ?? b?.batch) === target
+  );
+  return String(match?.status ?? "").trim().toLowerCase() === "generated" ? match : null;
+};

@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import PropTypes from "prop-types";
-import { FiPrinter } from "react-icons/fi";
+import { FiFilePlus } from "react-icons/fi";
 import DOMPurify from "dompurify";
 import groService from "@/services/groService";
 import vesselService from "@/services/vesselService";
@@ -17,6 +17,7 @@ import {
   humanizePlaceholder,
   needsArabicTranslation,
   extractCrewImmigrationValues,
+  findGeneratedBatch,
 } from "./crewImmigrationTemplate";
 
 const TRANSLATE_DEBOUNCE_MS = 500;
@@ -139,18 +140,6 @@ const unwrapSavedLetterHtml = (html) => {
     }
   }
   return DOMPurify.sanitize(body, SANITIZE_CONFIG);
-};
-
-const compactBatchName = (name) => String(name ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
-
-/** The generated_documents batch matching `batchName`, only when its status is "generated". */
-const findGeneratedBatch = (generatedBatches, batchName) => {
-  const target = compactBatchName(batchName);
-  if (!target) return null;
-  const match = (Array.isArray(generatedBatches) ? generatedBatches : []).find(
-    (b) => compactBatchName(b?.batch_name ?? b?.batch) === target
-  );
-  return String(match?.status ?? "").trim().toLowerCase() === "generated" ? match : null;
 };
 
 /** One template (Entry / Return): its fields, crew table and live preview. */
@@ -628,7 +617,7 @@ export default function CrewImmigrationFormView({
           title={
             crew.length === 0
               ? "No crew in this batch"
-              : `Print ${letterLabel.toLowerCase()} for ${activeBatch} (${crew.length} crew) as one PDF`
+              : `Generate ${letterLabel.toLowerCase()} for ${activeBatch} (${crew.length} crew) as one PDF`
           }
         >
           {isPrinting ? (
@@ -636,9 +625,9 @@ export default function CrewImmigrationFormView({
               <span className="visually-hidden">Generating…</span>
             </span>
           ) : (
-            <FiPrinter aria-hidden />
+            <FiFilePlus aria-hidden />
           )}
-          {isPrinting ? "Generating PDF…" : `Print ${activeBatch}`}
+          {isPrinting ? "Generating PDF…" : `Generate ${activeBatch}`}
         </button>
       </div>
     ) : null;

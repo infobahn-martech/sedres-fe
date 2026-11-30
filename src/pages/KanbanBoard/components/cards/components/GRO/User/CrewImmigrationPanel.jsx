@@ -9,6 +9,7 @@ const VIEWS = [
 ];
 
 const BATCH_STATUS_META = {
+  generated: { icon: <FiCheck aria-hidden />, label: "Generated" },
   done: { icon: <FiCheck aria-hidden />, label: "Completed" },
   progress: { icon: <FiClock aria-hidden />, label: "In progress" },
   pending: { icon: null, label: "Pending" },
@@ -293,7 +294,7 @@ CrewImmigrationPanel.propTypes = {
   onViewChange: PropTypes.func,
   formContent: PropTypes.node,
   actions: PropTypes.node,
-  batchStatus: PropTypes.objectOf(PropTypes.oneOf(["done", "progress", "pending"])),
+  batchStatus: PropTypes.objectOf(PropTypes.oneOf(["generated", "done", "progress", "pending"])),
   batchesLoading: PropTypes.bool,
   navigation: PropTypes.node,
 };

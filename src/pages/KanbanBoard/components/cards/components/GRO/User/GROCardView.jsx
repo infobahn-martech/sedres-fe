@@ -45,6 +45,7 @@ import PassCrewPanel from "./PassCrewPanel";
 import CgPassFormView from "./CgPassFormView";
 import VesselInwardRegistrationView from "./VesselInwardRegistrationView";
 import CrewImmigrationFormView from "./CrewImmigrationFormView";
+import { findGeneratedBatch } from "./crewImmigrationTemplate";
 import DateTimePickerField from "@/pages/KanbanBoard/CardFormTabs/shared/components/DateTimePickerField";
 import { isExportCallType, resolveCallTypeId } from "@/pages/KanbanBoard/CardFormTabs/shared/utils/callTypes";
 import {
@@ -544,10 +545,21 @@ const GROCardView = forwardRef(function GROCardView(
     [timeObjects, buildInwardTimeObjectField]
   );
 
-  // Per-batch progress for the batch tabs: done (every time field set), progress (some), pending.
+  // task.generated_documents.batches (Crew Immigration): each "generated" batch shows its saved letters.
+  const crewImmigrationGeneratedBatches = useMemo(() => {
+    const batches = taskDetails?.generated_document?.batches;
+    return Array.isArray(batches) ? batches : null;
+  }, [taskDetails]);
+
+  // Per-batch status for the batch tabs: generated (letters PDF generated), else
+  // done (every time field set), progress (some), pending.
   const crewImmigrationBatchStatus = useMemo(() => {
     const status = {};
     crewImmigrationBatchOptions.forEach((batch) => {
+      if (findGeneratedBatch(crewImmigrationGeneratedBatches, batch)) {
+        status[batch] = "generated";
+        return;
+      }
       const keys = filterGroTimeObjectsForBatch(timeObjects, batch, crewImmigrationBatchOptions)
         .map(resolveGroTimeObjectValueKey)
         .filter(Boolean);
@@ -556,7 +568,7 @@ const GROCardView = forwardRef(function GROCardView(
         keys.length === 0 || filled === 0 ? "pending" : filled === keys.length ? "done" : "progress";
     });
     return status;
-  }, [timeObjects, timeObjectValues, crewImmigrationBatchOptions]);
+  }, [timeObjects, timeObjectValues, crewImmigrationBatchOptions, crewImmigrationGeneratedBatches]);
 
 
   const stage11InwardTimeObjectFields = useMemo(
@@ -1728,12 +1740,6 @@ const GROCardView = forwardRef(function GROCardView(
   // The upload button is always offered on the Vessel Inward Registration card,
   // whether or not the registration PDF has been generated yet.
   const showDynamicUploadIcon = isVesselInwardRegistrationStage;
-
-  // task.generated_documents.batches (Crew Immigration): each "generated" batch shows its saved letters.
-  const crewImmigrationGeneratedBatches = useMemo(() => {
-    const batches = taskDetails?.generated_document?.batches;
-    return Array.isArray(batches) ? batches : null;
-  }, [taskDetails]);
 
   // task.generated_document (Vessel Inward Registration): its saved `html` / `values` drive the preview.
   const vesselRegGeneratedDocument = useMemo(() => {
