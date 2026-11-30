@@ -66,3 +66,132 @@
     }
   }
 }
+
+/* ===========================================================
+   CONVERT TO LANDING NOTE modal (Inbound Orders)
+   Header/footer reuse the shared se-approval-* shell
+   (seApprovalUploadModal.scss); this only polishes the body.
+   =========================================================== */
+body .inbound-convert-modal {
+  // Wider dialog — outranks material-management-modal (900px) and se-approval-dialog (760px).
+  .modal-dialog.se-approval-dialog {
+    --bs-modal-width: 1240px;
+    max-width: 1240px !important;
+    width: 96vw !important;
+  }
+
+  .modal-body {
+    padding: 20px 24px;
+    background: var(--bg-secondary, #f8fafc);
+  }
+
+  // Each section reads as its own card.
+  .dispatch-edit-section {
+    margin-bottom: 16px;
+    padding: 18px 20px 6px;
+    background: var(--surface-primary, #ffffff);
+    border: 1px solid var(--border-primary);
+    border-radius: 12px;
+
+    &--last {
+      margin-bottom: 0;
+      padding-bottom: 12px;
+    }
+  }
+
+  // Brand accent bar before every section title.
+  .dispatch-edit-section-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 14px;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text-primary);
+
+    &::before {
+      content: "";
+      width: 4px;
+      height: 16px;
+      border-radius: 2px;
+      background: var(--color-primary, #00368c);
+    }
+  }
+
+  // Receipt Details sits inside Basic Details — divider only, no nested card.
+  .dispatch-edit-section > .dispatch-transport-section {
+    margin-top: 4px;
+    padding-top: 16px;
+  }
+
+  .dispatch-section-header {
+    margin-bottom: 14px;
+
+    .dispatch-edit-section-title {
+      margin-bottom: 0;
+    }
+  }
+
+  // Secondary (outline) style so it doesn't compete with the footer's primary action.
+  .dispatch-add-order-btn {
+    height: 36px;
+    padding: 0 14px;
+    font-size: 13px;
+    color: var(--color-primary, #00368c);
+    background: #eaf2fd;
+    border: 1px solid #b9cdea;
+
+    &:hover {
+      background: #dbe8fb;
+    }
+  }
+
+  .dispatch-edit-item-card {
+    margin-bottom: 14px;
+    border-radius: 10px;
+  }
+
+  .dispatch-edit-item-header {
+    padding: 12px 16px;
+    background: #f5f8fd;
+    border-bottom: 1px solid var(--border-primary);
+  }
+
+  .dispatch-edit-item-label {
+    color: var(--color-primary, #00368c);
+  }
+
+  // Common field look: labels a touch bolder, consistent 40px height.
+  .cf-field > label {
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .cf-input:not(.cf-datetime-picker) {
+    min-height: 40px;
+    border-radius: 8px;
+  }
+
+  // Disabled inputs showed a white inner box inside the grey wrapper — flatten it.
+  .cf-input input:disabled,
+  .cf-input input[readonly] {
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+
+  .dispatch-edit-error {
+    margin-top: 4px;
+  }
+
+  [data-theme="dark"] & {
+    .dispatch-edit-item-header {
+      background: var(--surface-secondary);
+    }
+
+    .dispatch-add-order-btn {
+      color: var(--text-primary);
+      background: var(--surface-secondary);
+      border-color: var(--border-primary);
+    }
+  }
+}

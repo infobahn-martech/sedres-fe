@@ -53,7 +53,10 @@ import {
   FiArrowDown,
   FiChevronLeft,
   FiChevronRight,
+  FiX,
+  FiCheck,
 } from "react-icons/fi";
+import "@/design/scss/pages/kanban-board/seApprovalUploadModal.scss";
 
 const MATERIAL_ACCENT = SERVICE_ACCENT[MAIN_TABS.MATERIAL_MANAGEMENT];
 
@@ -1784,9 +1787,24 @@ const InboundOrdersContent = ({ formValues, cardColor, showLaunchHire = true }) 
 
   // Convert to Landing Modal Render Functions
   const renderConvertHeader = () => (
-    <>
-      <h1 className="modal-title">Convert to Landing Note</h1>
-    </>
+    <div className="se-approval-header">
+      <span className="se-approval-header__icon">
+        <FiFileText />
+      </span>
+      <div className="se-approval-header__text">
+        <h5 className="se-approval-header__title">Convert to Landing Note</h5>
+        <p className="se-approval-header__subtitle">Confirm receipt details and slot the orders into the warehouse</p>
+      </div>
+      <button
+        type="button"
+        className="se-approval-header__close"
+        onClick={handleCloseConvertModal}
+        disabled={isBeingConverted}
+        aria-label="Close"
+      >
+        <FiX />
+      </button>
+    </div>
   );
 
   const renderConvertBody = () => (
@@ -2148,11 +2166,12 @@ const InboundOrdersContent = ({ formValues, cardColor, showLaunchHire = true }) 
   );
 
   const renderConvertFooter = () => (
-    <div className="modal-footer">
-      <button type="button" onClick={handleCloseConvertModal} className="btn btn-secondary">
+    <div className="modal-footer se-approval-footer">
+      <button type="button" onClick={handleCloseConvertModal} disabled={isBeingConverted} className="se-approval-footer__cancel">
         Cancel
       </button>
-      <button type="submit" form="convertToLandingForm" disabled={isBeingConverted} className="btn btn-primary">
+      <button type="submit" form="convertToLandingForm" disabled={isBeingConverted} className="se-approval-footer__upload">
+        <FiCheck />
         {isBeingConverted ? "Converting..." : "Convert"}
       </button>
     </div>
@@ -2736,13 +2755,13 @@ const InboundOrdersContent = ({ formValues, cardColor, showLaunchHire = true }) 
       </FormSection>
 
       <CustomModal
-        className="material-management-modal inbound-orders-modal"
+        className="material-management-modal inbound-orders-modal se-approval-modal-root inbound-convert-modal"
         show={showConvertModal}
         closeModal={handleCloseConvertModal}
         header={renderConvertHeader()}
         body={renderConvertBody()}
         footer={renderConvertFooter()}
-        dialgName="modal-dialog modal-dialog-centered"
+        dialgName="modal-dialog modal-dialog-centered se-approval-dialog"
       />
 
       <CustomModal
