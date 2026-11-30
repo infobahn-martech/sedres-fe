@@ -43,8 +43,12 @@ const useZamilMarineArInvoiceStore = create((set, get) => ({
   uploadedArInvoiceFiles: [],
   isArInvoiceReviewLoading: false,
 
-  openArInvoiceReviewModal: (cards, { workflowId = null, files = [] } = {}) =>
+  /** Identified invoices with SO options; when present the SO-dropdown review opens instead. */
+  selectedArInvoiceReviewInvoices: [],
+
+  openArInvoiceReviewModal: (cards, { workflowId = null, files = [], invoices = [] } = {}) =>
     set({
+      selectedArInvoiceReviewInvoices: invoices,
       showArInvoiceReviewModal: true,
       selectedArInvoiceReviewCards: Array.isArray(cards) ? cards : [],
       selectedArInvoiceReviewWorkflowId: workflowId,
@@ -54,6 +58,7 @@ const useZamilMarineArInvoiceStore = create((set, get) => ({
   closeArInvoiceReviewModal: () =>
     set({
       showArInvoiceReviewModal: false,
+      selectedArInvoiceReviewInvoices: [],
       selectedArInvoiceReviewCards: [],
       selectedArInvoiceReviewWorkflowId: null,
       uploadedArInvoiceFiles: [],

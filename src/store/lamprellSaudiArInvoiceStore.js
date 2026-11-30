@@ -43,8 +43,12 @@ const useLamprellSaudiArInvoiceStore = create((set, get) => ({
   uploadedArInvoiceFiles: [],
   isArInvoiceReviewLoading: false,
 
-  openArInvoiceReviewModal: (cards, { swimlaneId = null, files = [] } = {}) =>
+  /** Identified invoices with SO options; when present the SO-dropdown review opens instead. */
+  selectedArInvoiceReviewInvoices: [],
+
+  openArInvoiceReviewModal: (cards, { swimlaneId = null, files = [], invoices = [] } = {}) =>
     set({
+      selectedArInvoiceReviewInvoices: invoices,
       showArInvoiceReviewModal: true,
       selectedArInvoiceReviewCards: Array.isArray(cards) ? cards : [],
       selectedArInvoiceReviewSwimlaneId: swimlaneId,
@@ -54,6 +58,7 @@ const useLamprellSaudiArInvoiceStore = create((set, get) => ({
   closeArInvoiceReviewModal: () =>
     set({
       showArInvoiceReviewModal: false,
+      selectedArInvoiceReviewInvoices: [],
       selectedArInvoiceReviewCards: [],
       selectedArInvoiceReviewSwimlaneId: null,
       uploadedArInvoiceFiles: [],

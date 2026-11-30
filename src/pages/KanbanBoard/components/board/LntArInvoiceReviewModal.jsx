@@ -5,6 +5,7 @@ import CustomModal from "@/components/CustomModal";
 import useLntArInvoiceStore from "@/store/lntArInvoiceStore";
 import useBatchMoveStore from "@/store/batchMoveStore";
 import { notify } from "@/components/Toaster";
+import { downloadFile } from "@/shared/utils/utils";
 import { viewUploadedFile } from "@/shared/utils/viewUploadedFile";
 import MaterialTablePagination from "../../CardFormTabs/Import/tabs/husbandry/components/MaterialTablePagination";
 import "@/design/scss/blockers-modal.scss";
@@ -17,12 +18,15 @@ const REVIEW_PAGE_SIZE = 20;
 /* One option per card + sales order; the same sales order number can be offered on several cards. */
 const getOptionKey = (option) => `${option.card_id}:${option.sales_order_no}`;
 
-// Opened after an L&T or Subsea 7 "Received from Ops" bulk invoice upload (each has its own review store). One row per identified invoice: its
+// Opened after an L&T, Subsea 7 or BGP "Received from Ops" bulk invoice upload (each has its own review store). One row per identified invoice: its
 // QR code state, the invoice file and a dropdown of the sales orders it can go on, picked by the
 // user. An invoice without a QR code cannot be confirmed, so its card stays in Received from Ops.
 // Confirm sends the picked sales orders, grouped by card, to da/confirm_ar_invoices.
-const LntArInvoiceReviewModal = ({ onConfirmed, useReviewStore = useLntArInvoiceStore, autoSelectOnSingleInvoice = false }) => {
-  const show = useReviewStore((state) => state.showArInvoiceReviewModal);
+const LntArInvoiceReviewModal = ({ onConfirmed, useReviewStore = useLntArInvoiceStore, autoSelectOnSingleInvoice = false, onlyWithInvoices = false }) => {
+  /* onlyWithInvoices: stores shared with ArInvoiceReviewModal, which keeps the uploads without SO options. */
+  const show = useReviewStore(
+    (state) => state.showArInvoiceReviewModal && (!onlyWithInvoices || state.selectedArInvoiceReviewInvoices.length > 0)
+  );
   const invoices = useReviewStore((state) => state.selectedArInvoiceReviewInvoices);
   const onClose = useReviewStore((state) => state.closeArInvoiceReviewModal);
   const isConfirming = useReviewStore((state) => state.isConfirmingArInvoices);
@@ -113,6 +117,14 @@ const LntArInvoiceReviewModal = ({ onConfirmed, useReviewStore = useLntArInvoice
       "success"
     );
     clearCardColumns(payload.map((card) => card.card_id));
+    /* The split tax invoices only exist once confirmed, so their zip comes from this response. */
+    const taxInvoicesZip = result?.tax_invoices?.zip;
+    if (taxInvoicesZip?.url) {
+      downloadFile({
+        link: taxInvoicesZip.url,
+        fileName: taxInvoicesZip.name || decodeURIComponent(taxInvoicesZip.url.split("/").pop()),
+      });
+    }
     onClose();
     onConfirmed?.();
   };
@@ -296,6 +308,7 @@ LntArInvoiceReviewModal.propTypes = {
   onConfirmed: PropTypes.func,
   useReviewStore: PropTypes.func,
   autoSelectOnSingleInvoice: PropTypes.bool,
+  onlyWithInvoices: PropTypes.bool,
 };
 
 export default LntArInvoiceReviewModal;

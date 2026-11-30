@@ -13,16 +13,7 @@ const uploadArInvoices = (formData) =>
     timeout: 120000,
   });
 
-/** @param {{ swimlane_id: number, page: number, per_page: number }} params
- * @returns {Promise<{ data: { status: 'success', data: { cards: { call_id: number, card_id: number, ready: boolean,
- *   sales_orders: { sales_order_id: number, sales_order_no: string, wo_number: string, se_numbers: string[],
- *   invoice: object|null }[] }[], pagination: { total_pages: number } } }
- *   | { status: 'error', message: string } }>}
- * AR invoice review of the BGP swimlane's cards, paged: which sales orders have an invoice placed on them. */
-const getArInvoiceReview = (params) => Gateway.get('/da/ar_invoice_review', { params });
-
-/** @param {{ cards: { call_id: number, card_id: number, sales_orders: { sales_order_no: string, invoice_id: number,
- *   invoice_no?: string, non_taxable_amount?: number, taxable_amount?: number, vat_amount?: number }[] }[] }} payload
+/** @param {{ cards: { call_id: number, card_id: number, sales_orders: { sales_order_no: string, invoice_id: number }[] }[] }} payload
  * @returns {Promise<{ data: { status: 'success', data: { card_positions: { card_id: number, column_id: number,
  *   column_name: string, da_step: string }[] } } | { status: 'error', message: string } }>}
  * Confirms the reviewed AR invoices (ticked cards only); the backend moves the confirmed cards to the next column. */
@@ -30,6 +21,5 @@ const confirmArInvoices = (payload) => Gateway.post('/da/confirm_ar_invoices', p
 
 export default {
   uploadArInvoices,
-  getArInvoiceReview,
   confirmArInvoices,
 };
