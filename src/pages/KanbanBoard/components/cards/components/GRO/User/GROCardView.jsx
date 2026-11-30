@@ -1,7 +1,7 @@
 import { useState, useCallback, useEffect, useRef, useMemo, forwardRef, useImperativeHandle } from "react";
 import { createPortal } from "react-dom";
 import PropTypes from "prop-types";
-import { FiClock, FiFolder, FiUsers, FiAnchor, FiRepeat } from "react-icons/fi";
+import { FiClock, FiFolder, FiUsers, FiAnchor, FiRepeat, FiFileText } from "react-icons/fi";
 import { notify } from "@/components/Toaster";
 import SearchableSelect, { deriveSearchPlaceholder } from "@/components/form/SearchableSelect";
 import userService from "@/services/userService";
@@ -42,6 +42,7 @@ import CrewImmigrationPanel from "./CrewImmigrationPanel";
 import GroTaskDocumentsPanel from "./GroTaskDocumentsPanel";
 import CrewChangePassPanel from "./CrewChangePassPanel";
 import PassCrewPanel from "./PassCrewPanel";
+import CgPassFormView from "./CgPassFormView";
 import VesselInwardRegistrationView from "./VesselInwardRegistrationView";
 import CrewImmigrationFormView from "./CrewImmigrationFormView";
 import DateTimePickerField from "@/pages/KanbanBoard/CardFormTabs/shared/components/DateTimePickerField";
@@ -1003,6 +1004,11 @@ const GROCardView = forwardRef(function GROCardView(
     setActiveTab(GRO_ACTIVE_TABS.cgPass);
   }, []);
 
+  const selectCgPassFormTab = useCallback(() => {
+    setShowInwardClearance(false);
+    setActiveTab(GRO_ACTIVE_TABS.cgPassForm);
+  }, []);
+
   const retryPassRequests = useCallback(() => {
     setPassRequestsState({ callId: null, cg: undefined, zawil: undefined });
     setPassRequestsError(null);
@@ -1087,7 +1093,7 @@ const GROCardView = forwardRef(function GROCardView(
       (activeTab === GRO_ACTIVE_TABS.vesselInwardRegistration && !isVesselInwardRegistrationStage) ||
       (activeTab === GRO_ACTIVE_TABS.crewChange && !isCrewChangeStage) ||
       (activeTab === GRO_ACTIVE_TABS.zawilPass && !isZawilPassStage) ||
-      (activeTab === GRO_ACTIVE_TABS.cgPass && !isCgPassStage)
+      ((activeTab === GRO_ACTIVE_TABS.cgPass || activeTab === GRO_ACTIVE_TABS.cgPassForm) && !isCgPassStage)
     ) {
       setActiveTab(GRO_ACTIVE_TABS.documents);
     }
@@ -1867,18 +1873,21 @@ const GROCardView = forwardRef(function GROCardView(
                 label: "Crew",
                 leading: true,
                 hint: passCrew.length > 0 ? `${passCrew.length} crew` : "",
+                // Shown right after the task tab, under the same verification rule.
+                extraTabs: [
+                  { key: GRO_ACTIVE_TABS.cgPassForm, icon: FiFileText, onSelect: selectCgPassFormTab, label: "Form" },
+                ],
               }
             : null;
   // The task tab only appears once every document is verified (hidden, not disabled, before).
   const showTaskTab = taskTab != null && isAllGroDocumentsVerified;
-  const isTaskTabSelected = showTaskTab && activeTab === taskTab.key;
-  const TaskTabIcon = taskTab?.icon;
-  // If the task tab disappears while open (e.g. a document was rejected), fall back to Documents.
-  const taskTabKey = taskTab?.key ?? null;
+  const taskTabs = taskTab ? [taskTab, ...(taskTab.extraTabs ?? [])] : [];
+  // If the task tabs disappear while open (e.g. a document was rejected), fall back to Documents.
+  const taskTabKeys = taskTabs.map((tab) => tab.key).join("|");
   useEffect(() => {
-    if (isGroLoading || !taskTabKey || isAllGroDocumentsVerified) return;
-    if (activeTab === taskTabKey) selectDocumentsTab();
-  }, [isGroLoading, taskTabKey, isAllGroDocumentsVerified, activeTab, selectDocumentsTab]);
+    if (isGroLoading || !taskTabKeys || isAllGroDocumentsVerified) return;
+    if (taskTabKeys.split("|").includes(activeTab)) selectDocumentsTab();
+  }, [isGroLoading, taskTabKeys, isAllGroDocumentsVerified, activeTab, selectDocumentsTab]);
 
   // A leading task tab opens by default once per card (after load); later manual switches stick.
   const isTaskTabLeading = Boolean(taskTab?.leading);
@@ -1891,19 +1900,26 @@ const GROCardView = forwardRef(function GROCardView(
     selectLeadingTaskTab?.();
   }, [isGroLoading, showTaskTab, isTaskTabLeading, selectLeadingTaskTab, cardId]);
 
-  const taskTabButton = showTaskTab ? (
-    <button
-      type="button"
-      role="tab"
-      aria-selected={isTaskTabSelected}
-      className={`gro-crew-imm-nav-btn${isTaskTabSelected ? " gro-crew-imm-nav-btn--active" : ""}`}
-      onClick={taskTab.onSelect}
-      title={taskTab.hint || undefined}
-    >
-      <TaskTabIcon aria-hidden />
-      {taskTab.label || taskPanelTitle}
-    </button>
-  ) : null;
+  const taskTabButton = showTaskTab
+    ? taskTabs.map(({ key, icon, onSelect, label, hint }) => {
+        const TabIcon = icon;
+        const isSelected = activeTab === key;
+        return (
+          <button
+            key={key}
+            type="button"
+            role="tab"
+            aria-selected={isSelected}
+            className={`gro-crew-imm-nav-btn${isSelected ? " gro-crew-imm-nav-btn--active" : ""}`}
+            onClick={onSelect}
+            title={hint || undefined}
+          >
+            <TabIcon aria-hidden />
+            {label || taskPanelTitle}
+          </button>
+        );
+      })
+    : null;
 
   const taskNav = (
     <div className="gro-crew-imm-nav" role="tablist" aria-label={`Documents and ${taskPanelTitle}`}>
@@ -2323,6 +2339,8 @@ const GROCardView = forwardRef(function GROCardView(
             navigation={taskNav}
             onUploaded={refreshTaskDetails}
           />
+        ) : hidePassTabs && activeTab === GRO_ACTIVE_TABS.cgPassForm ? (
+          <CgPassFormView navigation={taskNav} portId={groPortId} passCrew={passCrew} loading={isGroLoading} />
         ) : hidePassTabs && activeTab === GRO_ACTIVE_TABS.cgPass ? (
           <PassCrewPanel
             variant="cg"

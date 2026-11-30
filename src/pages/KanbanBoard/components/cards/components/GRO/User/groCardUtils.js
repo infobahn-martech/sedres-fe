@@ -15,6 +15,7 @@ export const GRO_ACTIVE_TABS = {
   crewChange: "crewChange",
   zawilPass: "zawilPass",
   cgPass: "cgPass",
+  cgPassForm: "cgPassForm",
 };
 
 export const resolveGroCallId = (card) => {

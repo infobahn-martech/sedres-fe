@@ -214,7 +214,7 @@ export default function PassCrewPanel({ variant, callId, passCrew, loading = fal
       ? `Drop the pass for ${selectedFields?.crewName} here, or click to browse.`
       : `One ${passLabel} covers all ${crewIds.length} crew. Drop it here, or click to browse.`;
 
-  const renderRowContent = (f, uploaded) => (
+  const renderRowContent = (f) => (
     <>
       <span className="gro-zawil-crew-avatar" aria-hidden>
         {initials(f.crewName)}
@@ -230,7 +230,6 @@ export default function PassCrewPanel({ variant, callId, passCrew, loading = fal
           </span>
         </span>
       </span>
-      {perCrew ? null : <PassFlag uploaded={uploaded} />}
     </>
   );
 
@@ -346,7 +345,7 @@ export default function PassCrewPanel({ variant, callId, passCrew, loading = fal
                         className="gro-docs-lib-row-select"
                         onClick={() => setSelectedKey(key)}
                       >
-                        {renderRowContent(f, false)}
+                        {renderRowContent(f)}
                       </button>
                       <PassFlag uploaded={Boolean(passDocumentUrl(crew))} />
                     </div>
@@ -356,8 +355,11 @@ export default function PassCrewPanel({ variant, callId, passCrew, loading = fal
             ) : (
               <ul className="gro-zawil-crew-static-list" aria-label="Crew">
                 {visibleRows.map(({ crew, key }) => (
-                  <li key={key} className="gro-docs-lib-row gro-zawil-crew-static-row">
-                    {renderRowContent(groPassCrewRowFields(crew), Boolean(passDocumentUrl(crew)))}
+                  <li key={key} className="gro-docs-lib-row">
+                    <div className="gro-docs-lib-row-select gro-zawil-crew-static-row">
+                      {renderRowContent(groPassCrewRowFields(crew))}
+                    </div>
+                    <PassFlag uploaded={Boolean(passDocumentUrl(crew))} />
                   </li>
                 ))}
               </ul>
