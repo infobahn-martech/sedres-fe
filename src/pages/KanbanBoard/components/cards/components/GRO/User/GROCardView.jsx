@@ -2287,8 +2287,7 @@ const GROCardView = forwardRef(function GROCardView(
               <>
                 {showDynamicUploadIcon ? dynamicUploadControl : null}
                 {/* The task's own action (Inward Clearance, Bayan…) only makes sense once there are documents. */}
-                {/* Zawil Pass keeps its stage action here; its Crew tab is a list, not the stage form. */}
-                {(taskTab && !isZawilPassStage) || documents.length === 0 ? null : inwardClearanceControl}
+                {taskTab || documents.length === 0 ? null : inwardClearanceControl}
               </>
             }
             documents={documents}
