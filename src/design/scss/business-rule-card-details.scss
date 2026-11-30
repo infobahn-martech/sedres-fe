@@ -5,8 +5,8 @@
 $card-section: #eaecee;
 
 .br-card-details-dialog {
-  max-width: 1360px !important;
-  width: 90vw !important;
+  max-width: calc(100vw - 48px) !important;
+  width: calc(100vw - 48px) !important;
   height: 94vh !important;
   margin: 3vh auto !important;
 }
@@ -14,8 +14,8 @@ $card-section: #eaecee;
 .card-property-match-modal .br-card-details-dialog .modal-content {
   height: 94vh;
   max-height: 94vh;
-  // The template button sits half outside the top-left corner.
-  overflow: visible !important;
+  // Clips the header to the modal's own corners, so no white shows behind it.
+  overflow: hidden !important;
 }
 
 .br-card-details {
@@ -27,18 +27,6 @@ $card-section: #eaecee;
   background: var(--surface-primary);
   font-family: $font-primary;
   color: $txtColor;
-
-  .br-card-details-title-input {
-    position: relative;
-    flex: 1;
-    min-width: 0;
-    padding: 11px 18px;
-    border: 1px solid var(--border-primary);
-    border-radius: 10px;
-    outline: none;
-    font-size: 15px;
-    color: $txtColor;
-  }
 
   .br-card-details-round {
     display: inline-flex;
@@ -244,44 +232,12 @@ $card-section: #eaecee;
     overflow-x: auto;
   }
 
-  // Circles joined by a line; only the picked column shows its name.
-  .br-card-details-step {
-    position: relative;
-    flex: 1 0 48px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 4px;
-    min-width: 0;
+  // The common step items are buttons here, so the picked column can be changed by keyboard.
+  .br-card-details-stepper .step-item {
+    min-width: 90px;
     border: none;
     background: transparent;
-    padding: 0;
-
-    &::before {
-      content: '';
-      position: absolute;
-      top: 12px;
-      left: 0;
-      right: 0;
-      border-top: 1px solid var(--border-primary);
-    }
-
-    svg {
-      position: relative;
-      border-radius: 50%;
-      background: var(--surface-primary);
-    }
-  }
-
-  .br-card-details-step-label {
-    min-height: 15px;
-    max-width: 90px;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-    font-size: 11px;
-    text-transform: uppercase;
-    color: $txtColor;
+    padding: 4px 0 0;
   }
 }
 
@@ -312,15 +268,15 @@ $card-section: #eaecee;
     inset: 0;
   }
 
-  .card-property-match-modal-title,
-  .br-card-details-header-actions {
+  // Default header colour until one is picked, as on a new card.
+  background-color: $colorPrimary;
+
+  > div {
     position: relative;
   }
 
-  .br-card-details-header-actions {
-    display: flex;
-    align-items: center;
-    gap: 8px;
+  > div:first-of-type {
+    flex: 1;
   }
 
   button:disabled {
@@ -351,44 +307,8 @@ $card-section: #eaecee;
 
 .br-card-details .br-card-details-header {
   gap: 16px;
-  border-radius: 8px 8px 0 0;
-}
-
-.br-card-details .br-card-details-corner {
-  position: absolute;
-  top: -20px;
-  left: -20px;
-  z-index: 2;
-  width: 40px;
-  height: 40px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
-}
-
-// Header buttons: white circles sitting half above the card's top edge.
-.br-card-details .br-card-details-header {
-  min-height: 80px;
-
-  .br-card-details-header-actions {
-    position: absolute;
-    top: -16px;
-    right: -16px;
-    z-index: 2;
-  }
-
-  .br-card-details-header-actions button {
-    width: 32px;
-    height: 32px;
-    border: none;
-    border-radius: 50%;
-    background: var(--surface-primary);
-    color: $txtColor;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
-
-    &:disabled {
-      opacity: 1;
-      color: var(--text-muted);
-    }
-  }
+  min-height: 62px;
+  border-radius: 0;
 }
 
 // Every card field reads as a 40px box, whatever control its type draws.
@@ -529,19 +449,13 @@ $card-section: #eaecee;
 }
 
 .br-card-details .br-card-details-header .br-card-details-heading {
-  position: relative;
-  flex: 1;
-
-  button {
-    width: 100%;
-    border: none;
-    background: transparent;
-    padding: 0;
-    font: inherit;
-    color: inherit;
-    text-align: left;
-    cursor: text;
-  }
+  width: 100%;
+  border: none;
+  background: transparent;
+  padding: 0;
+  color: inherit;
+  text-align: left;
+  cursor: text;
 }
 
 // Smaller list text; the dot keeps one size however long the label wraps.

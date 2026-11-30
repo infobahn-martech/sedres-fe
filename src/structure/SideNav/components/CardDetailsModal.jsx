@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import PropTypes from 'prop-types';
 import { Modal } from 'react-bootstrap';
-import { FiChevronDown, FiChevronUp, FiFilePlus, FiLayers, FiLayout, FiTriangle, FiMaximize, FiDroplet, FiPlus, FiGrid, FiX } from 'react-icons/fi';
+import { FiChevronDown, FiChevronUp, FiCheck, FiFilePlus, FiLayers, FiLayout, FiTriangle, FiMaximize, FiPlus, FiGrid, FiX } from 'react-icons/fi';
 import useBusinessRuleReducer from '../../../store/BusinessRuleReducer';
 import BusinessRuleFieldValue from './BusinessRuleFieldValue';
 import BoardMinimapModal from './BoardMinimapModal';
@@ -10,6 +10,9 @@ import { normalizeHexColor } from '../../../components/SedresColorPicker/sedresC
 import { PRIMARY_PRESET_COLORS, SECONDARY_PRESET_COLORS } from '../../../components/SedresColorPicker/sedresColorPickerConstants';
 import { buildBoardMinimapWorkflows } from './boardMinimap.utils';
 import { getGenericFieldKey, isCustomGenericField } from './genericThenAction';
+import ColorPickerIcon from '../../../assets/images/ColorPicker.png';
+// Header and stepper use the card form's common classes.
+import '../../../design/css/common/CardForm.css';
 import '../../../design/scss/business-rule-card-details.scss';
 
 const OPTION_FIELD_TYPES = ['dropdown', 'radio', 'multiselect', 'checkbox'];
@@ -174,58 +177,60 @@ function CardDetailsModal({ show, action, cardFields, titleCopied, showCopyNote,
         centered
       >
         <div className="br-card-details">
-          <button type="button" className="br-card-details-round br-card-details-corner" disabled title={NOT_OFFERED_HINT} aria-label="Card template">
-            <FiLayers size={18} />
-          </button>
-          <header className="card-property-match-modal-header br-card-details-header">
+          <header className="cardform-topbar br-card-details-header">
             {cardColor && (
               <svg className="br-card-details-header-fill" width="100%" height="100%" preserveAspectRatio="none" aria-hidden>
                 <rect width="100%" height="100%" fill={cardColor} />
               </svg>
             )}
-            {titleCopied && !editingTitle ? (
-              <h2 className="card-property-match-modal-title br-card-details-heading">
-                <button type="button" onClick={() => setEditingTitle(true)} title="Type a card title">Card details</button>
-              </h2>
-            ) : (
-              <input
-                type="text"
-                className="br-card-details-title-input"
-                placeholder="Enter card title"
-                aria-label="Card title"
-                autoFocus={editingTitle}
-                value={action.title}
-                onChange={(e) => onChange({ title: e.target.value })}
-              />
-            )}
-            <div className="br-card-details-header-actions">
-              <button
-                type="button"
-                className="business-rule-form-modal-close"
-                disabled={!colorField}
-                title={colorField ? 'Card color' : NOT_OFFERED_HINT}
-                aria-label="Card color"
-                aria-expanded={showColorPicker}
-                onClick={() => { setShowPriority(false); setShowColorPicker((v) => !v); }}
-              >
-                <FiDroplet size={18} />
+            <div>
+              {titleCopied && !editingTitle ? (
+                <button type="button" className="cardform-title br-card-details-heading" onClick={() => setEditingTitle(true)} title="Type a card title">
+                  Card details
+                </button>
+              ) : (
+                <input
+                  type="text"
+                  className="cardform-title-input cardform-title-input--view"
+                  placeholder="Enter card title"
+                  aria-label="Card title"
+                  autoFocus={editingTitle}
+                  value={action.title}
+                  onChange={(e) => onChange({ title: e.target.value })}
+                />
+              )}
+            </div>
+            <div className="cardform-topbar-right">
+              <button type="button" className="topbar-icon-btn" disabled title={NOT_OFFERED_HINT} aria-label="Card template">
+                <FiLayers />
               </button>
               <button
                 type="button"
-                className="business-rule-form-modal-close"
+                className="topbar-icon-btn"
                 disabled={!priorityField}
                 title={priorityField ? 'Priority' : NOT_OFFERED_HINT}
                 aria-label="Priority"
                 aria-expanded={showPriority}
                 onClick={() => { setShowColorPicker(false); setShowPriority((v) => !v); }}
               >
-                <FiTriangle size={18} />
+                <FiTriangle />
               </button>
-              <button type="button" className="business-rule-form-modal-close" disabled title={NOT_OFFERED_HINT} aria-label="Card layout">
-                <FiLayout size={18} />
+              <button type="button" className="topbar-icon-btn" disabled title={NOT_OFFERED_HINT} aria-label="Card layout">
+                <FiLayout />
               </button>
-              <button type="button" className="business-rule-form-modal-close" onClick={onClose} aria-label="Close">
-                <FiX size={20} />
+              <button
+                type="button"
+                className="topbar-icon-btn"
+                disabled={!colorField}
+                title={colorField ? 'Change header color' : NOT_OFFERED_HINT}
+                aria-label="Card color"
+                aria-expanded={showColorPicker}
+                onClick={() => { setShowPriority(false); setShowColorPicker((v) => !v); }}
+              >
+                <img src={ColorPickerIcon} alt="" />
+              </button>
+              <button type="button" className="cardform-close-btn" onClick={onClose} aria-label="Close">
+                <FiX />
               </button>
             </div>
           </header>
@@ -372,26 +377,29 @@ function CardDetailsModal({ show, action, cardFields, titleCopied, showCopyNote,
 
             <div className="br-card-details-footer-row">
               <div className="br-card-details-stepper">
-                {workflow?.stageSegments.flatMap((segment) => segment.columns.map((column) => {
-                  const isActive = String(position.columnId) === column.id;
-                  const color = segment.color || 'currentColor';
-                  return (
-                    <button
-                      key={column.id}
-                      type="button"
-                      className="br-card-details-step"
-                      title={column.name}
-                      aria-label={column.name}
-                      aria-pressed={isActive}
-                      onClick={() => onChange({ position: { ...position, columnId: column.id } })}
-                    >
-                      <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden>
-                        <circle cx="12" cy="12" r="11" stroke={color} strokeWidth="1.5" fill={isActive ? color : 'none'} />
-                      </svg>
-                      <span className="br-card-details-step-label">{isActive ? column.name : ''}</span>
-                    </button>
-                  );
-                }))}
+                <div className="cardform-steps-wrapper">
+                  {workflow?.stageSegments.flatMap((segment) => segment.columns).map((column, index) => {
+                    const isActive = String(position.columnId) === column.id;
+                    return (
+                      <button
+                        key={column.id}
+                        type="button"
+                        className={`step-item clickable${isActive ? ' completed is-current' : ''}`}
+                        aria-pressed={isActive}
+                        onClick={() => onChange({ position: { ...position, columnId: column.id } })}
+                      >
+                        <span className="step-content">
+                          <span className="step-circle">{isActive ? <FiCheck aria-hidden /> : index + 1}</span>
+                          <span className="step-line" />
+                        </span>
+                        <span className="step-label">
+                          {column.name}
+                          {isActive && <span className="step-current-tag">Selected</span>}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
               <button type="button" className="br-property-add-btn" onClick={onSave}>
                 Save details
