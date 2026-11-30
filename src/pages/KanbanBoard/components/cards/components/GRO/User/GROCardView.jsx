@@ -41,7 +41,7 @@ import {
 import CrewImmigrationPanel from "./CrewImmigrationPanel";
 import GroTaskDocumentsPanel from "./GroTaskDocumentsPanel";
 import CrewChangePassPanel from "./CrewChangePassPanel";
-import ZawilPassCrewPanel from "./ZawilPassCrewPanel";
+import PassCrewPanel from "./PassCrewPanel";
 import VesselInwardRegistrationView from "./VesselInwardRegistrationView";
 import CrewImmigrationFormView from "./CrewImmigrationFormView";
 import DateTimePickerField from "@/pages/KanbanBoard/CardFormTabs/shared/components/DateTimePickerField";
@@ -318,6 +318,11 @@ const GROCardView = forwardRef(function GROCardView(
 
   const isZawilPassStage = useMemo(
     () => String(taskPanelTitle ?? "").trim().toLowerCase() === "zawil pass",
+    [taskPanelTitle]
+  );
+
+  const isCgPassStage = useMemo(
+    () => String(taskPanelTitle ?? "").trim().toLowerCase() === "cg pass",
     [taskPanelTitle]
   );
 
@@ -993,6 +998,11 @@ const GROCardView = forwardRef(function GROCardView(
     setActiveTab(GRO_ACTIVE_TABS.zawilPass);
   }, []);
 
+  const selectCgPassTab = useCallback(() => {
+    setShowInwardClearance(false);
+    setActiveTab(GRO_ACTIVE_TABS.cgPass);
+  }, []);
+
   const retryPassRequests = useCallback(() => {
     setPassRequestsState({ callId: null, cg: undefined, zawil: undefined });
     setPassRequestsError(null);
@@ -1076,11 +1086,19 @@ const GROCardView = forwardRef(function GROCardView(
       (activeTab === GRO_ACTIVE_TABS.crewImmigration && !isCrewImmigrationStage) ||
       (activeTab === GRO_ACTIVE_TABS.vesselInwardRegistration && !isVesselInwardRegistrationStage) ||
       (activeTab === GRO_ACTIVE_TABS.crewChange && !isCrewChangeStage) ||
-      (activeTab === GRO_ACTIVE_TABS.zawilPass && !isZawilPassStage)
+      (activeTab === GRO_ACTIVE_TABS.zawilPass && !isZawilPassStage) ||
+      (activeTab === GRO_ACTIVE_TABS.cgPass && !isCgPassStage)
     ) {
       setActiveTab(GRO_ACTIVE_TABS.documents);
     }
-  }, [activeTab, isCrewImmigrationStage, isVesselInwardRegistrationStage, isCrewChangeStage, isZawilPassStage]);
+  }, [
+    activeTab,
+    isCrewImmigrationStage,
+    isVesselInwardRegistrationStage,
+    isCrewChangeStage,
+    isZawilPassStage,
+    isCgPassStage,
+  ]);
 
   useEffect(() => {
     setCrewImmigrationBatchFilter("");
@@ -1841,7 +1859,16 @@ const GROCardView = forwardRef(function GROCardView(
               leading: true,
               hint: passCrew.length > 0 ? `${passCrew.length} crew` : "",
             }
-          : null;
+          : isCgPassStage
+            ? {
+                key: GRO_ACTIVE_TABS.cgPass,
+                icon: FiUsers,
+                onSelect: selectCgPassTab,
+                label: "Crew",
+                leading: true,
+                hint: passCrew.length > 0 ? `${passCrew.length} crew` : "",
+              }
+            : null;
   // The task tab only appears once every document is verified (hidden, not disabled, before).
   const showTaskTab = taskTab != null && isAllGroDocumentsVerified;
   const isTaskTabSelected = showTaskTab && activeTab === taskTab.key;
@@ -2288,7 +2315,17 @@ const GROCardView = forwardRef(function GROCardView(
         ) : hidePassTabs && activeTab === GRO_ACTIVE_TABS.crewChange ? (
           <CrewChangePassPanel callId={callId} portId={groPortId} navigation={taskNav} />
         ) : hidePassTabs && activeTab === GRO_ACTIVE_TABS.zawilPass ? (
-          <ZawilPassCrewPanel
+          <PassCrewPanel
+            variant="zawil"
+            callId={callId}
+            passCrew={passCrew}
+            loading={isGroLoading}
+            navigation={taskNav}
+            onUploaded={refreshTaskDetails}
+          />
+        ) : hidePassTabs && activeTab === GRO_ACTIVE_TABS.cgPass ? (
+          <PassCrewPanel
+            variant="cg"
             callId={callId}
             passCrew={passCrew}
             loading={isGroLoading}

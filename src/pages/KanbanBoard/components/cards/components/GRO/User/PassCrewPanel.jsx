@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import PropTypes from "prop-types";
-import { FiCheckCircle, FiRefreshCw, FiSearch, FiUpload, FiUploadCloud, FiUsers, FiX } from "react-icons/fi";
+import { FiCheckCircle, FiRefreshCw, FiSearch, FiShield, FiUpload, FiUploadCloud, FiUsers, FiX } from "react-icons/fi";
 import { notify } from "@/components/Toaster";
 import TabEmptyState from "@/components/TabEmptyState";
 import DocumentPreview from "@/pages/KanbanBoard/CardFormTabs/Import/tabs/appointment/documentLibrary/DocumentPreview";
@@ -14,6 +14,15 @@ import {
   groPassStatusBadgeTone,
 } from "./groCardUtils";
 import GroBulkPassUploadModal from "./GroBulkPassUploadModal";
+
+/**
+ * zawil — one pass per crew: single upload per crew + bulk (AI matches files to crew by call).
+ * cg    — one pass covers every crew on the request: a single upload sent with all crew ids.
+ */
+const VARIANTS = {
+  zawil: { passLabel: "Zawil Pass", perCrew: true },
+  cg: { passLabel: "CG Pass", perCrew: false },
+};
 
 // Document Library preview speaks its own file-type vocabulary.
 const LIBRARY_TYPE_BY_KIND = { pdf: "pdf", word: "doc", excel: "xls", image: "image", mail: "msg" };
@@ -36,12 +45,12 @@ const initials = (name) =>
     .map((part) => part[0].toUpperCase())
     .join("") || "?";
 
-const toLibraryDocument = (crew, key) => {
+const toLibraryDocument = (crew, id, fallbackName) => {
   const url = passDocumentUrl(crew);
-  const fileName = decodeURIComponent(url.split("/").pop() || "Zawil Pass");
+  const fileName = decodeURIComponent(url.split("/").pop() || fallbackName);
   const type = LIBRARY_TYPE_BY_KIND[getDocumentFileTypeIcon(fileName, url, crew)] ?? "file";
   return {
-    id: `zawil-${key}`,
+    id,
     type,
     fileType: type,
     name: fileName,
@@ -50,13 +59,16 @@ const toLibraryDocument = (crew, key) => {
   };
 };
 
+const statusBadge = (status) => (
+  <span className={`gro-pass-status-badge gro-pass-status-badge--${groPassStatusBadgeTone(status)}`}>{status}</span>
+);
+
 /**
- * Crew tab of the Zawil Pass task card, laid out like the Documents tab: the call's
- * `pass_crew` (from get_call_detail_by_id) on the left, the selected crew's details and
- * Zawil Pass on the right. Single upload from the detail pane, bulk upload from the band
- * (AI-read, same endpoint as the Crew Change stage).
+ * Crew tab of the Zawil Pass / CG Pass task cards, laid out like the Documents tab: the call's
+ * `pass_crew` (from get_call_detail_by_id) on the left, the pass on the right.
  */
-export default function ZawilPassCrewPanel({ callId, passCrew, loading = false, navigation = null, onUploaded }) {
+export default function PassCrewPanel({ variant, callId, passCrew, loading = false, navigation = null, onUploaded }) {
+  const { passLabel, perCrew } = VARIANTS[variant];
   const [search, setSearch] = useState("");
   const [selectedKey, setSelectedKey] = useState(null);
   const [uploadingKey, setUploadingKey] = useState(null);
@@ -72,6 +84,7 @@ export default function ZawilPassCrewPanel({ callId, passCrew, loading = false, 
   );
   const total = rows.length;
   const uploadedCount = useMemo(() => rows.filter(({ crew }) => passDocumentUrl(crew)).length, [rows]);
+  const crewIds = useMemo(() => rows.filter(({ crew }) => hasCrewId(crew)).map(({ crew }) => String(crew.crew_id)), [rows]);
 
   const term = search.trim().toLowerCase();
   const visibleRows = useMemo(() => {
@@ -83,35 +96,52 @@ export default function ZawilPassCrewPanel({ callId, passCrew, loading = false, 
     );
   }, [rows, term]);
 
-  // Keep a valid selection: the current one if still listed, else the first crew.
+  // Per-crew passes: keep a valid selection (the current one if still listed, else the first crew).
   useEffect(() => {
+    if (!perCrew) return;
     if (visibleRows.some((row) => row.key === selectedKey)) return;
     setSelectedKey(visibleRows[0]?.key ?? null);
-  }, [visibleRows, selectedKey]);
+  }, [perCrew, visibleRows, selectedKey]);
 
-  const selected = useMemo(() => rows.find((row) => row.key === selectedKey) ?? null, [rows, selectedKey]);
+  const selected = perCrew ? rows.find((row) => row.key === selectedKey) ?? null : null;
   const selectedCrew = selected?.crew ?? null;
   const selectedFields = selectedCrew ? groPassCrewRowFields(selectedCrew) : null;
-  const selectedDocUrl = selectedCrew ? passDocumentUrl(selectedCrew) : "";
+
+  // Shared pass (CG): the crew row that carries the uploaded document, else the first crew.
+  const sharedSource = useMemo(
+    () => (perCrew ? null : rows.find(({ crew }) => passDocumentUrl(crew)) ?? rows[0] ?? null),
+    [perCrew, rows]
+  );
+
+  // Pass shown in the right pane: the selected crew's (Zawil) or the shared one (CG).
+  const paneSource = perCrew ? selected : sharedSource;
+  const paneDocUrl = paneSource ? passDocumentUrl(paneSource.crew) : "";
   const libraryDocument = useMemo(
-    () => (selected && selectedDocUrl ? toLibraryDocument(selected.crew, selected.key) : null),
-    [selected, selectedDocUrl]
+    () => (paneSource && paneDocUrl ? toLibraryDocument(paneSource.crew, `${variant}-${paneSource.key}`, passLabel) : null),
+    [paneSource, paneDocUrl, variant, passLabel]
   );
 
   const isBusy = uploadingKey != null || bulkSubmitting;
   const canUpload = callId != null && callId !== "";
-  const canUploadSelected = Boolean(selectedCrew) && hasCrewId(selectedCrew) && !isBusy;
-  const isUploadingSelected = uploadingKey != null && uploadingKey === selectedKey;
+  const uploadKey = perCrew ? selected?.key ?? null : "all";
+  const canUploadPane = !isBusy && (perCrew ? Boolean(selectedCrew) && hasCrewId(selectedCrew) : crewIds.length > 0);
+  const isUploadingPane = uploadingKey != null && uploadingKey === uploadKey;
 
-  const uploadForSelected = async (file) => {
-    if (!file || !selected || !canUploadSelected) return;
-    setUploadingKey(selected.key);
+  const uploadPane = async (file) => {
+    if (!file || !canUploadPane || uploadKey == null) return;
+    setUploadingKey(uploadKey);
     try {
       const formData = new FormData();
-      formData.append("zawil_document[]", file);
-      formData.append("crew_id", String(selected.crew.crew_id));
-      await groService.uploadZawilPassAi(formData);
-      notify("Zawil Pass uploaded successfully.", "success");
+      if (perCrew) {
+        formData.append("zawil_document[]", file);
+        formData.append("crew_id", String(selectedCrew.crew_id));
+        await groService.uploadZawilPassAi(formData);
+      } else {
+        formData.append("cg_document[]", file);
+        crewIds.forEach((id) => formData.append("crew_id[]", id));
+        await groService.uploadCgPassAi(formData);
+      }
+      notify(`${passLabel} uploaded successfully.`, "success");
       await onUploaded?.();
     } catch (err) {
       notify(groApiErrorMessage(err, "Upload failed."), "error");
@@ -120,8 +150,8 @@ export default function ZawilPassCrewPanel({ callId, passCrew, loading = false, 
     }
   };
 
-  const browseForSelected = () => {
-    if (!canUploadSelected) return;
+  const browse = () => {
+    if (!canUploadPane) return;
     if (fileInputRef.current) fileInputRef.current.value = "";
     fileInputRef.current?.click();
   };
@@ -134,7 +164,7 @@ export default function ZawilPassCrewPanel({ callId, passCrew, loading = false, 
       formData.append("call_id", String(callId));
       files.forEach((file) => formData.append("zawil_document[]", file));
       await groService.uploadZawilPassAi(formData);
-      notify("Zawil Pass uploaded successfully.", "success");
+      notify(`${passLabel} uploaded successfully.`, "success");
       setShowBulkModal(false);
       await onUploaded?.();
     } catch (err) {
@@ -155,18 +185,54 @@ export default function ZawilPassCrewPanel({ callId, passCrew, loading = false, 
     listRef.current?.querySelector(`[data-row-key="${CSS.escape(next.key)}"]`)?.focus();
   };
 
-  const facts = selectedCrew
-    ? [
-        { label: "Passport", value: selectedFields.passport },
-        { label: "Nationality", value: selectedFields.nationality },
-        { label: "Rank", value: selectedFields.rank },
-        { label: "Movement", value: selectedFields.movementType },
-        { label: "Pass No", value: firstNonEmptyGroDisplay(selectedCrew.pass_no) },
-        { label: "Issue Date", value: formatGroDateTimeDisplay(selectedCrew.issue_date) || "-" },
-        { label: "Work Order", value: firstNonEmptyGroDisplay(selectedCrew.wo_number) },
-        { label: "Requested", value: formatGroDateTimeDisplay(selectedCrew.requested_date) || "-" },
-      ]
-    : [];
+  const paneCrew = paneSource?.crew ?? null;
+  const facts = !paneCrew
+    ? []
+    : perCrew
+      ? [
+          { label: "Passport", value: selectedFields.passport },
+          { label: "Nationality", value: selectedFields.nationality },
+          { label: "Rank", value: selectedFields.rank },
+          { label: "Movement", value: selectedFields.movementType },
+          { label: "Pass No", value: firstNonEmptyGroDisplay(paneCrew.pass_no) },
+          { label: "Issue Date", value: formatGroDateTimeDisplay(paneCrew.issue_date) || "-" },
+          { label: "Work Order", value: firstNonEmptyGroDisplay(paneCrew.wo_number) },
+          { label: "Requested", value: formatGroDateTimeDisplay(paneCrew.requested_date) || "-" },
+        ]
+      : [
+          { label: "Pass No", value: firstNonEmptyGroDisplay(paneCrew.pass_no) },
+          { label: "Issue Date", value: formatGroDateTimeDisplay(paneCrew.issue_date) || "-" },
+          { label: "Work Order", value: firstNonEmptyGroDisplay(paneCrew.wo_number) },
+          { label: "Requested", value: formatGroDateTimeDisplay(paneCrew.requested_date) || "-" },
+        ];
+
+  const paneTitle = perCrew ? selectedFields?.crewName : passLabel;
+  const paneStatus = perCrew ? selectedFields?.status : paneCrew ? groPassCrewRowFields(paneCrew).status : "";
+  const dropText = isUploadingPane
+    ? "Reading the pass details, this may take a moment."
+    : perCrew
+      ? `Drop the pass for ${selectedFields?.crewName} here, or click to browse.`
+      : `One ${passLabel} covers all ${crewIds.length} crew. Drop it here, or click to browse.`;
+
+  const renderRowContent = (f, uploaded) => (
+    <>
+      <span className="gro-zawil-crew-avatar" aria-hidden>
+        {initials(f.crewName)}
+      </span>
+      <span className="gro-docs-lib-row-main">
+        <span className="gro-docs-lib-row-name" title={f.crewName}>
+          {f.crewName}
+        </span>
+        <span className="gro-docs-lib-row-meta">
+          {statusBadge(f.status)}
+          <span className="gro-docs-lib-row-file">
+            {[f.rank, f.nationality, f.movementType, f.passport].filter((v) => v && v !== "-").join(" · ")}
+          </span>
+        </span>
+      </span>
+      {perCrew ? null : <PassFlag uploaded={uploaded} />}
+    </>
+  );
 
   return (
     <div className="gro-crew-immigration-panel gro-crew-imm-panel gro-crew-imm-panel--docs">
@@ -186,7 +252,11 @@ export default function ZawilPassCrewPanel({ callId, passCrew, loading = false, 
               aria-live="polite"
             >
               <FiCheckCircle aria-hidden />
-              {`${uploadedCount} of ${total} uploaded`}
+              {perCrew
+                ? `${uploadedCount} of ${total} uploaded`
+                : uploadedCount > 0
+                  ? `${passLabel} uploaded · ${total} crew`
+                  : `${total} crew · ${passLabel} pending`}
             </span>
           ) : null}
         </div>
@@ -214,7 +284,7 @@ export default function ZawilPassCrewPanel({ callId, passCrew, loading = false, 
               ) : null}
             </label>
           ) : null}
-          {total > 0 ? (
+          {total > 0 && perCrew ? (
             <div className="gro-pass-segments gro-crew-imm-actions">
               <button
                 type="button"
@@ -235,12 +305,19 @@ export default function ZawilPassCrewPanel({ callId, passCrew, loading = false, 
           <TabEmptyState
             variant="documents"
             title="No crew yet"
-            description="Crew requested for a Zawil Pass on this call will appear here, ready for pass upload."
-            hints={[
-              { icon: FiUsers, label: "Crew list" },
-              { icon: FiUpload, label: "Single upload" },
-              { icon: FiUploadCloud, label: "Bulk upload" },
-            ]}
+            description={`Crew requested for a ${passLabel} on this call will appear here, ready for pass upload.`}
+            hints={
+              perCrew
+                ? [
+                    { icon: FiUsers, label: "Crew list" },
+                    { icon: FiUpload, label: "Single upload" },
+                    { icon: FiUploadCloud, label: "Bulk upload" },
+                  ]
+                : [
+                    { icon: FiUsers, label: "Crew list" },
+                    { icon: FiShield, label: `One ${passLabel} for all crew` },
+                  ]
+            }
           />
         </div>
       ) : (
@@ -253,12 +330,11 @@ export default function ZawilPassCrewPanel({ callId, passCrew, loading = false, 
               </div>
             ) : visibleRows.length === 0 ? (
               <div className="gro-docs-lib-message">{`No crew match “${search.trim()}”.`}</div>
-            ) : (
+            ) : perCrew ? (
               <div ref={listRef} role="listbox" aria-label="Crew" onKeyDown={handleListKeyDown}>
                 {visibleRows.map(({ crew, key }) => {
                   const f = groPassCrewRowFields(crew);
                   const isSelected = key === selectedKey;
-                  const uploaded = Boolean(passDocumentUrl(crew));
                   return (
                     <div key={key} className={`gro-docs-lib-row${isSelected ? " is-selected" : ""}`}>
                       <button
@@ -270,39 +346,26 @@ export default function ZawilPassCrewPanel({ callId, passCrew, loading = false, 
                         className="gro-docs-lib-row-select"
                         onClick={() => setSelectedKey(key)}
                       >
-                        <span className="gro-zawil-crew-avatar" aria-hidden>
-                          {initials(f.crewName)}
-                        </span>
-                        <span className="gro-docs-lib-row-main">
-                          <span className="gro-docs-lib-row-name" title={f.crewName}>
-                            {f.crewName}
-                          </span>
-                          <span className="gro-docs-lib-row-meta">
-                            <span className={`gro-pass-status-badge gro-pass-status-badge--${groPassStatusBadgeTone(f.status)}`}>
-                              {f.status}
-                            </span>
-                            <span className="gro-docs-lib-row-file">
-                              {[f.rank, f.nationality, f.movementType, f.passport].filter((v) => v && v !== "-").join(" · ")}
-                            </span>
-                          </span>
-                        </span>
+                        {renderRowContent(f, false)}
                       </button>
-                      <span
-                        className={`gro-zawil-crew-pass-flag${uploaded ? " is-uploaded" : ""}`}
-                        title={uploaded ? "Zawil Pass uploaded" : "Zawil Pass not uploaded"}
-                      >
-                        {uploaded ? <FiCheckCircle aria-hidden /> : <FiUpload aria-hidden />}
-                        {uploaded ? "Uploaded" : "Awaiting pass"}
-                      </span>
+                      <PassFlag uploaded={Boolean(passDocumentUrl(crew))} />
                     </div>
                   );
                 })}
               </div>
+            ) : (
+              <ul className="gro-zawil-crew-static-list" aria-label="Crew">
+                {visibleRows.map(({ crew, key }) => (
+                  <li key={key} className="gro-docs-lib-row gro-zawil-crew-static-row">
+                    {renderRowContent(groPassCrewRowFields(crew), Boolean(passDocumentUrl(crew)))}
+                  </li>
+                ))}
+              </ul>
             )}
           </section>
 
-          <aside className="gro-docs-lib-preview gro-zawil-crew-detail" aria-label="Crew details">
-            {loading || !selectedCrew ? (
+          <aside className="gro-docs-lib-preview gro-zawil-crew-detail" aria-label={`${passLabel} details`}>
+            {loading || !paneCrew ? (
               <div className="gro-docs-lib-empty">
                 <FiUsers aria-hidden />
                 <p className="gro-docs-lib-empty-text">{loading ? "Loading…" : "Select a crew member."}</p>
@@ -311,26 +374,20 @@ export default function ZawilPassCrewPanel({ callId, passCrew, loading = false, 
               <>
                 <div className="gro-zawil-crew-detail-head">
                   <span className="gro-zawil-crew-avatar gro-zawil-crew-avatar--lg" aria-hidden>
-                    {initials(selectedFields.crewName)}
+                    {perCrew ? initials(paneTitle) : <FiShield />}
                   </span>
                   <div className="gro-zawil-crew-detail-title">
-                    <p className="gro-zawil-crew-detail-name" title={selectedFields.crewName}>
-                      {selectedFields.crewName}
+                    <p className="gro-zawil-crew-detail-name" title={paneTitle}>
+                      {paneTitle}
                     </p>
-                    <span
-                      className={`gro-pass-status-badge gro-pass-status-badge--${groPassStatusBadgeTone(selectedFields.status)}`}
-                    >
-                      {selectedFields.status}
+                    <span className="gro-zawil-crew-detail-sub">
+                      {statusBadge(paneStatus)}
+                      {perCrew ? null : <span>{`Covers ${total} crew`}</span>}
                     </span>
                   </div>
-                  {selectedDocUrl ? (
-                    <button
-                      type="button"
-                      className="gro-zawil-crew-reupload-btn"
-                      disabled={!canUploadSelected}
-                      onClick={browseForSelected}
-                    >
-                      {isUploadingSelected ? (
+                  {paneDocUrl ? (
+                    <button type="button" className="gro-zawil-crew-reupload-btn" disabled={!canUploadPane} onClick={browse}>
+                      {isUploadingPane ? (
                         <span className="spinner-border spinner-border-sm" role="status" aria-hidden="true" />
                       ) : (
                         <FiRefreshCw aria-hidden />
@@ -349,40 +406,36 @@ export default function ZawilPassCrewPanel({ callId, passCrew, loading = false, 
                   ))}
                 </dl>
 
-                {selectedDocUrl ? (
+                {paneDocUrl ? (
                   <DocumentPreview document={libraryDocument} />
                 ) : (
                   <div className="gro-zawil-crew-drop-wrap">
                     <button
                       type="button"
                       className={`gro-zawil-crew-drop${isDragOver ? " is-dragover" : ""}`}
-                      disabled={!canUploadSelected}
-                      title={hasCrewId(selectedCrew) ? undefined : "Missing crew id."}
-                      onClick={browseForSelected}
+                      disabled={!canUploadPane}
+                      title={perCrew && !hasCrewId(selectedCrew) ? "Missing crew id." : undefined}
+                      onClick={browse}
                       onDragOver={(e) => {
                         e.preventDefault();
-                        if (canUploadSelected) setIsDragOver(true);
+                        if (canUploadPane) setIsDragOver(true);
                       }}
                       onDragLeave={() => setIsDragOver(false)}
                       onDrop={(e) => {
                         e.preventDefault();
                         setIsDragOver(false);
-                        uploadForSelected(e.dataTransfer?.files?.[0]);
+                        uploadPane(e.dataTransfer?.files?.[0]);
                       }}
                     >
-                      {isUploadingSelected ? (
+                      {isUploadingPane ? (
                         <span className="spinner-border" role="status" aria-hidden="true" />
                       ) : (
                         <FiUploadCloud aria-hidden />
                       )}
                       <span className="gro-zawil-crew-drop-title">
-                        {isUploadingSelected ? "Uploading Zawil Pass…" : "Upload Zawil Pass"}
+                        {isUploadingPane ? `Uploading ${passLabel}…` : `Upload ${passLabel}`}
                       </span>
-                      <span className="gro-zawil-crew-drop-text">
-                        {isUploadingSelected
-                          ? "Reading the pass details, this may take a moment."
-                          : `Drop the pass for ${selectedFields.crewName} here, or click to browse.`}
-                      </span>
+                      <span className="gro-zawil-crew-drop-text">{dropText}</span>
                     </button>
                   </div>
                 )}
@@ -399,13 +452,13 @@ export default function ZawilPassCrewPanel({ callId, passCrew, loading = false, 
         onChange={(e) => {
           const file = e.target.files?.[0];
           e.target.value = "";
-          uploadForSelected(file);
+          uploadPane(file);
         }}
       />
 
       {showBulkModal ? (
         <GroBulkPassUploadModal
-          title="Bulk Upload Zawil Pass"
+          title={`Bulk Upload ${passLabel}`}
           submitting={bulkSubmitting}
           onSubmit={handleBulkSubmit}
           onClose={() => setShowBulkModal(false)}
@@ -415,7 +468,22 @@ export default function ZawilPassCrewPanel({ callId, passCrew, loading = false, 
   );
 }
 
-ZawilPassCrewPanel.propTypes = {
+function PassFlag({ uploaded }) {
+  return (
+    <span
+      className={`gro-zawil-crew-pass-flag${uploaded ? " is-uploaded" : ""}`}
+      title={uploaded ? "Pass uploaded" : "Pass not uploaded"}
+    >
+      {uploaded ? <FiCheckCircle aria-hidden /> : <FiUpload aria-hidden />}
+      {uploaded ? "Uploaded" : "Awaiting pass"}
+    </span>
+  );
+}
+
+PassFlag.propTypes = { uploaded: PropTypes.bool.isRequired };
+
+PassCrewPanel.propTypes = {
+  variant: PropTypes.oneOf(Object.keys(VARIANTS)).isRequired,
   callId: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
   passCrew: PropTypes.array,
   loading: PropTypes.bool,

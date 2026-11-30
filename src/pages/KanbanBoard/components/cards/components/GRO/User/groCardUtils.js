@@ -14,6 +14,7 @@ export const GRO_ACTIVE_TABS = {
   vesselInwardRegistration: "vesselInwardRegistration",
   crewChange: "crewChange",
   zawilPass: "zawilPass",
+  cgPass: "cgPass",
 };
 
 export const resolveGroCallId = (card) => {
@@ -186,7 +187,7 @@ export const parseGroCallDetailByIdPayload = (res) => {
     taskFields: dynamicFields.taskFields,
     taskFieldOrder: dynamicFields.order,
     assignableUsers: parseGroUsersByRoleResponse({ data: asArray(task.assignable_users) }),
-    // Zawil Pass task: crew requested for the pass (sibling of `task`).
+    // Zawil / CG Pass tasks: crew requested for the pass (sibling of `task`).
     passCrew: asArray(payload?.pass_crew),
   };
 };

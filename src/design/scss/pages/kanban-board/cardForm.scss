@@ -3262,6 +3262,33 @@
   overflow-y: auto;
 }
 
+/* CG Pass: crew are read-only (one pass covers everyone), so rows are not selectable. */
+.gro-card-view .gro-zawil-crew-static-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gro-card-view .gro-zawil-crew-static-row {
+  padding: 10px 12px;
+}
+
+.gro-card-view .gro-zawil-crew-detail-sub {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-muted, var(--text-secondary));
+}
+
+.gro-card-view .gro-zawil-crew-avatar svg {
+  width: 20px;
+  height: 20px;
+}
+
 .gro-card-view .gro-zawil-crew-detail-head {
   display: flex;
   align-items: center;
