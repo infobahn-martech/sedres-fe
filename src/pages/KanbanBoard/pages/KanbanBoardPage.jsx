@@ -1222,15 +1222,16 @@ export default function KanbanBoardPage() {
         cards.forEach((card) => removeCardSelectionId(card.id));
         handleCloseInvoiceUpload();
         /* The response lists every SE Received card; the review covers only the ones uploaded for. */
-        if (isLnt || isSubsea7) {
+        if (isLnt || isSubsea7 || isBgp) {
           openReviewModal(Object.values(reviewInvoiceById));
         } else {
-          openReviewModal(
-            cards.map((card) => reviewCardById[String(card.id)]).filter(Boolean),
-            isBgp || isLamprellSaudi
-              ? { swimlaneId: selectedInvoiceBatch?.swimlaneId ?? null, files: invoices }
-              : { workflowId: selectedInvoiceBatch?.workflowId ?? null, files: invoices }
-          );
+          openReviewModal(cards.map((card) => reviewCardById[String(card.id)]).filter(Boolean), {
+            ...(isLamprellSaudi
+              ? { swimlaneId: selectedInvoiceBatch?.swimlaneId ?? null }
+              : { workflowId: selectedInvoiceBatch?.workflowId ?? null }),
+            files: invoices,
+            invoices: Object.values(reviewInvoiceById).filter((invoice) => invoice.sales_order_options),
+          });
         }
         refetchBoard?.();
       } finally {
@@ -2948,8 +2949,12 @@ export default function KanbanBoardPage() {
       <ArInvoiceReviewModal onConfirmed={refetchBoard} useReviewStore={useZamilMarineArInvoiceStore} />
       <LntArInvoiceReviewModal onConfirmed={refetchBoard} />
       <LntArInvoiceReviewModal onConfirmed={refetchBoard} useReviewStore={useSubsea7ArInvoiceStore} autoSelectOnSingleInvoice />
-      <ArInvoiceReviewModal onConfirmed={refetchBoard} useReviewStore={useBgpArInvoiceStore} />
+      <LntArInvoiceReviewModal onConfirmed={refetchBoard} useReviewStore={useBgpArInvoiceStore} />
       <ArInvoiceReviewModal onConfirmed={refetchBoard} useReviewStore={useLamprellSaudiArInvoiceStore} />
+      <LntArInvoiceReviewModal onConfirmed={refetchBoard} useReviewStore={useArInvoiceReviewStore} onlyWithInvoices />
+      <LntArInvoiceReviewModal onConfirmed={refetchBoard} useReviewStore={useZamilCrewArInvoiceStore} onlyWithInvoices />
+      <LntArInvoiceReviewModal onConfirmed={refetchBoard} useReviewStore={useZamilMarineArInvoiceStore} onlyWithInvoices />
+      <LntArInvoiceReviewModal onConfirmed={refetchBoard} useReviewStore={useLamprellSaudiArInvoiceStore} onlyWithInvoices />
       <SignatureCheckModal
         onConfirmed={(result) => {
           [...(result?.moved_to_da ?? []), ...(result?.returned_to_scc_received ?? [])].forEach((card) => removeCardSelectionId(String(card.card_id)));

@@ -75,7 +75,10 @@ const getTaxLines = (salesOrder) =>
 // (McDermott "Issue AR Invoice": back to Backlog).
 /* `useReviewStore` is the workflow's own review store (same state shape), so each workflow keeps its own API calls. */
 const ArInvoiceReviewModal = ({ onConfirmed, useReviewStore = useArInvoiceReviewStore }) => {
-  const show = useReviewStore((state) => state.showArInvoiceReviewModal);
+  /* Invoices with SO options go to LntArInvoiceReviewModal instead. */
+  const show = useReviewStore(
+    (state) => state.showArInvoiceReviewModal && !state.selectedArInvoiceReviewInvoices?.length
+  );
   const cards = useReviewStore((state) => state.selectedArInvoiceReviewCards);
   const isLoading = useReviewStore((state) => state.isArInvoiceReviewLoading);
   const onClose = useReviewStore((state) => state.closeArInvoiceReviewModal);
