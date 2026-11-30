@@ -513,10 +513,12 @@ export default function KanbanBoardPage() {
   const [selectedBatchCardIds, setSelectedBatchCardIds] = useState([]);
   const moveCardsToColumn = useBatchMoveStore((state) => state.moveCardsToColumn);
   const [isCreatingBatch, setIsCreatingBatch] = useState(false);
+  const [shouldReloadAfterBatch, setShouldReloadAfterBatch] = useState(false);
 
   const handleColumnBatchAction = useCallback(
-    ({ nextColumnKey, cardIds = [] }) => {
+    ({ nextColumnKey, cardIds = [], reloadBoard = false }) => {
       if (cardIds.length === 0) return;
+      setShouldReloadAfterBatch(reloadBoard);
       setSelectedBatchCardIds(cardIds);
       setSelectedBatchTargetColumn(nextColumnKey);
       setShowBatchConfirmModal(true);
@@ -2107,19 +2109,19 @@ export default function KanbanBoardPage() {
             `Uploaded ${receivedCount} of ${proofs.length} dispatch proofs, then stopped: ${failedMessage}`,
             "error"
           );
-        } else {
-          notify(
-            `${receivedCount} dispatch ${receivedCount === 1 ? "proof" : "proofs"} uploaded successfully`,
-            "success"
-          );
+        } else if (receivedCount > notPlacedFiles.length) {
+          /* A received file the backend could not place (e.g. no signature) is not a successful upload. */
+          const placedCount = receivedCount - notPlacedFiles.length;
+          notify(`${placedCount} dispatch ${placedCount === 1 ? "proof" : "proofs"} uploaded successfully`, "success");
         }
         cards.forEach((card) => removeCardSelectionId(card.id));
         handleCloseDispatchProofUpload();
         if (notPlacedFiles.length) {
-          notify(
-            `Could not place: ${notPlacedFiles.map((file) => (typeof file === "string" ? file : file?.file_name)).join(", ")}`,
-            "error"
-          );
+          const details = notPlacedFiles.map((file) => {
+            if (typeof file === "string") return file;
+            return file?.reason ? `${file.file_name} (${file.reason})` : file?.file_name;
+          });
+          notify(`Could not place: ${details.join(", ")}`, "error");
         }
         if (cardPositions.length) {
           const columnName = cardPositions[0].column_name;
@@ -2507,6 +2509,7 @@ export default function KanbanBoardPage() {
       );
       setShowBatchConfirmModal(false);
       selectedBatchCardIds.forEach((id) => removeCardSelectionId(id));
+      if (shouldReloadAfterBatch) refetchBoard?.();
     } finally {
       setIsCreatingBatch(false);
     }
@@ -2516,6 +2519,8 @@ export default function KanbanBoardPage() {
     moveCardsToColumn,
     selectedBatchTargetColumn,
     removeCardSelectionId,
+    shouldReloadAfterBatch,
+    refetchBoard,
   ]);
 
   const handleToggleCardSelection = useCallback(

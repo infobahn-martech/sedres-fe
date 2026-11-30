@@ -865,6 +865,12 @@ export default function WorkflowColumns({
                 sendSubmission: onColumnSendSubmission,
               };
 
+              /* DA board "DA" workflow: BGP is a swimlane there, and only its ticked Backlog cards make a batch. */
+              const isBgpLaneBacklog =
+                !isGrouped &&
+                isDaSupervisorWorkflow(workflow?.title) &&
+                isBacklogColumn(firstColumn);
+
               return (
                 <div
                   key={group.key}
@@ -896,18 +902,24 @@ export default function WorkflowColumns({
                     onActionClick={
                       hasInvoiceButton
                         ? () => invoiceActionHandlers[invoiceButton]?.(invoiceButtonCards)
-                        : hasBatchAction(boardId, workflow, displayColumn, firstColumn)
+                        : isBgpLaneBacklog || hasBatchAction(boardId, workflow, displayColumn, firstColumn)
                         ? () =>
                             onColumnBatchAction({
                               /* Only Backlog's ticks: other columns keep cards ticked too. */
-                              cardIds: group.colKeys
-                                .flatMap(getColumnCards)
+                              cardIds: (isBgpLaneBacklog
+                                ? swimlaneOrder
+                                    .filter((laneId) => isBgpSwimlane(workflow.swimlanes?.[laneId]))
+                                    .flatMap((laneId) => getSwimlaneColumnCards(workflow, laneId, group.colKeys[0]))
+                                : group.colKeys.flatMap(getColumnCards)
+                              )
                                 .filter((card) => selectedActionCardIds?.includes(card.id))
                                 .map((card) => card.id),
                               nextColumnKey:
                                 workflow.columnOrder[
                                   workflow.columnOrder.indexOf(group.colKeys[0]) + 1
                                 ] ?? null,
+                              /* Local batch moves are only drawn on single-client workflows, so this one reloads. */
+                              reloadBoard: isBgpLaneBacklog,
                             })
                         : undefined
                     }
