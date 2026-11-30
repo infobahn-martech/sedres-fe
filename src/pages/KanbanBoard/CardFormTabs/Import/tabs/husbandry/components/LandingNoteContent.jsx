@@ -1,8 +1,6 @@
 import { useState, useRef, useEffect, Fragment } from "react";
 import { createPortal } from "react-dom";
 import PropTypes from "prop-types";
-import { Tooltip } from "react-tooltip";
-import "react-tooltip/dist/react-tooltip.css";
 import CustomModal from "@/components/CustomModal";
 import DeleteConfirmationModal from "@/components/DeleteConfirmationModal";
 import Skeleton from "react-loading-skeleton";
@@ -35,7 +33,6 @@ import LocationAutocomplete from "./LocationAutocomplete";
 import MaterialTablePagination from "./MaterialTablePagination";
 import editIcon from "@/assets/images/edit.svg";
 import deleteIcon from "@/assets/images/delete.svg";
-import eyeIcon from "@/assets/images/eye.svg";
 import useLandingNoteReducer from "@/store/LandingNoteReducer";
 import useDispatchNoteReducer from "@/store/DispatchNoteReducer";
 import useAlertReducer from "@/store/AlertReducer";
@@ -45,6 +42,17 @@ import inboundOrderService from "@/services/inboundOrderService";
 import landingNoteService from "@/services/landingNoteService";
 import "@/design/scss/material-edit-form.scss";
 import "@/design/scss/dispatch-note.scss";
+import "@/design/scss/pages/kanban-board/seApprovalUploadModal.scss";
+import {
+  FiCheck,
+  FiCopy,
+  FiEye,
+  FiMoreVertical,
+  FiPaperclip,
+  FiPrinter,
+  FiTruck,
+  FiX,
+} from "react-icons/fi";
 import usePermissions from "@/shared/hooks/usePermissions";
 import { PERMISSION_MODULES, PERMISSION_SUBMODULES, PERMISSION_ACTIONS } from "@/shared/constants/permissions";
 
@@ -1146,6 +1154,35 @@ const LandingNoteContent = ({ formValues, cardColor }) => {
     setOpenDropdownId(null);
   };
 
+  // List-table helpers — same presentation as the Inbound Orders table.
+  const formatQty = (value) => {
+    const n = Number(value);
+    if (value == null || value === "" || Number.isNaN(n)) return "—";
+    return Number.isInteger(n) ? String(n) : String(Number(n.toFixed(2)));
+  };
+
+  // "30 Nov 2026" on top, weekday (+ time when set) underneath.
+  const noteDateParts = (note) => {
+    const { date, time } = splitApiDateTimeParts(note?.date || "", note?.landing_time || "");
+    if (!date) return null;
+    const [y, m, d] = date.split("-").map(Number);
+    const dt = new Date(y, m - 1, d);
+    if (Number.isNaN(dt.getTime())) return null;
+    const weekday = dt.toLocaleDateString("en-GB", { weekday: "long" });
+    return {
+      date: dt.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }),
+      sub: time && time !== "00:00" ? `${weekday} · ${time}` : weekday,
+    };
+  };
+
+  const handleCopyNoteNo = (noteNo) => {
+    if (!noteNo || !navigator?.clipboard?.writeText) return;
+    navigator.clipboard
+      .writeText(noteNo)
+      .then(() => useAlertReducer.getState().success("Landing note number copied"))
+      .catch(() => useAlertReducer.getState().error("Could not copy landing note number"));
+  };
+
   // Close dropdown when clicking outside or scrolling
   useEffect(() => {
     const handleClickOutside = (event) => {
@@ -1589,9 +1626,24 @@ const LandingNoteContent = ({ formValues, cardColor }) => {
 
   // Convert to Dispatch Modal Render Functions
   const renderConvertHeader = () => (
-    <>
-      <h1 className="modal-title">Convert to Dispatch Note</h1>
-    </>
+    <div className="se-approval-header">
+      <span className="se-approval-header__icon">
+        <FiTruck />
+      </span>
+      <div className="se-approval-header__text">
+        <h5 className="se-approval-header__title">Convert to Dispatch Note</h5>
+        <p className="se-approval-header__subtitle">Confirm dispatch details for the landed orders</p>
+      </div>
+      <button
+        type="button"
+        className="se-approval-header__close"
+        onClick={handleCloseConvertModal}
+        disabled={isLoadingConvert}
+        aria-label="Close"
+      >
+        <FiX />
+      </button>
+    </div>
   );
 
   const renderConvertBody = () => (
@@ -1948,28 +2000,43 @@ const LandingNoteContent = ({ formValues, cardColor }) => {
   );
 
   const renderConvertFooter = () => (
-    <div className="modal-footer justify-content-end">
-      <div className="d-flex gap-2">
-        <button type="button" onClick={handleCloseConvertModal} className="btn btn-secondary">
-          Cancel
-        </button>
-        <button
-          type="submit"
-          form="convertToDispatchForm"
-          disabled={isLoadingConvert || isLoadingConvertDetail}
-          className="btn btn-primary"
-        >
-          {isLoadingConvert ? "Converting..." : isLoadingConvertDetail ? "Loading..." : "Convert"}
-        </button>
-      </div>
+    <div className="modal-footer se-approval-footer">
+      <button type="button" onClick={handleCloseConvertModal} disabled={isLoadingConvert} className="se-approval-footer__cancel">
+        Cancel
+      </button>
+      <button
+        type="submit"
+        form="convertToDispatchForm"
+        disabled={isLoadingConvert || isLoadingConvertDetail}
+        className="se-approval-footer__upload"
+      >
+        <FiCheck />
+        {isLoadingConvert ? "Converting..." : isLoadingConvertDetail ? "Loading..." : "Convert"}
+      </button>
     </div>
   );
 
   // View Note Modal Render Functions
   const renderViewHeader = () => (
-    <>
-      <h1 className="modal-title">View Landing Note Details</h1>
-    </>
+    <div className="se-approval-header">
+      <span className="se-approval-header__icon">
+        <FiEye />
+      </span>
+      <div className="se-approval-header__text">
+        <h5 className="se-approval-header__title">Landing Note Details</h5>
+        <p className="se-approval-header__subtitle">
+          {viewingNote?.landingNoteNo || viewingNote?.landing_note_no || "Review the landing note and its items"}
+        </p>
+      </div>
+      <button
+        type="button"
+        className="se-approval-header__close"
+        onClick={handleCloseViewModal}
+        aria-label="Close"
+      >
+        <FiX />
+      </button>
+    </div>
   );
 
   const renderViewBody = () => {
@@ -2253,20 +2320,20 @@ const LandingNoteContent = ({ formValues, cardColor }) => {
   };
 
   const renderViewFooter = () => (
-    <div className="modal-footer">
-      <button type="button" className="btn btn-secondary" onClick={handleCloseViewModal}>
+    <div className="modal-footer se-approval-footer">
+      <button type="button" className="se-approval-footer__cancel" onClick={handleCloseViewModal}>
         Close
       </button>
       {viewingNote && canPrintLandingNote && (
         <button
           type="button"
-          className="btn btn-primary d-flex align-items-center gap-2"
+          className="se-approval-footer__upload"
           onClick={() => handlePrintNote(viewingNote)}
           disabled={!!printingNoteId}
         >
           {printingNoteId === (viewingNote?.landing_note_id ?? viewingNote?.id)
             ? <><span className="spinner-border spinner-border-sm" role="status" />Printing...</>
-            : "Print"
+            : <><FiPrinter />Print</>
           }
         </button>
       )}
@@ -2276,7 +2343,7 @@ const LandingNoteContent = ({ formValues, cardColor }) => {
   return (
     <div className="cardform-left-full" style={{ "--card-color": cardColor }}>
       <FormSection icon={GroupSettingsIcon} title="">
-        <div className="pre-arrival-form material-notes-form">
+        <div className="pre-arrival-form material-notes-form landing-notes-form">
           <div className={`general-info-two-column operation-section-form-layout crew-pass-premium-grid${canUpdateLandingNote ? "" : " material-notes-grid--list-only"}`}>
             {canUpdateLandingNote && (
               <div className="general-info-left crew-pass-premium-left">
@@ -2309,7 +2376,7 @@ const LandingNoteContent = ({ formValues, cardColor }) => {
             )}
 
             <div className="general-info-right crew-pass-requests-sidebar">
-              <div className={`crew-pass-requests-table-card husb-accent-${MATERIAL_ACCENT}`} role="region" aria-label="Landing notes">
+              <div className={`crew-pass-requests-table-card husb-accent-${MATERIAL_ACCENT} inbound-list-card`} role="region" aria-label="Landing notes">
                 <PremiumCardHeader
                   icon="list"
                   title="Landing notes"
@@ -2327,187 +2394,180 @@ const LandingNoteContent = ({ formValues, cardColor }) => {
                   ) : notesList.length === 0 ? (
                     <div className="crew-pass-requests-table-card__empty">No landing notes added yet</div>
                   ) : (
-                    <div className="crew-pass-requests-table-scroll crew-pass-thin-scrollbar material-table-container">
-                    <table className="crew-pass-requests-table material-notes-table landing-table">
-                      <thead>
-                        <tr>
-                          <th>Order No</th>
-                          <th>Date</th>
-                          <th>PO/DO</th>
-                          <th>Landing Proof</th>
-                          <th>Quantity</th>
-                          <th>Package Type</th>
-                          <th>Description</th>
-                          <th className="landing-table-actions-th">Actions</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {notesList.map((note) => (
-                            <tr
-                              key={note.id}
-                              className={editingNote && (editingNote.landing_note_id ?? editingNote.id) === (note.landing_note_id ?? note.id) ? "material-notes-table__row--editing" : undefined}
-                            >
-                              <td>
-                                <div className="material-table-cell">{note.landingNoteNo || ""}</div>
-                              </td>
-                              <td>
-                                <div className="material-table-cell">
-                                  {formatDate(note.date)}
-                                </div>
-                              </td>
-                              <td>
-                                <div className="material-table-cell">{note.poDo || ""}</div>
-                              </td>
-                              <td>
-                                <div className="material-table-cell">
-                                  {note.landingProof && note.landingProof.length > 0 ? (
-                                    <span className="landing-table-proof-link">
-                                      {note.landingProof.length} file(s)
-                                    </span>
-                                  ) : (
-                                    <span className="landing-table-proof-none">No files</span>
-                                  )}
-                                </div>
-                              </td>
-                              <td>
-                                <div className="material-table-cell">{note.quantity || ""}</div>
-                              </td>
-                              <td>
-                                <div className="material-table-cell">{note.packageType || ""}</div>
-                              </td>
-                              <td>
-                                <div className="material-table-cell">
-                                  {note.description && note.description.length > 13 ? (
-                                    <>
-                                      <Tooltip
-                                        id={`description-tooltip-${note.id}`}
-                                        place="right"
-                                        content={note.description}
-                                        className="material-table-tooltip"
-                                      />
-                                      <span
-                                        data-tooltip-id={`description-tooltip-${note.id}`}
-                                        className="landing-table-description"
-                                      >
-                                        {note.description.substring(0, 13)}...
+                    <div className="crew-pass-requests-table-scroll crew-pass-thin-scrollbar">
+                      <table className="inbound-table">
+                        <colgroup>
+                          <col className="inbound-table__col-order" />
+                          <col className="inbound-table__col-date" />
+                          <col />
+                          <col className="inbound-table__col-warehouse" />
+                          <col className="inbound-table__col-actions" />
+                        </colgroup>
+                        <thead>
+                          <tr>
+                            <th>Landing note no.</th>
+                            <th>Date</th>
+                            <th>Package</th>
+                            <th>Landing proof</th>
+                            <th className="inbound-table__actions-th">Actions</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {notesList.map((note) => {
+                            const noteId = note.landing_note_id ?? note.id;
+                            const isEditingRow = !!editingNote && (editingNote.landing_note_id ?? editingNote.id) === noteId;
+                            const noteNo = String(note.landingNoteNo || "");
+                            const splitAt = noteNo.lastIndexOf("-");
+                            const notePrefix = splitAt > 0 ? noteNo.slice(0, splitAt + 1) : "";
+                            const noteTail = splitAt > 0 ? noteNo.slice(splitAt + 1) : noteNo;
+                            const dateInfo = noteDateParts(note);
+                            const items = Array.isArray(note.items) ? note.items : [];
+                            const extraItems = Math.max(0, items.length - 1);
+                            const hasPackage = note.quantity !== "" && note.quantity != null;
+                            const proofCount = Array.isArray(note.landingProof) ? note.landingProof.length : 0;
+                            const isPrintingRow = printingNoteId === noteId;
+                            const emptyCell = <span className="inbound-table__muted">—</span>;
+                            return (
+                              <tr key={note.id} className={isEditingRow ? "is-editing" : undefined}>
+                                <td>
+                                  {noteNo ? (
+                                    <div className="inbound-table__order">
+                                      <span className="inbound-table__order-no" title={noteNo}>
+                                        {notePrefix && <span className="inbound-table__order-prefix">{notePrefix}</span>}
+                                        <span className="inbound-table__order-tail">{noteTail}</span>
                                       </span>
-                                    </>
-                                  ) : (
-                                    <span>{note.description || ""}</span>
-                                  )}
-                                </div>
-                              </td>
-                              <td className="landing-table-actions-td">
-                                <div className="material-table-cell landing-table-actions-cell">
-                                  <Tooltip id={`view-note-${note.id}`} place="left" content="View" />
-                                  <button
-                                    type="button"
-                                    onClick={() => handleViewNote(note)}
-                                    data-tooltip-id={`view-note-${note.id}`}
-                                    className="landing-action-btn"
-                                  >
-                                    <img src={eyeIcon} alt="view" />
-                                  </button>
-                                  {canPrintLandingNote && (
-                                    <>
-                                      <Tooltip id={`print-note-${note.id}`} place="left" content="Print" />
                                       <button
                                         type="button"
-                                        onClick={() => handlePrintNote(note)}
-                                        data-tooltip-id={`print-note-${note.id}`}
-                                        disabled={printingNoteId === (note.landing_note_id ?? note.id)}
-                                        className="landing-action-btn"
+                                        className="inbound-table__copy"
+                                        onClick={() => handleCopyNoteNo(noteNo)}
+                                        data-tip="Copy"
+                                        aria-label={`Copy landing note number ${noteNo}`}
                                       >
-                                        {printingNoteId === (note.landing_note_id ?? note.id) ? (
-                                          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" className="landing-spin">
-                                            <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" strokeDasharray="31.4 31.4" strokeLinecap="round" />
-                                          </svg>
-                                        ) : (
-                                          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                            <path d="M6 9V2H18V9" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                                            <path d="M6 18H4C2.89543 18 2 17.1046 2 16V11C2 9.89543 2.89543 9 4 9H20C21.1046 9 22 9.89543 22 11V16C22 17.1046 21.1046 18 20 18H18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                                            <path d="M18 14H6V22H18V14Z" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                                            <path d="M18 9H6V14H18V9Z" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                                          </svg>
-                                        )}
+                                        <FiCopy size={13} />
                                       </button>
-                                    </>
+                                      {isEditingRow && <span className="inbound-table__editing">Editing</span>}
+                                    </div>
+                                  ) : emptyCell}
+                                </td>
+                                <td>
+                                  {dateInfo ? (
+                                    <div className="inbound-table__stack">
+                                      <span className="inbound-table__primary">{dateInfo.date}</span>
+                                      <span className="inbound-table__secondary">{dateInfo.sub}</span>
+                                    </div>
+                                  ) : emptyCell}
+                                </td>
+                                <td>
+                                  {hasPackage ? (
+                                    <div className="inbound-table__package">
+                                      <span className="inbound-table__qty">{formatQty(note.quantity)}</span>
+                                      <span className="inbound-table__times" aria-hidden="true">×</span>
+                                      <span className="inbound-table__package-name" title={note.packageType || undefined}>
+                                        {note.packageType || "Package not set"}
+                                      </span>
+                                      {extraItems > 0 && (
+                                        <span
+                                          className="inbound-table__more"
+                                          data-tip={`${extraItems} more item${extraItems === 1 ? "" : "s"} — open View`}
+                                          tabIndex={0}
+                                        >
+                                          +{extraItems}
+                                        </span>
+                                      )}
+                                    </div>
+                                  ) : emptyCell}
+                                </td>
+                                <td>
+                                  {proofCount > 0 ? (
+                                    <span className="inbound-table__proof">
+                                      <FiPaperclip size={13} aria-hidden="true" />
+                                      {proofCount} file{proofCount === 1 ? "" : "s"}
+                                    </span>
+                                  ) : (
+                                    <span className="inbound-table__muted">No files</span>
                                   )}
-                                  {canConvertToDispatchNote && (
-                                    <>
-                                      <Tooltip id={`convert-note-${note.id}`} place="left" content=" Convert" />
+                                </td>
+                                <td className="inbound-table__actions-td">
+                                  <div className="inbound-table__actions">
+                                    {canConvertToDispatchNote && (
                                       <button
                                         type="button"
                                         onClick={() => handleConvertToDispatch(note)}
-                                        data-tooltip-id={`convert-note-${note.id}`}
-                                        className="landing-action-btn"
+                                        className="inbound-table__landing"
                                       >
-                                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                          <path d="M1 4H10V12H1V4Z" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                                          <path d="M10 6H16L19 9V12H10V6Z" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                                          <circle cx="4" cy="17" r="2" stroke="currentColor" strokeWidth="2" />
-                                          <circle cx="17" cy="17" r="2" stroke="currentColor" strokeWidth="2" />
-                                          <path d="M19 9H16" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-                                        </svg>
+                                        <FiTruck size={14} aria-hidden="true" />
+                                        Dispatch note
                                       </button>
-                                    </>
-                                  )}
-                                  <div className={`action-dropdown-wrapper landing-more-actions-wrapper${openDropdownId === note.id ? " landing-more-actions-wrapper--open" : ""}`}>
-                                    <Tooltip id={`more-actions-${note.id}`} place="left" content="More actions" />
+                                    )}
                                     <button
                                       type="button"
-                                      onClick={(e) => handleToggleDropdown(note.id, e)}
-                                      data-tooltip-id={`more-actions-${note.id}`}
-                                      className="landing-action-btn"
+                                      onClick={() => handleViewNote(note)}
+                                      data-tip="View"
+                                      className="inbound-table__icon-action"
+                                      aria-label="View landing note"
                                     >
-                                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                        <circle cx="12" cy="6" r="1.5" fill="currentColor" />
-                                        <circle cx="12" cy="12" r="1.5" fill="currentColor" />
-                                        <circle cx="12" cy="18" r="1.5" fill="currentColor" />
-                                      </svg>
+                                      <FiEye size={17} />
                                     </button>
-                                    {openDropdownId === note.id && createPortal(
-                                      <div
-                                        data-dropdown-menu
-                                        className="landing-dropdown-menu"
-                                        style={{ top: `${dropdownPosition.top}px`, right: `${dropdownPosition.right}px` }}
-                                      >
-                                        {canUpdateLandingNote && (
-                                          <button
-                                            type="button"
-                                            onClick={() => {
-                                              handleCloseDropdown();
-                                              handleEditNote(note);
-                                            }}
-                                            className="landing-dropdown-item landing-dropdown-item--default"
+                                    {(canPrintLandingNote || canUpdateLandingNote || canDeleteLandingNote) && (
+                                      <div className={`action-dropdown-wrapper${openDropdownId === note.id ? " action-dropdown-wrapper--open" : ""}`}>
+                                        <button
+                                          type="button"
+                                          onClick={(e) => handleToggleDropdown(note.id, e)}
+                                          data-tip="More actions"
+                                          className="inbound-table__icon-action"
+                                          aria-label="More actions"
+                                        >
+                                          <FiMoreVertical size={17} />
+                                        </button>
+                                        {openDropdownId === note.id && createPortal(
+                                          <div
+                                            data-dropdown-menu
+                                            className="dispatch-note-dropdown-menu"
+                                            style={{ top: `${dropdownPosition.top}px`, right: `${dropdownPosition.right}px` }}
                                           >
-                                            <img src={editIcon} alt="edit" />
-                                            <span>Edit</span>
-                                          </button>
+                                            {canPrintLandingNote && (
+                                              <button
+                                                type="button"
+                                                onClick={() => { handleCloseDropdown(); handlePrintNote(note); }}
+                                                disabled={isPrintingRow}
+                                                className="dispatch-note-dropdown-btn"
+                                              >
+                                                <FiPrinter size={14} className="dispatch-note-dropdown-icon" aria-hidden="true" />
+                                                <span>{isPrintingRow ? "Printing..." : "Print"}</span>
+                                              </button>
+                                            )}
+                                            {canUpdateLandingNote && (
+                                              <button
+                                                type="button"
+                                                onClick={() => { handleCloseDropdown(); handleEditNote(note); }}
+                                                className="dispatch-note-dropdown-btn"
+                                              >
+                                                <img src={editIcon} alt="edit" className="dispatch-note-dropdown-icon" />
+                                                <span>Edit</span>
+                                              </button>
+                                            )}
+                                            {canDeleteLandingNote && (
+                                              <button
+                                                type="button"
+                                                onClick={() => { handleCloseDropdown(); handleDelete(note); }}
+                                                className="dispatch-note-dropdown-btn dispatch-note-dropdown-btn--danger"
+                                              >
+                                                <img src={deleteIcon} alt="delete" className="dispatch-note-dropdown-icon" />
+                                                <span>Delete</span>
+                                              </button>
+                                            )}
+                                          </div>,
+                                          document.body
                                         )}
-                                        {canDeleteLandingNote && (
-                                          <button
-                                            type="button"
-                                            onClick={() => {
-                                              handleCloseDropdown();
-                                              handleDelete(note);
-                                            }}
-                                            className="landing-dropdown-item landing-dropdown-item--danger"
-                                          >
-                                            <img src={deleteIcon} alt="delete" />
-                                            <span>Delete</span>
-                                          </button>
-                                        )}
-                                      </div>,
-                                      document.body
+                                      </div>
                                     )}
                                   </div>
-                                </div>
-                              </td>
-                            </tr>
-                          ))}
-                      </tbody>
-                    </table>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
                     </div>
                   )}
                   {!isLoadingList && notesList.length > 0 && (
@@ -2528,23 +2588,23 @@ const LandingNoteContent = ({ formValues, cardColor }) => {
       </FormSection>
 
       <CustomModal
-        className="material-management-modal"
+        className="material-management-modal se-approval-modal-root inbound-convert-modal"
         show={showConvertModal}
         closeModal={handleCloseConvertModal}
         header={renderConvertHeader()}
         body={renderConvertBody()}
         footer={renderConvertFooter()}
-        dialgName="modal-dialog modal-dialog-centered"
+        dialgName="modal-dialog modal-dialog-centered se-approval-dialog"
       />
 
       <CustomModal
-        className="material-management-modal"
+        className="material-management-modal se-approval-modal-root inbound-view-modal"
         show={showViewModal}
         closeModal={handleCloseViewModal}
         header={renderViewHeader()}
         body={renderViewBody()}
         footer={renderViewFooter()}
-        dialgName="modal-dialog modal-dialog-centered"
+        dialgName="modal-dialog modal-dialog-centered se-approval-dialog"
       />
 
       <DeleteConfirmationModal

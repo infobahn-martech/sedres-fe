@@ -2625,7 +2625,8 @@ body .material-management-modal .upload-main-text {
 }
 
 // ---- Inbound orders list (toolbar + table + footer) ----
-.inbound-orders-form .inbound-list-card {
+.inbound-orders-form .inbound-list-card,
+.landing-notes-form .inbound-list-card {
   // ---- Table ----
   .inbound-table {
     width: 100%;
@@ -2843,6 +2844,20 @@ body .material-management-modal .upload-main-text {
 
   .inbound-table__muted {
     color: var(--text-muted);
+  }
+
+  // Landing Notes: landing-proof file count pill.
+  .inbound-table__proof {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 9px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #00368c;
+    background: color-mix(in srgb, #00368c 8%, transparent);
+    white-space: nowrap;
   }
 
   // Actions: labelled primary (Landing note) + ghost icons.
