@@ -59,18 +59,15 @@ function SubqueryValue({ value, savedLabel, defaultBoardId, renderPropertyPicker
               </button>
             </header>
             <div className="card-property-match-modal-body">
-              <div className="d-flex gap-2 mb-3">
-                <input
-                  type="text"
-                  className="br-property-filter-input flex-grow-1"
-                  placeholder="ID, owner, title, description"
-                  aria-label="ID, owner, title, description"
-                  value={draft.search}
-                  onChange={(e) => setDraft((prev) => ({ ...prev, search: e.target.value }))}
-                  autoFocus
-                />
-                <button type="button" className="btn btn-primary btn-sm" onClick={handleApply}>Apply</button>
-              </div>
+              <input
+                type="text"
+                className="br-property-filter-input"
+                placeholder="ID, owner, title, description"
+                aria-label="ID, owner, title, description"
+                value={draft.search}
+                onChange={(e) => setDraft((prev) => ({ ...prev, search: e.target.value }))}
+                autoFocus
+              />
               <RelativeFilterBox
                 cardLayout
                 subquery={{ onClearAll: () => setDraft({ search: '', rows: [] }) }}
@@ -80,6 +77,9 @@ function SubqueryValue({ value, savedLabel, defaultBoardId, renderPropertyPicker
                 renderPropertyPicker={(pickerProps) => renderPropertyPicker({ ...pickerProps, list: 'subquery' })}
               />
             </div>
+            <footer className="card-property-match-modal-footer">
+              <button type="button" className="br-property-add-btn" onClick={handleApply}>Apply</button>
+            </footer>
           </div>
         </Modal>
       )}

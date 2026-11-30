@@ -49,13 +49,15 @@ const useBusinessRuleReducer = create((set, get) => ({
 
     // Categories of fields allowed inside a Parent / Child cards subquery (get_fields list=subquery).
     subqueryFields: [],
+    isLoadingSubqueryFields: false,
 
     getSubqueryFields: async ({ params } = {}) => {
         try {
+            set({ isLoadingSubqueryFields: true });
             const { data } = await businessRuleService.getFields({ params });
-            set({ subqueryFields: data?.data ?? [] });
+            set({ subqueryFields: data?.data ?? [], isLoadingSubqueryFields: false });
         } catch {
-            set({ subqueryFields: [] });
+            set({ subqueryFields: [], isLoadingSubqueryFields: false });
         }
     },
 
