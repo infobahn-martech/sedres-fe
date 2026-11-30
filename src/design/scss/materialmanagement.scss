@@ -3050,7 +3050,8 @@ body .material-management-modal .upload-main-text {
 }
 
 // ---- Inbound order form: Order Details (repeatable order cards) ----
-.inbound-orders-form {
+.inbound-orders-form,
+.landing-notes-form {
   .inbound-orders {
     display: flex;
     flex-direction: column;

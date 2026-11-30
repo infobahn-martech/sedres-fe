@@ -15,7 +15,6 @@ import {
   FormGroup,
   FieldRow,
   FieldError,
-  CheckboxField,
   PremiumCardHeader,
 } from "./Husbandry.components";
 import {
@@ -30,7 +29,6 @@ import ServiceAttachmentsList from "../../appointment/AttachmentsList";
 import { splitApiDateTimeParts, nextDayOf } from "@/shared/helpers/dateTimeFieldUtils";
 import DateTimePickerField from "@/pages/KanbanBoard/CardFormTabs/shared/components/DateTimePickerField";
 import LocationAutocomplete from "./LocationAutocomplete";
-import MaterialTablePagination from "./MaterialTablePagination";
 import editIcon from "@/assets/images/edit.svg";
 import deleteIcon from "@/assets/images/delete.svg";
 import useLandingNoteReducer from "@/store/LandingNoteReducer";
@@ -45,6 +43,8 @@ import "@/design/scss/dispatch-note.scss";
 import "@/design/scss/pages/kanban-board/seApprovalUploadModal.scss";
 import {
   FiCheck,
+  FiChevronLeft,
+  FiChevronRight,
   FiCopy,
   FiEye,
   FiMoreVertical,
@@ -1356,181 +1356,236 @@ const LandingNoteContent = ({ formValues, cardColor }) => {
 
       {formData.items.length > 0 && (
         <FormGroup icon="list" label="Order Items" accent={MATERIAL_ACCENT}>
-          {formData.items.map((item, index) => (
-            <div key={item.id} className="landing-edit-item-card material-item-card">
-              <div
-                className={`landing-edit-item-header${expandedEditItems[item.id] ? " landing-edit-item-header--expanded" : ""}`}
-                onClick={() => toggleEditItemExpand(item.id)}
-              >
-                <span className="landing-edit-item-title-text">
-                  Item {index + 1}{item.order_no ? ` — ${item.order_no}` : ""}
-                </span>
-                <svg
-                  width="20" height="20" viewBox="0 0 24 24" fill="none"
-                  className={`landing-edit-chevron${expandedEditItems[item.id] ? " landing-edit-chevron--open" : ""}`}
+          <div className="inbound-orders">
+            {formData.items.map((item, index) => {
+              const isOpen = !!expandedEditItems[item.id];
+              const hasItemError = Object.keys(formErrors).some((k) => k.startsWith(`item_${index}_`) && formErrors[k]);
+              const summaryParts = [
+                item.quantity ? `${item.quantity}${item.package_type ? ` × ${item.package_type}` : ""}` : "",
+                item.po_no ? `PO/DO ${item.po_no}` : "",
+              ].filter(Boolean);
+              return (
+                <div
+                  key={item.id}
+                  className={`inbound-order${isOpen ? " is-open" : ""}${hasItemError ? " has-error" : ""}`}
                 >
-                  <path d="M6 9L12 15L18 9" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-              </div>
-
-              {expandedEditItems[item.id] && (
-                <div className="landing-edit-item-body">
-                  {/* Read-only details carried over from the inbound order */}
-                  <dl className="material-item-info">
-                    <div>
-                      <dt>PO/DO</dt>
-                      <dd>{item.po_no || "—"}</dd>
+                  <div
+                    className="inbound-order__head"
+                    role="button"
+                    tabIndex={0}
+                    aria-expanded={isOpen}
+                    onClick={() => toggleEditItemExpand(item.id)}
+                    onKeyDown={(e) => {
+                      if (e.target !== e.currentTarget) return;
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        toggleEditItemExpand(item.id);
+                      }
+                    }}
+                  >
+                    <span className="inbound-order__index">{index + 1}</span>
+                    <div className="inbound-order__title">
+                      <span className="inbound-order__name">
+                        Item {index + 1}{item.order_no ? ` — ${item.order_no}` : ""}
+                      </span>
+                      {!isOpen && (
+                        <span className="inbound-order__summary">
+                          {summaryParts.length ? summaryParts.join(" · ") : "No details yet"}
+                        </span>
+                      )}
                     </div>
-                    <div>
-                      <dt>Package Type</dt>
-                      <dd>{item.package_type || "—"}</dd>
+                    {item.transportation_required && (
+                      <span className="inbound-order__chip">
+                        {renderViewIcon("truck")}
+                        Transport
+                      </span>
+                    )}
+                    <div className="inbound-order__actions">
+                      <svg
+                        width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"
+                        className={`inbound-order__chevron${isOpen ? " expanded" : ""}`}
+                      >
+                        <path d="M6 9L12 15L18 9" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                      </svg>
                     </div>
-                    <div className="material-item-info__wide">
-                      <dt>Description</dt>
-                      <dd>{item.description || "—"}</dd>
-                    </div>
-                  </dl>
+                  </div>
 
-                  <FieldRow>
-                    <FormField label="Quantity *">
-                      <FormInput
-                        type="number"
-                        value={item.quantity}
-                        onChange={(e) => {
-                          handleEditItemChange(item.id, "quantity", e.target.value);
-                          clearFormError(`item_${index}_qty`);
-                        }}
-                        placeholder="Enter quantity..."
-                        disabled
-                      />
-                      <FieldError message={formErrors[`item_${index}_qty`]} />
-                    </FormField>
-
-                    <FormField label="Slot No">
-                      <FormSelect
-                        value={item.slot_no}
-                        onChange={(e) => handleEditItemChange(item.id, "slot_no", e.target.value)}
-                        options={slotOptions}
-                        placeholder="Select slot..."
-                      />
-                    </FormField>
-                  </FieldRow>
-
-                  <FieldRow>
-                    <FormField label="Reason">
-                      <FormSelect
-                        value={item.reason}
-                        onChange={(e) => handleEditItemChange(item.id, "reason", e.target.value)}
-                        options={reasonOptions}
-                        placeholder="Select reason..."
-                      />
-                    </FormField>
-
-                    <FormField label="Dispatch Date *">
-                      <div className="transport-date-time-field">
-                        <DateTimePickerField
-                          dateValue={item.dispatch_date}
-                          timeValue={item.dispatch_time}
-                          onDateTimeChange={(v) => {
-                            handleEditItemChange(item.id, "dispatch_date", v.date);
-                            handleEditItemChange(item.id, "dispatch_time", v.time);
-                          }}
-                          dateFieldName="dispatch_date"
-                          timeFieldName="dispatch_time"
-                          placeholder="Select date and time"
-                        />
+                  {isOpen && (
+                    <div className="inbound-order__body">
+                      {/* Read-only details carried over from the inbound order */}
+                      <div className="landing-item-facts">
+                        <div className="landing-item-facts__head">
+                          <span>From inbound order</span>
+                          <span className="landing-item-facts__lock">Read-only</span>
+                        </div>
+                        <dl className="landing-item-facts__grid">
+                          {[
+                            { key: "po", icon: "hash", label: "PO/DO", value: item.po_no },
+                            { key: "pkg", icon: "package", label: "Package type", value: item.package_type },
+                            { key: "desc", icon: "note", label: "Description", value: item.description, wide: true },
+                          ].map((fact) => (
+                            <div
+                              key={fact.key}
+                              className={`landing-item-facts__tile${fact.wide ? " landing-item-facts__tile--wide" : ""}`}
+                            >
+                              <span className="landing-item-facts__icon">{renderViewIcon(fact.icon)}</span>
+                              <div className="landing-item-facts__body">
+                                <dt>{fact.label}</dt>
+                                <dd className={fact.value ? undefined : "is-empty"} title={fact.value || undefined}>
+                                  {fact.value || "Not provided"}
+                                </dd>
+                              </div>
+                            </div>
+                          ))}
+                        </dl>
                       </div>
-                    </FormField>
-                  </FieldRow>
 
-                  <FormField>
-                    <CheckboxField
-                      label="Transportation required"
-                      checked={item.transportation_required}
-                      onChange={(e) => handleEditItemChange(item.id, "transportation_required", e.target.checked)}
-                      disabled
-                    />
-                  </FormField>
-
-                  {item.transportation_required && (
-                    <div className="material-item-subfields">
-                      <FieldRow>
-                        <FormField label="Vehicle Type *">
-                          <FormSelect
-                            value={item.typeOfVehicle}
+                      <div className="inbound-order__grid">
+                        <FormField label="Quantity *">
+                          <FormInput
+                            type="number"
+                            value={item.quantity}
                             onChange={(e) => {
-                              handleEditItemChange(item.id, "typeOfVehicle", e.target.value);
-                              clearFormError(`item_${index}_veh`);
+                              handleEditItemChange(item.id, "quantity", e.target.value);
+                              clearFormError(`item_${index}_qty`);
                             }}
-                            options={mergeOptionForValue(vehicleOptions, item.typeOfVehicle)}
-                            placeholder="Select vehicle..."
+                            placeholder="Enter quantity..."
                             disabled
                           />
-                          <FieldError message={formErrors[`item_${index}_veh`]} />
+                          <FieldError message={formErrors[`item_${index}_qty`]} />
                         </FormField>
 
-                        <FormField label="Driver *">
+                        <FormField label="Slot No">
                           <FormSelect
-                            value={item.driverName}
-                            onChange={(e) => {
-                              handleEditItemChange(item.id, "driverName", e.target.value);
-                              clearFormError(`item_${index}_drv`);
-                            }}
-                            options={mergeOptionForValue(driverOptions, item.driverName)}
-                            placeholder="Select driver..."
+                            value={item.slot_no}
+                            onChange={(e) => handleEditItemChange(item.id, "slot_no", e.target.value)}
+                            options={slotOptions}
+                            placeholder="Select slot..."
+                          />
+                        </FormField>
+
+                        <FormField label="Reason">
+                          <FormSelect
+                            value={item.reason}
+                            onChange={(e) => handleEditItemChange(item.id, "reason", e.target.value)}
+                            options={reasonOptions}
+                            placeholder="Select reason..."
+                          />
+                        </FormField>
+
+                        <FormField label="Dispatch Date *">
+                          <div className="transport-date-time-field">
+                            <DateTimePickerField
+                              dateValue={item.dispatch_date}
+                              timeValue={item.dispatch_time}
+                              onDateTimeChange={(v) => {
+                                handleEditItemChange(item.id, "dispatch_date", v.date);
+                                handleEditItemChange(item.id, "dispatch_time", v.time);
+                              }}
+                              dateFieldName="dispatch_date"
+                              timeFieldName="dispatch_time"
+                              placeholder="Select date and time"
+                            />
+                          </div>
+                        </FormField>
+                      </div>
+
+                      <div className={`inbound-order__transport${item.transportation_required ? " is-on" : ""}`}>
+                        <label className="inbound-order__transport-toggle">
+                          <span className="inbound-order__transport-icon">{renderViewIcon("truck")}</span>
+                          <span className="inbound-order__transport-text">
+                            <span className="inbound-order__transport-title">Transportation required</span>
+                            <span className="inbound-order__transport-hint">Carried over from the inbound order</span>
+                          </span>
+                          <input
+                            type="checkbox"
+                            className="inbound-order__switch"
+                            checked={!!item.transportation_required}
+                            onChange={(e) => handleEditItemChange(item.id, "transportation_required", e.target.checked)}
                             disabled
                           />
-                          <FieldError message={formErrors[`item_${index}_drv`]} />
-                        </FormField>
-                      </FieldRow>
+                        </label>
 
-                      <FieldRow>
-                        <FormField label="From Location *">
-                          <FormSelect
-                            value={item.fromLocation}
-                            onChange={(e) => {
-                              handleEditItemChange(item.id, "fromLocation", e.target.value);
-                              clearFormError(`item_${index}_from`);
-                            }}
-                            options={mergeOptionForValue(locationOptions, item.fromLocation)}
-                            placeholder="Select from..."
-                            disabled
-                          />
-                          <FieldError message={formErrors[`item_${index}_from`]} />
-                        </FormField>
+                        {item.transportation_required && (
+                          <div className="inbound-order__transport-body">
+                            <div className="inbound-order__grid">
+                              <FormField label="Vehicle Type *">
+                                <FormSelect
+                                  value={item.typeOfVehicle}
+                                  onChange={(e) => {
+                                    handleEditItemChange(item.id, "typeOfVehicle", e.target.value);
+                                    clearFormError(`item_${index}_veh`);
+                                  }}
+                                  options={mergeOptionForValue(vehicleOptions, item.typeOfVehicle)}
+                                  placeholder="Select vehicle..."
+                                  disabled
+                                />
+                                <FieldError message={formErrors[`item_${index}_veh`]} />
+                              </FormField>
 
-                        <FormField label="To Location *">
-                          <FormSelect
-                            value={item.toLocation}
-                            onChange={(e) => {
-                              handleEditItemChange(item.id, "toLocation", e.target.value);
-                              clearFormError(`item_${index}_to`);
-                            }}
-                            options={mergeOptionForValue(locationOptions, item.toLocation)}
-                            placeholder="Select to..."
-                            disabled
-                          />
-                          <FieldError message={formErrors[`item_${index}_to`]} />
-                        </FormField>
-                      </FieldRow>
+                              <FormField label="Driver *">
+                                <FormSelect
+                                  value={item.driverName}
+                                  onChange={(e) => {
+                                    handleEditItemChange(item.id, "driverName", e.target.value);
+                                    clearFormError(`item_${index}_drv`);
+                                  }}
+                                  options={mergeOptionForValue(driverOptions, item.driverName)}
+                                  placeholder="Select driver..."
+                                  disabled
+                                />
+                                <FieldError message={formErrors[`item_${index}_drv`]} />
+                              </FormField>
 
-                      <FormField label="Pick-Up From *">
-                        <LocationAutocomplete
-                          value={item.pickUpFrom}
-                          onChange={(e) => {
-                            handleEditItemChange(item.id, "pickUpFrom", e.target.value);
-                            clearFormError(`item_${index}_pickup`);
-                          }}
-                          placeholder="Enter pick-up location..."
-                        />
-                        <FieldError message={formErrors[`item_${index}_pickup`]} />
-                      </FormField>
+                              <FormField label="From Location *">
+                                <FormSelect
+                                  value={item.fromLocation}
+                                  onChange={(e) => {
+                                    handleEditItemChange(item.id, "fromLocation", e.target.value);
+                                    clearFormError(`item_${index}_from`);
+                                  }}
+                                  options={mergeOptionForValue(locationOptions, item.fromLocation)}
+                                  placeholder="Select from..."
+                                  disabled
+                                />
+                                <FieldError message={formErrors[`item_${index}_from`]} />
+                              </FormField>
+
+                              <FormField label="To Location *">
+                                <FormSelect
+                                  value={item.toLocation}
+                                  onChange={(e) => {
+                                    handleEditItemChange(item.id, "toLocation", e.target.value);
+                                    clearFormError(`item_${index}_to`);
+                                  }}
+                                  options={mergeOptionForValue(locationOptions, item.toLocation)}
+                                  placeholder="Select to..."
+                                  disabled
+                                />
+                                <FieldError message={formErrors[`item_${index}_to`]} />
+                              </FormField>
+
+                              <FormField label="Pick-Up From *" className="inbound-order__span-2">
+                                <LocationAutocomplete
+                                  value={item.pickUpFrom}
+                                  onChange={(e) => {
+                                    handleEditItemChange(item.id, "pickUpFrom", e.target.value);
+                                    clearFormError(`item_${index}_pickup`);
+                                  }}
+                                  placeholder="Enter pick-up location..."
+                                />
+                                <FieldError message={formErrors[`item_${index}_pickup`]} />
+                              </FormField>
+                            </div>
+                          </div>
+                        )}
+                      </div>
                     </div>
                   )}
                 </div>
-              )}
-            </div>
-          ))}
+              );
+            })}
+          </div>
         </FormGroup>
       )}
 
@@ -2570,16 +2625,50 @@ const LandingNoteContent = ({ formValues, cardColor }) => {
                       </table>
                     </div>
                   )}
-                  {!isLoadingList && notesList.length > 0 && (
-                    <div className="crew-pass-requests-table-card__pagination">
-                      <MaterialTablePagination
-                        page={landingPage}
-                        total={landingTotal || notesList.length}
-                        limit={LANDING_LIMIT}
-                        onPageChange={setLandingPage}
-                      />
-                    </div>
-                  )}
+                  {!isLoadingList && notesList.length > 0 && (() => {
+                    const total = landingTotal || notesList.length;
+                    const totalPages = Math.max(1, Math.ceil(total / LANDING_LIMIT));
+                    const totalQty = notesList.reduce(
+                      (sum, note) =>
+                        sum + (Array.isArray(note.items) && note.items.length
+                          ? note.items.reduce((s, item) => s + (Number(item.quantity) || 0), 0)
+                          : Number(note.quantity) || 0),
+                      0
+                    );
+                    return (
+                      <div className="inbound-list-footer">
+                        <span>
+                          {notesList.length} of {total} landing note{total === 1 ? "" : "s"}
+                          {" · "}Total quantity {formatQty(totalQty)}
+                        </span>
+                        {totalPages > 1 && (
+                          <div className="inbound-list-pager">
+                            <button
+                              type="button"
+                              className="crew-pass-requests-pagination__btn"
+                              disabled={landingPage <= 1}
+                              onClick={() => setLandingPage((p) => Math.max(1, p - 1))}
+                              aria-label="Previous page"
+                            >
+                              <FiChevronLeft size={14} />
+                            </button>
+                            <span className="inbound-list-pager__label">
+                              Page {landingPage} of {totalPages}
+                            </span>
+                            <button
+                              type="button"
+                              className="crew-pass-requests-pagination__btn"
+                              disabled={landingPage >= totalPages}
+                              onClick={() => setLandingPage((p) => Math.min(totalPages, p + 1))}
+                              aria-label="Next page"
+                            >
+                              <FiChevronRight size={14} />
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
                 </div>
               </div>
             </div>
