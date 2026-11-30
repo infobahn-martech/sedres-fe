@@ -29,7 +29,7 @@ const LIBRARY_TYPE_BY_KIND = { pdf: "pdf", word: "doc", excel: "xls", image: "im
 
 const crewKey = (crew, index) => String(crew?.crew_pass_id ?? crew?.crew_id ?? index);
 
-const hasCrewId = (crew) => crew?.crew_id != null && String(crew.crew_id).trim() !== "";
+const hasCrewPassId = (crew) => crew?.crew_pass_id != null && String(crew.crew_pass_id).trim() !== "";
 
 const passDocumentUrl = (crew) =>
   [crew?.document_url, crew?.document_copy]
@@ -84,7 +84,6 @@ export default function PassCrewPanel({ variant, callId, passCrew, loading = fal
   );
   const total = rows.length;
   const uploadedCount = useMemo(() => rows.filter(({ crew }) => passDocumentUrl(crew)).length, [rows]);
-  const crewIds = useMemo(() => rows.filter(({ crew }) => hasCrewId(crew)).map(({ crew }) => String(crew.crew_id)), [rows]);
 
   const term = search.trim().toLowerCase();
   const visibleRows = useMemo(() => {
@@ -124,21 +123,22 @@ export default function PassCrewPanel({ variant, callId, passCrew, loading = fal
   const isBusy = uploadingKey != null || bulkSubmitting;
   const canUpload = callId != null && callId !== "";
   const uploadKey = perCrew ? selected?.key ?? null : "all";
-  const canUploadPane = !isBusy && (perCrew ? Boolean(selectedCrew) && hasCrewId(selectedCrew) : crewIds.length > 0);
+  const canUploadPane = !isBusy && canUpload && (perCrew ? Boolean(selectedCrew) && hasCrewPassId(selectedCrew) : total > 0);
   const isUploadingPane = uploadingKey != null && uploadingKey === uploadKey;
 
   const uploadPane = async (file) => {
     if (!file || !canUploadPane || uploadKey == null) return;
     setUploadingKey(uploadKey);
     try {
+      // Both AI endpoints: { <variant>_document[], call_id, crew_pass_id? }. Zawil targets the
+      // selected crew's pass; CG is one pass for the whole call, so no crew_pass_id.
       const formData = new FormData();
+      formData.append(perCrew ? "zawil_document[]" : "cg_document[]", file);
+      formData.append("call_id", String(callId));
       if (perCrew) {
-        formData.append("zawil_document[]", file);
-        formData.append("crew_id", String(selectedCrew.crew_id));
+        formData.append("crew_pass_id", String(selectedCrew.crew_pass_id));
         await groService.uploadZawilPassAi(formData);
       } else {
-        formData.append("cg_document[]", file);
-        crewIds.forEach((id) => formData.append("crew_id[]", id));
         await groService.uploadCgPassAi(formData);
       }
       notify(`${passLabel} uploaded successfully.`, "success");
@@ -212,7 +212,7 @@ export default function PassCrewPanel({ variant, callId, passCrew, loading = fal
     ? "Reading the pass details, this may take a moment."
     : perCrew
       ? `Drop the pass for ${selectedFields?.crewName} here, or click to browse.`
-      : `One ${passLabel} covers all ${crewIds.length} crew. Drop it here, or click to browse.`;
+      : `One ${passLabel} covers all ${total} crew. Drop it here, or click to browse.`;
 
   const renderRowContent = (f) => (
     <>
@@ -416,7 +416,7 @@ export default function PassCrewPanel({ variant, callId, passCrew, loading = fal
                       type="button"
                       className={`gro-zawil-crew-drop${isDragOver ? " is-dragover" : ""}`}
                       disabled={!canUploadPane}
-                      title={perCrew && !hasCrewId(selectedCrew) ? "Missing crew id." : undefined}
+                      title={perCrew && !hasCrewPassId(selectedCrew) ? "Missing crew pass id." : undefined}
                       onClick={browse}
                       onDragOver={(e) => {
                         e.preventDefault();

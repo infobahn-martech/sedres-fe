@@ -169,7 +169,8 @@ export default function CrewChangePassPanel({ callId, portId, navigation = null 
     try {
       const formData = new FormData();
       formData.append("cg_document[]", file);
-      formData.append("crew_id", String(crewId));
+      formData.append("call_id", String(callId));
+      if (crew?.crew_pass_id != null && crew.crew_pass_id !== "") formData.append("crew_pass_id", String(crew.crew_pass_id));
       await groService.uploadCgPassAi(formData);
       notify("CG Pass uploaded successfully.", "success");
       refreshActiveList();
@@ -198,7 +199,8 @@ export default function CrewChangePassPanel({ callId, portId, navigation = null 
     try {
       const formData = new FormData();
       formData.append("zawil_document[]", file);
-      formData.append("crew_id", String(crewId));
+      formData.append("call_id", String(callId));
+      if (crew?.crew_pass_id != null && crew.crew_pass_id !== "") formData.append("crew_pass_id", String(crew.crew_pass_id));
       await groService.uploadZawilPassAi(formData);
       notify("Zawil Pass uploaded successfully.", "success");
       refreshActiveList();

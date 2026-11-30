@@ -45,12 +45,12 @@ export const getPassRequests = (callId) =>
 
 export const uploadZawilPass = (formData) => Gateway.post("crew_pass/upload_zawil_pass", formData);
 
-/** POST multipart FormData — zawil_document[] (Crew Change stage's AI-assisted Zawil Pass upload). */
+/** POST multipart FormData — { zawil_document[], call_id, crew_pass_id? } (AI-assisted Zawil Pass upload). */
 export const uploadZawilPassAi = (formData) => Gateway.post("zawil/upload_zawil_pass_ai", formData);
 
 export const uploadCgPass = (formData) => Gateway.post("crew_pass/upload_cg_pass", formData);
 
-/** POST multipart FormData — cg_document[] (Crew Change stage's AI-assisted CG Pass upload). */
+/** POST multipart FormData — { cg_document[], call_id, crew_pass_id? } (AI-assisted CG Pass upload). */
 export const uploadCgPassAi = (formData) => Gateway.post("cg_pass/upload_cg_pass_ai", formData);
 
 /** POST multipart FormData — { call_id, card_id, task_id, stage_id, file, upload_type, call_task_document_id } */
