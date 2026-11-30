@@ -16,14 +16,16 @@ import useBatchMoveStore from "../../../store/batchMoveStore";
 import { findWorkflowByCardId } from "../utils/boardHelpers";
 import { reorderWorkflowsByPinState } from "../utils/workflowHelpers";
 import { DEFAULT_CARD_SCOPE } from "../utils/cardScopeFilter";
+import { isDaSupervisorWorkflow } from "../utils/columnTitles";
 
 const isOperatorBoardId = (id) => String(id ?? "").toLowerCase() === "operator";
 
-/* Batch grouping for the board's cards (matched by card_id). Only the Centralized DA Desk
-   board calls da/batches; every other board has its grouping cleared. A failure leaves the
+/* Batch grouping for the board's cards (matched by card_id). Only the Centralized DA Desk board and boards with the
+   "DA" / "DA Supervisor" workflow call da/batches; every other board has its grouping cleared. A failure leaves the
    board ungrouped. */
-const loadBatches = (boardId) => {
-  if (String(boardId ?? "") !== DA_DESK_BOARD_ID) {
+const loadBatches = (boardId, workflows = []) => {
+  const hasDaWorkflow = workflows.some((workflow) => isDaSupervisorWorkflow(workflow?.title));
+  if (String(boardId ?? "") !== DA_DESK_BOARD_ID && !hasDaWorkflow) {
     useBatchMoveStore.getState().setBatches([]);
     return Promise.resolve();
   }
@@ -143,7 +145,7 @@ export default function useKanbanBoardState(selectedBoardId) {
         selectedBoardId,
         cardScopeRef.current
       );
-      loadBatches(selectedBoardId);
+      loadBatches(selectedBoardId, mapped);
       setWorkflows(mapped);
       setBoardBackground(extractFullBoardBackground(payload));
       setSelectedCard((prev) => {
@@ -190,7 +192,7 @@ export default function useKanbanBoardState(selectedBoardId) {
       try {
         const { payload, mapped } = await fetchBoardWithScopes(selectedBoardId);
         if (cancelled) return;
-        loadBatches(selectedBoardId);
+        loadBatches(selectedBoardId, mapped);
         setWorkflows(mapped);
         setBoardBackground(extractFullBoardBackground(payload));
         setBoardLoadError(null);
