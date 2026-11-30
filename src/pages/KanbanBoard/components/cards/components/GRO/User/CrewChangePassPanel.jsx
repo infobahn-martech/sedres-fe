@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import PropTypes from "prop-types";
-import { FiUpload, FiUploadCloud } from "react-icons/fi";
+import { FiUpload } from "react-icons/fi";
 import { notify } from "@/components/Toaster";
 import crewService from "@/services/crewService";
 import groService from "@/services/groService";
@@ -14,6 +13,7 @@ import {
   normalizeCrewChangeListResponse,
 } from "./crewChangePassUtils";
 import CrewChangeCgPassGenerateView from "./CrewChangeCgPassGenerateView";
+import GroBulkPassUploadModal from "./GroBulkPassUploadModal";
 
 const PAGE_SIZE = 10;
 
@@ -32,9 +32,7 @@ export default function CrewChangePassPanel({ callId, portId, navigation = null 
   const [passPage, setPassPage] = useState(1);
 
   const [showZawilBulkModal, setShowZawilBulkModal] = useState(false);
-  const [zawilBulkFiles, setZawilBulkFiles] = useState([]);
   const [zawilBulkSubmitting, setZawilBulkSubmitting] = useState(false);
-  const zawilBulkFileInputRef = useRef(null);
 
   // CG Pass single-row upload — no popover, just pick a file and it uploads immediately (AI-read).
   const [cgSingleUploadCrewId, setCgSingleUploadCrewId] = useState(null);
@@ -212,33 +210,7 @@ export default function CrewChangePassPanel({ callId, portId, navigation = null 
     }
   };
 
-  const resetZawilBulkForm = () => {
-    setZawilBulkFiles([]);
-    if (zawilBulkFileInputRef.current) zawilBulkFileInputRef.current.value = "";
-  };
-
-  const addZawilBulkFiles = (fileList) => {
-    const incoming = Array.from(fileList || []);
-    if (incoming.length === 0) return;
-    setZawilBulkFiles((prev) => {
-      const existingKeys = new Set(prev.map((f) => `${f.name}_${f.size}_${f.lastModified}`));
-      const merged = [...prev];
-      incoming.forEach((file) => {
-        const key = `${file.name}_${file.size}_${file.lastModified}`;
-        if (!existingKeys.has(key)) {
-          existingKeys.add(key);
-          merged.push(file);
-        }
-      });
-      return merged;
-    });
-  };
-
-  const removeZawilBulkFile = (index) => {
-    setZawilBulkFiles((prev) => prev.filter((_, i) => i !== index));
-  };
-
-  const handleZawilBulkSubmit = async () => {
+  const handleZawilBulkSubmit = async (zawilBulkFiles) => {
     if (zawilBulkFiles.length === 0) {
       notify("Please select at least one file to upload.", "warn");
       return;
@@ -252,7 +224,6 @@ export default function CrewChangePassPanel({ callId, portId, navigation = null 
       await groService.uploadZawilPassAi(formData);
       notify("Zawil Pass uploaded successfully.", "success");
       setShowZawilBulkModal(false);
-      resetZawilBulkForm();
       refreshPassRequests();
     } catch (err) {
       notify(groApiErrorMessage(err, "Upload failed."), "error");
@@ -491,101 +462,14 @@ export default function CrewChangePassPanel({ callId, portId, navigation = null 
         onChange={handleZawilSingleFileChange}
       />
 
-      {showZawilBulkModal && typeof document !== "undefined" && document.body
-        ? createPortal(
-            <div
-              className="gro-stage-upload-modal-overlay"
-              role="presentation"
-              onClick={() => {
-                if (zawilBulkSubmitting) return;
-                setShowZawilBulkModal(false);
-                resetZawilBulkForm();
-              }}
-            >
-              <div
-                className="gro-stage-upload-modal gro-stage-upload-modal--multi"
-                role="dialog"
-                aria-modal="true"
-                aria-label="Bulk Upload Zawil Pass"
-                onClick={(e) => e.stopPropagation()}
-              >
-                <div className="gro-inward-popover-header">Bulk Upload Zawil Pass</div>
-                <div className="gro-inward-popover-body">
-                  <button
-                    type="button"
-                    className={`gro-stage-upload-dropzone${zawilBulkFiles.length > 0 ? " gro-stage-upload-dropzone--has-file" : ""}`}
-                    disabled={zawilBulkSubmitting}
-                    onClick={() => zawilBulkFileInputRef.current?.click()}
-                    onDragOver={(e) => e.preventDefault()}
-                    onDrop={(e) => {
-                      e.preventDefault();
-                      if (zawilBulkSubmitting) return;
-                      addZawilBulkFiles(e.dataTransfer?.files);
-                    }}
-                  >
-                    <FiUploadCloud className="gro-stage-upload-dropzone-icon" />
-                    <span className="gro-stage-upload-dropzone-text">Drag & drop files here, or click to browse</span>
-                  </button>
-                  <input
-                    ref={zawilBulkFileInputRef}
-                    type="file"
-                    multiple
-                    className="gro-premium-upload-input-hidden"
-                    disabled={zawilBulkSubmitting}
-                    onChange={(e) => {
-                      addZawilBulkFiles(e.target.files);
-                      e.target.value = "";
-                    }}
-                  />
-                  {zawilBulkFiles.length > 0 ? (
-                    <ul className="gro-stage-upload-file-list">
-                      {zawilBulkFiles.map((file, index) => (
-                        <li key={`${file.name}_${file.size}_${file.lastModified}`} className="gro-stage-upload-file-item">
-                          <span className="gro-stage-upload-file-item-name" title={file.name}>
-                            {file.name}
-                          </span>
-                          <button
-                            type="button"
-                            className="gro-stage-upload-file-item-remove"
-                            aria-label={`Remove ${file.name}`}
-                            disabled={zawilBulkSubmitting}
-                            onClick={() => removeZawilBulkFile(index)}
-                          >
-                            ×
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : null}
-                </div>
-                <div className="gro-stage-upload-actions gro-inward-popover-footer">
-                  <button
-                    type="button"
-                    className="gro-inward-popover-btn-cancel"
-                    disabled={zawilBulkSubmitting}
-                    onClick={() => {
-                      setShowZawilBulkModal(false);
-                      resetZawilBulkForm();
-                    }}
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="button"
-                    className="gro-inward-popover-btn-submit"
-                    disabled={zawilBulkSubmitting || zawilBulkFiles.length === 0}
-                    onClick={handleZawilBulkSubmit}
-                  >
-                    {zawilBulkSubmitting
-                      ? "Uploading…"
-                      : `Upload${zawilBulkFiles.length > 0 ? ` (${zawilBulkFiles.length})` : ""}`}
-                  </button>
-                </div>
-              </div>
-            </div>,
-            document.body
-          )
-        : null}
+      {showZawilBulkModal ? (
+        <GroBulkPassUploadModal
+          title="Bulk Upload Zawil Pass"
+          submitting={zawilBulkSubmitting}
+          onSubmit={handleZawilBulkSubmit}
+          onClose={() => setShowZawilBulkModal(false)}
+        />
+      ) : null}
     </div>
   );
 }

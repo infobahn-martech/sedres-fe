@@ -3210,6 +3210,13 @@
   height: 14px;
 }
 
+/* Zawil Pass task — Crew tab: view + upload icons side by side */
+.gro-card-view .gro-zawil-crew-doc-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .gro-stage-upload-modal-overlay {
   position: fixed;
   inset: 0;
