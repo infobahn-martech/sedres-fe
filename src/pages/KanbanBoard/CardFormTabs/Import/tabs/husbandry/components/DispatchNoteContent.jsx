@@ -1,8 +1,6 @@
 import { useState, useRef, useEffect, Fragment } from "react";
 import { createPortal } from "react-dom";
 import PropTypes from "prop-types";
-import { Tooltip } from "react-tooltip";
-import "react-tooltip/dist/react-tooltip.css";
 import CustomModal from "@/components/CustomModal";
 import DeleteConfirmationModal from "@/components/DeleteConfirmationModal";
 import Skeleton from "react-loading-skeleton";
@@ -17,7 +15,6 @@ import {
   FormGroup,
   FieldRow,
   FieldError,
-  CheckboxField,
   PremiumCardHeader,
 } from "./Husbandry.components";
 import {
@@ -30,11 +27,8 @@ import {
 import ServiceAttachmentsList from "../../appointment/AttachmentsList";
 import DateTimePickerField from "@/pages/KanbanBoard/CardFormTabs/shared/components/DateTimePickerField";
 import LocationAutocomplete from "./LocationAutocomplete";
-import MaterialTablePagination from "./MaterialTablePagination";
 import editIcon from "@/assets/images/edit.svg";
 import deleteIcon from "@/assets/images/delete.svg";
-import eyeIcon from "@/assets/images/eye.svg";
-import printIcon from "@/assets/images/print.svg";
 import useDispatchNoteReducer from "@/store/DispatchNoteReducer";
 import useAlertReducer from "@/store/AlertReducer";
 import CardTabListLoading from "@/components/CardTabListLoading";
@@ -44,8 +38,20 @@ import { PERMISSION_MODULES, PERMISSION_SUBMODULES, PERMISSION_ACTIONS } from "@
 import vehicleService from "@/services/vehicleService";
 import inboundOrderService from "@/services/inboundOrderService";
 import landingNoteService from "@/services/landingNoteService";
-import { nextDayOf } from "@/shared/helpers/dateTimeFieldUtils";
+import { nextDayOf, splitApiDateTimeParts } from "@/shared/helpers/dateTimeFieldUtils";
 import "@/design/scss/dispatch-note.scss";
+import "@/design/scss/material-edit-form.scss";
+import "@/design/scss/pages/kanban-board/seApprovalUploadModal.scss";
+import {
+  FiChevronLeft,
+  FiChevronRight,
+  FiCopy,
+  FiEye,
+  FiMoreVertical,
+  FiPaperclip,
+  FiPrinter,
+  FiX,
+} from "react-icons/fi";
 
 const MATERIAL_ACCENT = SERVICE_ACCENT[MAIN_TABS.MATERIAL_MANAGEMENT];
 
@@ -512,6 +518,35 @@ const DispatchNoteContent = ({ formValues, cardColor }) => {
 
   const handleCloseDropdown = () => setOpenDropdownId(null);
 
+  // List-table helpers — same presentation as the Inbound Orders table.
+  const formatQty = (value) => {
+    const n = Number(value);
+    if (value == null || value === "" || Number.isNaN(n)) return "—";
+    return Number.isInteger(n) ? String(n) : String(Number(n.toFixed(2)));
+  };
+
+  // "25 Dec 2026" on top, weekday (+ time when set) underneath.
+  const noteDateParts = (note) => {
+    const { date, time } = splitApiDateTimeParts(note?.date || "", note?.dispatch_time || "");
+    if (!date) return null;
+    const [y, m, d] = date.split("-").map(Number);
+    const dt = new Date(y, m - 1, d);
+    if (Number.isNaN(dt.getTime())) return null;
+    const weekday = dt.toLocaleDateString("en-GB", { weekday: "long" });
+    return {
+      date: dt.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }),
+      sub: time && time !== "00:00" ? `${weekday} · ${time}` : weekday,
+    };
+  };
+
+  const handleCopyNoteNo = (noteNo) => {
+    if (!noteNo || !navigator?.clipboard?.writeText) return;
+    navigator.clipboard
+      .writeText(noteNo)
+      .then(() => useAlertReducer.getState().success("Dispatch note number copied"))
+      .catch(() => useAlertReducer.getState().error("Could not copy dispatch note number"));
+  };
+
   useEffect(() => {
     const handleClickOutside = (event) => {
       if (!event.target.closest('.action-dropdown-wrapper') && !event.target.closest('[data-dropdown-menu]')) {
@@ -825,171 +860,230 @@ const DispatchNoteContent = ({ formValues, cardColor }) => {
             {isLoadingDetail ? (
               <CardTabListLoading message="Loading items..." cardColor={cardColor} />
             ) : (
-              editItems.map((item, index) => (
-                <div key={item.id} className="dispatch-edit-item-card material-item-card">
-                  <div className="dispatch-edit-item-header" onClick={() => toggleEditItemExpand(item.id)}>
-                    <span className="dispatch-edit-item-label">Item {index + 1}</span>
-                    <svg
-                      width="18" height="18" viewBox="0 0 24 24" fill="none"
-                      className={`dispatch-edit-chevron${expandedEditItems[item.id] ? " expanded" : ""}`}
+              <div className="inbound-orders">
+                {editItems.map((item, index) => {
+                  const isOpen = !!expandedEditItems[item.id];
+                  const hasItemError = Object.keys(editFormErrors).some((k) => k.startsWith(`item${index}_`) && editFormErrors[k]);
+                  const summaryParts = [
+                    item.quantity ? `Qty ${item.quantity}` : "",
+                    item.reason ? item.reason : "",
+                  ].filter(Boolean);
+                  return (
+                    <div
+                      key={item.id}
+                      className={`inbound-order${isOpen ? " is-open" : ""}${hasItemError ? " has-error" : ""}`}
                     >
-                      <path d="M6 9L12 15L18 9" stroke="#666" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                    </svg>
-                  </div>
-
-                  {expandedEditItems[item.id] && (
-                    <div className="dispatch-edit-item-body">
-                      <FieldRow>
-                        <FormField label="Quantity *">
-                          <FormInput
-                            type="text"
-                            inputMode="numeric"
-                            value={item.quantity}
-                            onChange={(e) => {
-                              const val = e.target.value;
-                              if (val === "" || /^\d+$/.test(val)) {
-                                handleEditItemChange(item.id, "quantity", val);
-                                setEditFormErrors((p) => { const n = { ...p }; delete n[`item${index}_quantity`]; return n; });
-                              }
-                            }}
-                            placeholder="Enter quantity..."
-                          />
-                          {item.maxQty != null && (
-                            <div className="material-field-hint">Max: {item.maxQty}</div>
+                      <div
+                        className="inbound-order__head"
+                        role="button"
+                        tabIndex={0}
+                        aria-expanded={isOpen}
+                        onClick={() => toggleEditItemExpand(item.id)}
+                        onKeyDown={(e) => {
+                          if (e.target !== e.currentTarget) return;
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            toggleEditItemExpand(item.id);
+                          }
+                        }}
+                      >
+                        <span className="inbound-order__index">{index + 1}</span>
+                        <div className="inbound-order__title">
+                          <span className="inbound-order__name">Item {index + 1}</span>
+                          {!isOpen && (
+                            <span className="inbound-order__summary">
+                              {summaryParts.length ? summaryParts.join(" · ") : "No details yet"}
+                            </span>
                           )}
-                          <FieldError message={editFormErrors[`item${index}_quantity`]} />
-                        </FormField>
-
-                        <FormField label="Slot">
-                          <FormSelect
-                            value={item.slot}
-                            onChange={(e) => handleEditItemChange(item.id, "slot", e.target.value)}
-                            options={mergeOptionForValue(slotOptions, item.slot)}
-                            placeholder="Select slot..."
-                            disabled
-                          />
-                        </FormField>
-                      </FieldRow>
-
-                      <FormField label="Reason">
-                        <FormSelect
-                          value={item.reason}
-                          onChange={(e) => handleEditItemChange(item.id, "reason", e.target.value)}
-                          options={mergeOptionForValue(reasonOptions, item.reason)}
-                          placeholder="Select reason..."
-                          disabled
-                        />
-                      </FormField>
-
-                      <FormField>
-                        <CheckboxField
-                          label="Packing required"
-                          checked={item.packing_required}
-                          onChange={(e) => handleEditItemChange(item.id, "packing_required", e.target.checked)}
-                        />
-                      </FormField>
-
-                      {item.packing_required && (
-                        <div className="material-item-subfields">
-                          <FieldRow>
-                            <FormField label="Repacking Pallets">
-                              <FormInput
-                                type="text"
-                                inputMode="numeric"
-                                pattern="[0-9]*"
-                                value={item.repacking_pallets}
-                                onChange={(e) => handleNonNegativeIntegerChange(item.id, "repacking_pallets", e.target.value)}
-                                placeholder="0"
-                              />
-                            </FormField>
-                            <FormField label="Repacking Rolls">
-                              <FormInput
-                                type="text"
-                                inputMode="numeric"
-                                pattern="[0-9]*"
-                                value={item.repacking_rolls}
-                                onChange={(e) => handleNonNegativeIntegerChange(item.id, "repacking_rolls", e.target.value)}
-                                placeholder="0"
-                              />
-                            </FormField>
-                          </FieldRow>
                         </div>
-                      )}
+                        {item.packing_required && (
+                          <span className="inbound-order__chip">
+                            {renderLaunchHireStepIcon("box")}
+                            Packing
+                          </span>
+                        )}
+                        {item.transportation_required && (
+                          <span className="inbound-order__chip">
+                            {renderLaunchHireStepIcon("truck")}
+                            Transport
+                          </span>
+                        )}
+                        <div className="inbound-order__actions">
+                          <svg
+                            width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"
+                            className={`inbound-order__chevron${isOpen ? " expanded" : ""}`}
+                          >
+                            <path d="M6 9L12 15L18 9" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                          </svg>
+                        </div>
+                      </div>
 
-                      <FormField>
-                        <CheckboxField
-                          label="Transportation required"
-                          checked={item.transportation_required}
-                          onChange={(e) => handleEditItemChange(item.id, "transportation_required", e.target.checked)}
-                        />
-                      </FormField>
+                      {isOpen && (
+                        <div className="inbound-order__body">
+                          <div className="inbound-order__grid">
+                            <FormField label="Quantity *">
+                              <FormInput
+                                type="text"
+                                inputMode="numeric"
+                                value={item.quantity}
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  if (val === "" || /^\d+$/.test(val)) {
+                                    handleEditItemChange(item.id, "quantity", val);
+                                    setEditFormErrors((p) => { const n = { ...p }; delete n[`item${index}_quantity`]; return n; });
+                                  }
+                                }}
+                                placeholder="Enter quantity..."
+                              />
+                              {item.maxQty != null && (
+                                <div className="material-field-hint">Max: {item.maxQty}</div>
+                              )}
+                              <FieldError message={editFormErrors[`item${index}_quantity`]} />
+                            </FormField>
 
-                      {item.transportation_required && (
-                        <div className="material-item-subfields">
-                          <FieldRow>
-                            <FormField label="Vehicle Type">
+                            <FormField label="Slot">
                               <FormSelect
-                                value={item.typeOfVehicle}
-                                onChange={(e) => handleEditItemChange(item.id, "typeOfVehicle", e.target.value)}
-                                options={mergeOptionForValue(vehicleOptions, item.typeOfVehicle)}
-                                placeholder="Select vehicle..."
+                                value={item.slot}
+                                onChange={(e) => handleEditItemChange(item.id, "slot", e.target.value)}
+                                options={mergeOptionForValue(slotOptions, item.slot)}
+                                placeholder="Select slot..."
+                                disabled
                               />
                             </FormField>
-                            <FormField label="Driver">
+
+                            <FormField label="Reason" className="inbound-order__span-2">
                               <FormSelect
-                                value={item.driverName}
-                                onChange={(e) => handleEditItemChange(item.id, "driverName", e.target.value)}
-                                options={mergeOptionForValue(driverOptions, item.driverName)}
-                                placeholder="Select driver..."
+                                value={item.reason}
+                                onChange={(e) => handleEditItemChange(item.id, "reason", e.target.value)}
+                                options={mergeOptionForValue(reasonOptions, item.reason)}
+                                placeholder="Select reason..."
+                                disabled
                               />
                             </FormField>
-                          </FieldRow>
+                          </div>
 
-                          <FieldRow>
-                            <FormField label="From Location">
-                              <FormSelect
-                                value={item.fromLocation}
-                                onChange={(e) => handleEditItemChange(item.id, "fromLocation", e.target.value)}
-                                options={mergeOptionForValue(locationOptions, item.fromLocation)}
-                                placeholder="Select from..."
+                          <div className={`inbound-order__transport${item.packing_required ? " is-on" : ""}`}>
+                            <label className="inbound-order__transport-toggle">
+                              <span className="inbound-order__transport-icon">{renderLaunchHireStepIcon("box")}</span>
+                              <span className="inbound-order__transport-text">
+                                <span className="inbound-order__transport-title">Packing required</span>
+                                <span className="inbound-order__transport-hint">Repack into pallets or rolls before dispatch</span>
+                              </span>
+                              <input
+                                type="checkbox"
+                                className="inbound-order__switch"
+                                checked={!!item.packing_required}
+                                onChange={(e) => handleEditItemChange(item.id, "packing_required", e.target.checked)}
                               />
-                            </FormField>
-                            <FormField label="To Location">
-                              <FormSelect
-                                value={item.toLocation}
-                                onChange={(e) => handleEditItemChange(item.id, "toLocation", e.target.value)}
-                                options={mergeOptionForValue(locationOptions, item.toLocation)}
-                                placeholder="Select to..."
+                            </label>
+
+                            {item.packing_required && (
+                              <div className="inbound-order__transport-body">
+                                <div className="inbound-order__grid">
+                                  <FormField label="Repacking Pallets">
+                                    <FormInput
+                                      type="text"
+                                      inputMode="numeric"
+                                      pattern="[0-9]*"
+                                      value={item.repacking_pallets}
+                                      onChange={(e) => handleNonNegativeIntegerChange(item.id, "repacking_pallets", e.target.value)}
+                                      placeholder="0"
+                                    />
+                                  </FormField>
+                                  <FormField label="Repacking Rolls">
+                                    <FormInput
+                                      type="text"
+                                      inputMode="numeric"
+                                      pattern="[0-9]*"
+                                      value={item.repacking_rolls}
+                                      onChange={(e) => handleNonNegativeIntegerChange(item.id, "repacking_rolls", e.target.value)}
+                                      placeholder="0"
+                                    />
+                                  </FormField>
+                                </div>
+                              </div>
+                            )}
+                          </div>
+
+                          <div className={`inbound-order__transport${item.transportation_required ? " is-on" : ""}`}>
+                            <label className="inbound-order__transport-toggle">
+                              <span className="inbound-order__transport-icon">{renderLaunchHireStepIcon("truck")}</span>
+                              <span className="inbound-order__transport-text">
+                                <span className="inbound-order__transport-title">Transportation required</span>
+                                <span className="inbound-order__transport-hint">Arrange a vehicle and driver for this item</span>
+                              </span>
+                              <input
+                                type="checkbox"
+                                className="inbound-order__switch"
+                                checked={!!item.transportation_required}
+                                onChange={(e) => handleEditItemChange(item.id, "transportation_required", e.target.checked)}
                               />
-                            </FormField>
-                          </FieldRow>
+                            </label>
 
-                          <FormField label="Pick-Up From *">
-                            <LocationAutocomplete
-                              value={item.pickUpFrom}
-                              onChange={(e) => {
-                                handleEditItemChange(item.id, "pickUpFrom", e.target.value);
-                                setEditFormErrors((p) => { const n = { ...p }; delete n[`item${index}_pickup`]; return n; });
-                              }}
-                              placeholder="Enter pick-up location..."
-                            />
-                            <FieldError message={editFormErrors[`item${index}_pickup`]} />
-                          </FormField>
-
-                          <FormField label="Transport Remarks">
-                            <FormInput
-                              type="text"
-                              value={item.transportRemarks}
-                              onChange={(e) => handleEditItemChange(item.id, "transportRemarks", e.target.value)}
-                              placeholder="Enter transport remarks..."
-                            />
-                          </FormField>
+                            {item.transportation_required && (
+                              <div className="inbound-order__transport-body">
+                                <div className="inbound-order__grid">
+                                  <FormField label="Vehicle Type">
+                                    <FormSelect
+                                      value={item.typeOfVehicle}
+                                      onChange={(e) => handleEditItemChange(item.id, "typeOfVehicle", e.target.value)}
+                                      options={mergeOptionForValue(vehicleOptions, item.typeOfVehicle)}
+                                      placeholder="Select vehicle..."
+                                    />
+                                  </FormField>
+                                  <FormField label="Driver">
+                                    <FormSelect
+                                      value={item.driverName}
+                                      onChange={(e) => handleEditItemChange(item.id, "driverName", e.target.value)}
+                                      options={mergeOptionForValue(driverOptions, item.driverName)}
+                                      placeholder="Select driver..."
+                                    />
+                                  </FormField>
+                                  <FormField label="From Location">
+                                    <FormSelect
+                                      value={item.fromLocation}
+                                      onChange={(e) => handleEditItemChange(item.id, "fromLocation", e.target.value)}
+                                      options={mergeOptionForValue(locationOptions, item.fromLocation)}
+                                      placeholder="Select from..."
+                                    />
+                                  </FormField>
+                                  <FormField label="To Location">
+                                    <FormSelect
+                                      value={item.toLocation}
+                                      onChange={(e) => handleEditItemChange(item.id, "toLocation", e.target.value)}
+                                      options={mergeOptionForValue(locationOptions, item.toLocation)}
+                                      placeholder="Select to..."
+                                    />
+                                  </FormField>
+                                  <FormField label="Pick-Up From *" className="inbound-order__span-2">
+                                    <LocationAutocomplete
+                                      value={item.pickUpFrom}
+                                      onChange={(e) => {
+                                        handleEditItemChange(item.id, "pickUpFrom", e.target.value);
+                                        setEditFormErrors((p) => { const n = { ...p }; delete n[`item${index}_pickup`]; return n; });
+                                      }}
+                                      placeholder="Enter pick-up location..."
+                                    />
+                                    <FieldError message={editFormErrors[`item${index}_pickup`]} />
+                                  </FormField>
+                                  <FormField label="Transport Remarks" className="inbound-order__span-2">
+                                    <FormInput
+                                      type="text"
+                                      value={item.transportRemarks}
+                                      onChange={(e) => handleEditItemChange(item.id, "transportRemarks", e.target.value)}
+                                      placeholder="Enter transport remarks..."
+                                    />
+                                  </FormField>
+                                </div>
+                              </div>
+                            )}
+                          </div>
                         </div>
                       )}
                     </div>
-                  )}
-                </div>
-              ))
+                  );
+                })}
+              </div>
             )}
           </FormGroup>
 
@@ -1054,7 +1148,25 @@ const DispatchNoteContent = ({ formValues, cardColor }) => {
   );
 
   const renderViewHeader = () => (
-    <h1 className="modal-title">View Dispatch Note Details</h1>
+    <div className="se-approval-header">
+      <span className="se-approval-header__icon">
+        <FiEye />
+      </span>
+      <div className="se-approval-header__text">
+        <h5 className="se-approval-header__title">Dispatch Note Details</h5>
+        <p className="se-approval-header__subtitle">
+          {viewingNote?.orderNo || viewingNote?.dispatch_note_no || "Review the dispatch note and its items"}
+        </p>
+      </div>
+      <button
+        type="button"
+        className="se-approval-header__close"
+        onClick={handleCloseViewModal}
+        aria-label="Close"
+      >
+        <FiX />
+      </button>
+    </div>
   );
 
   const renderViewBody = () => {
@@ -1106,7 +1218,7 @@ const DispatchNoteContent = ({ formValues, cardColor }) => {
             </div>
           </div>
 
-          <div className="row g-3 mb-3">
+          <div className="row g-3 mb-3 landing-view-docs-section">
             <div className="col-12">
               <label className="landing-view-label">Documents</label>
               {documents.length > 0 ? (
@@ -1401,20 +1513,20 @@ const DispatchNoteContent = ({ formValues, cardColor }) => {
   };
 
   const renderViewFooter = () => (
-    <div className="modal-footer">
-      <button type="button" className="btn btn-secondary" onClick={handleCloseViewModal}>
+    <div className="modal-footer se-approval-footer">
+      <button type="button" className="se-approval-footer__cancel" onClick={handleCloseViewModal}>
         Close
       </button>
       {viewingNote && canPrintDispatchNote && (
         <button
           type="button"
-          className="btn btn-primary d-flex align-items-center gap-2"
+          className="se-approval-footer__upload"
           onClick={() => handlePrintNote(viewingNote)}
           disabled={!!printingNoteId}
         >
           {printingNoteId === (viewingNote?.dispatch_note_id || viewingNote?.id)
             ? <><span className="spinner-border spinner-border-sm" role="status" />Printing...</>
-            : "Print"
+            : <><FiPrinter />Print</>
           }
         </button>
       )}
@@ -1424,7 +1536,7 @@ const DispatchNoteContent = ({ formValues, cardColor }) => {
   return (
     <div className="cardform-left-full" style={{ "--card-color": cardColor }}>
       <FormSection icon={GroupSettingsIcon} title="">
-        <div className="pre-arrival-form material-notes-form">
+        <div className="pre-arrival-form material-notes-form dispatch-notes-form">
           <div className={`general-info-two-column operation-section-form-layout crew-pass-premium-grid${canUpdateDispatchNote ? "" : " material-notes-grid--list-only"}`}>
             {canUpdateDispatchNote && (
               <div className="general-info-left crew-pass-premium-left">
@@ -1457,7 +1569,7 @@ const DispatchNoteContent = ({ formValues, cardColor }) => {
             )}
 
             <div className="general-info-right crew-pass-requests-sidebar">
-              <div className={`crew-pass-requests-table-card husb-accent-${MATERIAL_ACCENT}`} role="region" aria-label="Dispatch notes">
+              <div className={`crew-pass-requests-table-card husb-accent-${MATERIAL_ACCENT} inbound-list-card`} role="region" aria-label="Dispatch notes">
                 <PremiumCardHeader
                   icon="list"
                   title="Dispatch notes"
@@ -1475,145 +1587,216 @@ const DispatchNoteContent = ({ formValues, cardColor }) => {
                   ) : notesList.length === 0 ? (
                     <div className="crew-pass-requests-table-card__empty">No dispatch notes added yet</div>
                   ) : (
-                    <div className="crew-pass-requests-table-scroll crew-pass-thin-scrollbar material-table-container">
-                      <table className="crew-pass-requests-table material-notes-table dispatch-note-table">
+                    <div className="crew-pass-requests-table-scroll crew-pass-thin-scrollbar">
+                      <table className="inbound-table">
+                        <colgroup>
+                          <col className="inbound-table__col-order" />
+                          <col className="inbound-table__col-date" />
+                          <col />
+                          <col className="inbound-table__col-warehouse" />
+                          <col className="inbound-table__col-actions" />
+                        </colgroup>
                         <thead>
                           <tr>
-                            <th>Order No</th>
+                            <th>Dispatch note no.</th>
                             <th>Date</th>
-                            <th>PO/DO</th>
-                            <th>Delivery Proof</th>
-                            <th>Quantity</th>
-                            <th>Package Type</th>
-                            <th>Description</th>
-                            <th className="dispatch-note-actions-th">Actions</th>
+                            <th>Package</th>
+                            <th>Delivery proof</th>
+                            <th className="inbound-table__actions-th">Actions</th>
                           </tr>
                         </thead>
                         <tbody>
-                          {notesList.map((note) => (
-                              <tr
-                                key={note.id}
-                                className={editingNote?.id === note.id ? "material-notes-table__row--editing" : undefined}
-                              >
-                                <td><div className="material-table-cell">{note.orderNo || ""}</div></td>
-                                <td><div className="material-table-cell">{formatDate(note.date)}</div></td>
-                                <td><div className="material-table-cell">{note.poDo || ""}</div></td>
+                          {notesList.map((note) => {
+                            const noteId = note.dispatch_note_id || note.id;
+                            const isEditingRow = editingNote?.id === note.id;
+                            const noteNo = String(note.orderNo || "");
+                            const splitAt = noteNo.lastIndexOf("-");
+                            const notePrefix = splitAt > 0 ? noteNo.slice(0, splitAt + 1) : "";
+                            const noteTail = splitAt > 0 ? noteNo.slice(splitAt + 1) : noteNo;
+                            const dateInfo = noteDateParts(note);
+                            const items = Array.isArray(note.items) ? note.items : [];
+                            const extraItems = Math.max(0, items.length - 1);
+                            const hasPackage = note.quantity !== "" && note.quantity != null;
+                            const proofCount = Array.isArray(note.deliveryProof) ? note.deliveryProof.length : 0;
+                            const isPrintingRow = printingNoteId === noteId;
+                            const emptyCell = <span className="inbound-table__muted">—</span>;
+                            return (
+                              <tr key={note.id} className={isEditingRow ? "is-editing" : undefined}>
                                 <td>
-                                  <div className="material-table-cell">
-                                    {note.deliveryProof && note.deliveryProof.length > 0 ? (
-                                      <span className="dispatch-note-file-link">{note.deliveryProof.length} file(s)</span>
-                                    ) : (
-                                      <span className="dispatch-note-no-files">No files</span>
-                                    )}
-                                  </div>
+                                  {noteNo ? (
+                                    <div className="inbound-table__order">
+                                      <span className="inbound-table__order-no" title={noteNo}>
+                                        {notePrefix && <span className="inbound-table__order-prefix">{notePrefix}</span>}
+                                        <span className="inbound-table__order-tail">{noteTail}</span>
+                                      </span>
+                                      <button
+                                        type="button"
+                                        className="inbound-table__copy"
+                                        onClick={() => handleCopyNoteNo(noteNo)}
+                                        data-tip="Copy"
+                                        aria-label={`Copy dispatch note number ${noteNo}`}
+                                      >
+                                        <FiCopy size={13} />
+                                      </button>
+                                      {isEditingRow && <span className="inbound-table__editing">Editing</span>}
+                                    </div>
+                                  ) : emptyCell}
                                 </td>
-                                <td><div className="material-table-cell">{note.quantity || ""}</div></td>
-                                <td><div className="material-table-cell">{note.packageType || ""}</div></td>
                                 <td>
-                                  <div className="material-table-cell">
-                                    {note.description && note.description.length > 13 ? (
-                                      <>
-                                        <Tooltip id={`description-tooltip-${note.id}`} place="right" content={note.description} className="material-table-tooltip" />
-                                        <span data-tooltip-id={`description-tooltip-${note.id}`} className="dispatch-note-desc-tip">
-                                          {note.description.substring(0, 13)}...
+                                  {dateInfo ? (
+                                    <div className="inbound-table__stack">
+                                      <span className="inbound-table__primary">{dateInfo.date}</span>
+                                      <span className="inbound-table__secondary">{dateInfo.sub}</span>
+                                    </div>
+                                  ) : emptyCell}
+                                </td>
+                                <td>
+                                  {hasPackage ? (
+                                    <div className="inbound-table__package">
+                                      <span className="inbound-table__qty">{formatQty(note.quantity)}</span>
+                                      <span className="inbound-table__times" aria-hidden="true">×</span>
+                                      <span className="inbound-table__package-name" title={note.packageType || undefined}>
+                                        {note.packageType || "Package not set"}
+                                      </span>
+                                      {extraItems > 0 && (
+                                        <span
+                                          className="inbound-table__more"
+                                          data-tip={`${extraItems} more item${extraItems === 1 ? "" : "s"} — open View`}
+                                          tabIndex={0}
+                                        >
+                                          +{extraItems}
                                         </span>
-                                      </>
-                                    ) : (
-                                      <span>{note.description || ""}</span>
-                                    )}
-                                  </div>
+                                      )}
+                                    </div>
+                                  ) : emptyCell}
                                 </td>
-                                <td className="dispatch-note-actions-td">
-                                  <div className="material-table-cell dispatch-note-actions-cell">
-                                    <Tooltip id={`view-note-${note.id}`} place="left" content="View" />
+                                <td>
+                                  {proofCount > 0 ? (
+                                    <span className="inbound-table__proof">
+                                      <FiPaperclip size={13} aria-hidden="true" />
+                                      {proofCount} file{proofCount === 1 ? "" : "s"}
+                                    </span>
+                                  ) : (
+                                    <span className="inbound-table__muted">No files</span>
+                                  )}
+                                </td>
+                                <td className="inbound-table__actions-td">
+                                  <div className="inbound-table__actions">
                                     <button
                                       type="button"
                                       onClick={() => handleViewNote(note)}
-                                      data-tooltip-id={`view-note-${note.id}`}
-                                      className="dispatch-note-action-btn"
+                                      data-tip="View"
+                                      className="inbound-table__icon-action"
+                                      aria-label="View dispatch note"
                                     >
-                                      <img src={eyeIcon} alt="view" className="dispatch-note-action-icon" />
+                                      <FiEye size={17} />
                                     </button>
-                                    {canPrintDispatchNote && (
-                                      <>
-                                        <Tooltip id={`print-note-${note.id}`} place="left" content="Print" />
+                                    {(canPrintDispatchNote || canUpdateDispatchNote || canDeleteDispatchNote) && (
+                                      <div className={`action-dropdown-wrapper${openDropdownId === note.id ? " action-dropdown-wrapper--open" : ""}`}>
                                         <button
                                           type="button"
-                                          onClick={() => handlePrintNote(note)}
-                                          data-tooltip-id={`print-note-${note.id}`}
-                                          className="print-action-icon-wrap"
-                                          disabled={printingNoteId === (note.dispatch_note_id || note.id)}
+                                          onClick={(e) => handleToggleDropdown(note.id, e)}
+                                          data-tip="More actions"
+                                          className="inbound-table__icon-action"
+                                          aria-label="More actions"
                                         >
-                                          {printingNoteId === (note.dispatch_note_id || note.id) ? (
-                                            <span className="spinner-border spinner-border-sm" role="status" />
-                                          ) : (
-                                            <img src={printIcon} alt="print" className="material-action-icon" />
-                                          )}
+                                          <FiMoreVertical size={17} />
                                         </button>
-                                      </>
-                                    )}
-                                    <div className={`action-dropdown-wrapper${openDropdownId === note.id ? " action-dropdown-wrapper--open" : ""}`}>
-                                      <Tooltip id={`more-actions-${note.id}`} place="right" content="More actions" />
-                                      <button
-                                        type="button"
-                                        onClick={(e) => handleToggleDropdown(note.id, e)}
-                                        data-tooltip-id={`more-actions-${note.id}`}
-                                        className="dispatch-note-action-btn"
-                                      >
-                                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                          <circle cx="12" cy="6" r="1.5" fill="currentColor" />
-                                          <circle cx="12" cy="12" r="1.5" fill="currentColor" />
-                                          <circle cx="12" cy="18" r="1.5" fill="currentColor" />
-                                        </svg>
-                                      </button>
-                                      {openDropdownId === note.id && createPortal(
-                                        <div
-                                          data-dropdown-menu
-                                          className="dispatch-note-dropdown-menu"
-                                          style={{ top: `${dropdownPosition.top}px`, right: `${dropdownPosition.right}px` }}
-                                        >
-                                          {canUpdateDispatchNote && (
-                                            <button
-                                              type="button"
-                                              onClick={() => { handleCloseDropdown(); handleEditNote(note); }}
-                                              className="dispatch-note-dropdown-btn"
-                                            >
-                                              <img src={editIcon} alt="edit" className="dispatch-note-dropdown-icon" />
-                                              <span>Edit</span>
-                                            </button>
-                                          )}
-                                          {canDeleteDispatchNote && (
-                                          <button
-                                            type="button"
-                                            onClick={() => { handleCloseDropdown(); handleDelete(note); }}
-                                            className="dispatch-note-dropdown-btn dispatch-note-dropdown-btn--danger"
+                                        {openDropdownId === note.id && createPortal(
+                                          <div
+                                            data-dropdown-menu
+                                            className="dispatch-note-dropdown-menu"
+                                            style={{ top: `${dropdownPosition.top}px`, right: `${dropdownPosition.right}px` }}
                                           >
-                                            <img src={deleteIcon} alt="delete" className="dispatch-note-dropdown-icon" />
-                                            <span>Delete</span>
-                                          </button>
-                                          )}
-                                        </div>,
-                                        document.body
-                                      )}
-                                    </div>
+                                            {canPrintDispatchNote && (
+                                              <button
+                                                type="button"
+                                                onClick={() => { handleCloseDropdown(); handlePrintNote(note); }}
+                                                disabled={isPrintingRow}
+                                                className="dispatch-note-dropdown-btn"
+                                              >
+                                                <FiPrinter size={14} className="dispatch-note-dropdown-icon" aria-hidden="true" />
+                                                <span>{isPrintingRow ? "Printing..." : "Print"}</span>
+                                              </button>
+                                            )}
+                                            {canUpdateDispatchNote && (
+                                              <button
+                                                type="button"
+                                                onClick={() => { handleCloseDropdown(); handleEditNote(note); }}
+                                                className="dispatch-note-dropdown-btn"
+                                              >
+                                                <img src={editIcon} alt="edit" className="dispatch-note-dropdown-icon" />
+                                                <span>Edit</span>
+                                              </button>
+                                            )}
+                                            {canDeleteDispatchNote && (
+                                              <button
+                                                type="button"
+                                                onClick={() => { handleCloseDropdown(); handleDelete(note); }}
+                                                className="dispatch-note-dropdown-btn dispatch-note-dropdown-btn--danger"
+                                              >
+                                                <img src={deleteIcon} alt="delete" className="dispatch-note-dropdown-icon" />
+                                                <span>Delete</span>
+                                              </button>
+                                            )}
+                                          </div>,
+                                          document.body
+                                        )}
+                                      </div>
+                                    )}
                                   </div>
                                 </td>
                               </tr>
-                            ))}
+                            );
+                          })}
                         </tbody>
                       </table>
                     </div>
                   )}
-                  {!isLoadingList && notesList.length > 0 && (
-                    <div className="crew-pass-requests-table-card__pagination">
-                      <MaterialTablePagination
-                        page={dispatchPage}
-                        total={dispatchTotal}
-                        limit={DISPATCH_LIMIT}
-                        onPageChange={setDispatchPage}
-                      />
-                    </div>
-                  )}
+                  {!isLoadingList && notesList.length > 0 && (() => {
+                    const total = dispatchTotal || notesList.length;
+                    const totalPages = Math.max(1, Math.ceil(total / DISPATCH_LIMIT));
+                    const totalQty = notesList.reduce(
+                      (sum, note) =>
+                        sum + (Array.isArray(note.items) && note.items.length
+                          ? note.items.reduce((s, item) => s + (Number(item.quantity) || 0), 0)
+                          : Number(note.quantity) || 0),
+                      0
+                    );
+                    return (
+                      <div className="inbound-list-footer">
+                        <span>
+                          {notesList.length} of {total} dispatch note{total === 1 ? "" : "s"}
+                          {" · "}Total quantity {formatQty(totalQty)}
+                        </span>
+                        {totalPages > 1 && (
+                          <div className="inbound-list-pager">
+                            <button
+                              type="button"
+                              className="crew-pass-requests-pagination__btn"
+                              disabled={dispatchPage <= 1}
+                              onClick={() => setDispatchPage((p) => Math.max(1, p - 1))}
+                              aria-label="Previous page"
+                            >
+                              <FiChevronLeft size={14} />
+                            </button>
+                            <span className="inbound-list-pager__label">
+                              Page {dispatchPage} of {totalPages}
+                            </span>
+                            <button
+                              type="button"
+                              className="crew-pass-requests-pagination__btn"
+                              disabled={dispatchPage >= totalPages}
+                              onClick={() => setDispatchPage((p) => Math.min(totalPages, p + 1))}
+                              aria-label="Next page"
+                            >
+                              <FiChevronRight size={14} />
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
                 </div>
               </div>
             </div>
@@ -1622,13 +1805,13 @@ const DispatchNoteContent = ({ formValues, cardColor }) => {
       </FormSection>
 
       <CustomModal
-        className="material-management-modal"
+        className="material-management-modal se-approval-modal-root inbound-view-modal"
         show={showViewModal}
         closeModal={handleCloseViewModal}
         header={renderViewHeader()}
         body={renderViewBody()}
         footer={renderViewFooter()}
-        dialgName="modal-dialog modal-dialog-centered"
+        dialgName="modal-dialog modal-dialog-centered se-approval-dialog"
       />
 
       <DeleteConfirmationModal

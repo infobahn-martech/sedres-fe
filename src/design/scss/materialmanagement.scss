@@ -2626,7 +2626,8 @@ body .material-management-modal .upload-main-text {
 
 // ---- Inbound orders list (toolbar + table + footer) ----
 .inbound-orders-form .inbound-list-card,
-.landing-notes-form .inbound-list-card {
+.landing-notes-form .inbound-list-card,
+.dispatch-notes-form .inbound-list-card {
   // ---- Table ----
   .inbound-table {
     width: 100%;
@@ -3051,7 +3052,8 @@ body .material-management-modal .upload-main-text {
 
 // ---- Inbound order form: Order Details (repeatable order cards) ----
 .inbound-orders-form,
-.landing-notes-form {
+.landing-notes-form,
+.dispatch-notes-form {
   .inbound-orders {
     display: flex;
     flex-direction: column;

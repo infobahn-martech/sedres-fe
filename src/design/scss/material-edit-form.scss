@@ -202,8 +202,8 @@ body .inbound-convert-modal {
    =========================================================== */
 body .inbound-view-modal {
   .modal-dialog.se-approval-dialog {
-    --bs-modal-width: 1080px;
-    max-width: 1080px !important;
+    --bs-modal-width: 1320px;
+    max-width: 1320px !important;
     width: 96vw !important;
   }
 
@@ -269,7 +269,8 @@ body .inbound-view-modal {
    LANDING NOTE edit form — Order Items reuse the Inbound order
    cards (.inbound-order*, materialmanagement.scss); small extras.
    =========================================================== */
-.landing-notes-form .inbound-order {
+.landing-notes-form .inbound-order,
+.dispatch-notes-form .inbound-order {
   // Read-only details carried over from the inbound order: icon tiles.
   .landing-item-facts {
     margin-top: 14px;
@@ -617,6 +618,57 @@ body .inbound-convert-modal {
 
     .landing-convert-section--docs .upload-link {
       color: var(--text-primary);
+    }
+  }
+}
+
+/* View modals (Inbound / Landing / Dispatch): all basic-detail fields on one row
+   when there's room; wraps to as many columns as fit on narrower screens. */
+body .inbound-view-modal {
+  .landing-view-basic-section .landing-view-info-grid {
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  }
+
+  .landing-view-info-card {
+    min-width: 0;
+  }
+
+  .landing-view-info-value {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  // Documents block (Dispatch view) gets the same card as the other sections.
+  .landing-view-docs-section {
+    margin: 0 0 16px !important;
+    padding: 18px 20px;
+    background: var(--surface-primary, #ffffff);
+    border: 1px solid var(--border-primary);
+    border-radius: 12px;
+
+    > .col-12 {
+      margin-top: 0;
+      padding: 0;
+    }
+
+    .landing-view-label {
+      display: block;
+      margin-bottom: 12px;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .landing-view-box {
+      padding: 10px 14px;
+      border: 1px dashed var(--border-primary);
+      border-radius: 10px;
+      font-size: 13px;
+      font-style: italic;
+      color: var(--text-muted);
+      background: var(--bg-secondary, #f8fafc);
     }
   }
 }
