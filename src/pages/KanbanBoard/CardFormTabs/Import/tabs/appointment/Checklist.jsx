@@ -1,5 +1,6 @@
 import PropTypes from "prop-types";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { FiAlertCircle, FiCheckCircle, FiLoader } from "react-icons/fi";
 import {
   useCallDetail,
   useSharedCallDetail,
@@ -530,6 +531,15 @@ function Checklist({
             role="status"
             aria-live="polite"
           >
+            <span className="checklist-autosave-status__icon" aria-hidden="true">
+              {saveStatus === "saving" ? (
+                <FiLoader className="checklist-autosave-status__spin" />
+              ) : saveStatus === "saved" ? (
+                <FiCheckCircle />
+              ) : (
+                <FiAlertCircle />
+              )}
+            </span>
             {AUTOSAVE_STATUS_LABEL[saveStatus]}
           </span>
         ) : null}
