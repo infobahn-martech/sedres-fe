@@ -27,6 +27,7 @@ import { findLoadedColumnName, isPositionColumnField } from './positionColumnFie
 import SearchableSelect from '../../../components/form/SearchableSelect';
 import BoardFilterPicker from './BoardFilterPicker';
 import FormTemplateFilter from './FormTemplateFilter';
+import useCustomFieldsByTrigger from './useCustomFieldsByTrigger';
 import { getConditionOperators, isSubqueryField, fieldTakesValue, getOperatorId, operatorTakesValue, operatorNeedsTimeUnit, isYesNoOptions, getDateFieldEmptyLabel, getDateFieldEmptyOperatorKey, getOperatorKey, normalizeConnector, splitNoValueOperatorLabel } from './businessRuleFieldUtils';
 import DynamicIcon from './DynamicIcon';
 import useBusinessRuleReducer from '../../../store/BusinessRuleReducer';
@@ -520,33 +521,6 @@ function attachToolbarOverflow(toolbar) {
   };
 }
 
-// Shared by every picker that scopes custom fields to a trigger type (card property
-// match, refine update criteria, ...) so the trigger_type_id filtering logic lives in
-// one place instead of being duplicated per modal.
-function useCustomFieldsByTrigger({ show, triggerTypeId, boardId, templateId, showDisabled, narrowDisabled = true, search }) {
-  const { customFields, isLoadingCustomFields, getCustomFields } = useBusinessRuleReducer((s) => s);
-
-  // A single effect (instead of a separate "on open" + "on filter change" pair) so
-  // toggling the board/disabled/search filters right after opening can't race an
-  // in-flight initial fetch and have a stale, unfiltered response win.
-  useEffect(() => {
-    if (!show) return;
-    getCustomFields({ params: { board_ids: boardId || undefined, template_id: templateId || undefined, show_disabled: showDisabled ? 1 : undefined, search: search || undefined, trigger_type_id: triggerTypeId } });
-  }, [show, boardId, templateId, showDisabled, search, triggerTypeId]);
-
-  // Some backend responses include a per-field `disabled` flag and return
-  // enabled+disabled together for show_disabled=1 (needs narrowing here); others
-  // scope the response to disabled-only server-side and never send that flag at all.
-  // Only narrow when the flag is actually present, so we don't zero out an already
-  // correctly-scoped response.
-  const hasDisabledFlag = customFields.some((field) => Object.prototype.hasOwnProperty.call(field, 'disabled'));
-  const scopedCustomFields = showDisabled && narrowDisabled && hasDisabledFlag
-    ? customFields.filter((field) => Number(field.disabled) === 1)
-    : customFields;
-
-  return { customFields: scopedCustomFields, isLoadingCustomFields };
-}
-
 // Rendered via portal to document.body so the tooltip can escape the scrollable
 // owner list's overflow clipping instead of being cut off mid-content.
 function OwnerInfoTooltip({ user }) {
@@ -708,8 +682,9 @@ function CardPropertyMatchModal({ show, onClose, onSelect, existingFieldLabels, 
 
   useEffect(() => {
     if (!show || !list) return;
-    getSubqueryFields({ params: { trigger_type_id: triggerTypeId, list, board_ids: defaultBoardId || undefined } });
-  }, [show, list, triggerTypeId, defaultBoardId]);
+    // Same board / template as the custom-field list it narrows, or the two never overlap.
+    getSubqueryFields({ params: { trigger_type_id: triggerTypeId, list, board_ids: selectedBoardId || defaultBoardId || undefined, template_id: selectedTemplateId || undefined } });
+  }, [show, list, triggerTypeId, defaultBoardId, selectedBoardId, selectedTemplateId]);
 
   useEffect(() => {
     if (!show || !showTimeUnit) return;
@@ -928,7 +903,7 @@ function CardPropertyMatchModal({ show, onClose, onSelect, existingFieldLabels, 
                       </div>
                     </div>
                     <FormTemplateFilter show={show} value={selectedTemplateId} onChange={setSelectedTemplateId} />
-                    <label className="business-rule-form-toggle br-property-disabled-toggle mb-2 flex-shrink-0">
+                    <label className="business-rule-form-toggle br-property-disabled-toggle align-self-start flex-shrink-0">
                       <input
                         type="checkbox"
                         checked={showDisabled}
@@ -1828,7 +1803,7 @@ function RefineUpdateCriteriaModal({ show, onClose, onSelect, existingFieldLabel
                     </div>
                   </div>
                   <FormTemplateFilter show={show} value={selectedTemplateId} onChange={setSelectedTemplateId} />
-                  <label className="business-rule-form-toggle br-property-disabled-toggle br-property-board-filter-row--toggle flex-shrink-0">
+                  <label className="business-rule-form-toggle br-property-disabled-toggle align-self-start flex-shrink-0">
                     <input
                       type="checkbox"
                       checked={showDisabled}
@@ -2085,7 +2060,7 @@ function CustomFieldPickerModal({ show, onClose, onApply, triggerTypeId }) {
       show={show}
       onHide={onClose}
       className="card-property-match-modal"
-      dialogClassName="card-property-match-modal-dialog"
+      dialogClassName="card-property-match-modal-dialog card-property-match-modal-dialog--full"
       backdropClassName="card-property-match-modal-backdrop"
       centered
       scrollable
@@ -2147,7 +2122,7 @@ function CustomFieldPickerModal({ show, onClose, onApply, triggerTypeId }) {
                     </div>
                   </div>
                   <FormTemplateFilter show={show} value={selectedTemplateId} onChange={setSelectedTemplateId} />
-                  <label className="business-rule-form-toggle br-property-disabled-toggle mb-2 flex-shrink-0">
+                  <label className="business-rule-form-toggle br-property-disabled-toggle align-self-start flex-shrink-0">
                     <input
                       type="checkbox"
                       checked={showDisabled}
@@ -2339,7 +2314,7 @@ function CardFieldPickerModal({ show, onClose, onApply, triggerTypeId, actionTyp
       show={show}
       onHide={onClose}
       className="card-property-match-modal"
-      dialogClassName="card-property-match-modal-dialog"
+      dialogClassName="card-property-match-modal-dialog card-property-match-modal-dialog--full"
       backdropClassName="card-property-match-modal-backdrop"
       centered
       scrollable
@@ -2487,7 +2462,7 @@ function CardFieldPickerModal({ show, onClose, onApply, triggerTypeId, actionTyp
                         </div>
                       </div>
                       <FormTemplateFilter show={show} value={selectedTemplateId} onChange={setSelectedTemplateId} />
-                      <label className="business-rule-form-toggle br-property-disabled-toggle mb-2 flex-shrink-0">
+                      <label className="business-rule-form-toggle br-property-disabled-toggle align-self-start flex-shrink-0">
                         <input
                           type="checkbox"
                           checked={showDisabled}
