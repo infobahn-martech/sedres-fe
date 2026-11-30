@@ -1837,6 +1837,8 @@ const GROCardView = forwardRef(function GROCardView(
               icon: FiUsers,
               onSelect: selectZawilPassTab,
               label: "Crew",
+              // Crew is the Zawil Pass task's main work: listed first and opened by default.
+              leading: true,
               hint: passCrew.length > 0 ? `${passCrew.length} crew` : "",
             }
           : null;
@@ -1851,8 +1853,34 @@ const GROCardView = forwardRef(function GROCardView(
     if (activeTab === taskTabKey) selectDocumentsTab();
   }, [isGroLoading, taskTabKey, isAllGroDocumentsVerified, activeTab, selectDocumentsTab]);
 
+  // A leading task tab opens by default once per card (after load); later manual switches stick.
+  const isTaskTabLeading = Boolean(taskTab?.leading);
+  const selectLeadingTaskTab = taskTab?.onSelect;
+  const autoOpenedTaskTabCardRef = useRef(null);
+  useEffect(() => {
+    if (isGroLoading || !showTaskTab || !isTaskTabLeading) return;
+    if (autoOpenedTaskTabCardRef.current === cardId) return;
+    autoOpenedTaskTabCardRef.current = cardId;
+    selectLeadingTaskTab?.();
+  }, [isGroLoading, showTaskTab, isTaskTabLeading, selectLeadingTaskTab, cardId]);
+
+  const taskTabButton = showTaskTab ? (
+    <button
+      type="button"
+      role="tab"
+      aria-selected={isTaskTabSelected}
+      className={`gro-crew-imm-nav-btn${isTaskTabSelected ? " gro-crew-imm-nav-btn--active" : ""}`}
+      onClick={taskTab.onSelect}
+      title={taskTab.hint || undefined}
+    >
+      <TaskTabIcon aria-hidden />
+      {taskTab.label || taskPanelTitle}
+    </button>
+  ) : null;
+
   const taskNav = (
     <div className="gro-crew-imm-nav" role="tablist" aria-label={`Documents and ${taskPanelTitle}`}>
+      {isTaskTabLeading ? taskTabButton : null}
       <button
         type="button"
         role="tab"
@@ -1864,19 +1892,7 @@ const GROCardView = forwardRef(function GROCardView(
         Documents
         {!isGroLoading ? <span className="gro-crew-imm-nav-count">{documents.length}</span> : null}
       </button>
-      {showTaskTab ? (
-        <button
-          type="button"
-          role="tab"
-          aria-selected={isTaskTabSelected}
-          className={`gro-crew-imm-nav-btn${isTaskTabSelected ? " gro-crew-imm-nav-btn--active" : ""}`}
-          onClick={taskTab.onSelect}
-          title={taskTab.hint || undefined}
-        >
-          <TaskTabIcon aria-hidden />
-          {taskTab.label || taskPanelTitle}
-        </button>
-      ) : null}
+      {isTaskTabLeading ? null : taskTabButton}
     </div>
   );
 

@@ -218,7 +218,7 @@ export default function ZawilPassCrewPanel({ callId, passCrew, loading = false, 
             <div className="gro-pass-segments gro-crew-imm-actions">
               <button
                 type="button"
-                className="gro-pass-segment gro-crew-change-action-btn"
+                className="gro-pass-segment gro-crew-change-action-btn gro-zawil-crew-bulk-btn"
                 disabled={!canUpload || isBusy}
                 onClick={() => setShowBulkModal(true)}
               >
