@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect, useMemo, forwardRef, useImperativeHandle } from "react";
 import PropTypes from "prop-types";
 import DOMPurify from "dompurify";
-import { FiPrinter } from "react-icons/fi";
+import { FiFilePlus, FiPrinter } from "react-icons/fi";
 import VesselBoardingArabicPreview from "./VesselBoardingArabicPreview";
 import GroTranslationModeBar from "./GroTranslationModeBar";
 import { TRANSLATION_MODES, translationDirections, useGroTranslationMode } from "./groTranslationMode";
@@ -83,6 +83,8 @@ const VesselInwardRegistrationView = forwardRef(function VesselInwardRegistratio
     setShowSavedPreview(Boolean(savedPreviewHtml));
   }, [savedPreviewHtml]);
   const isShowingSaved = showSavedPreview && Boolean(savedPreviewHtml);
+  // Label only: once a document has been generated the button offers "Print", else "Generate".
+  const isGenerated = Boolean(savedPreviewHtml);
   const [templateData, setTemplateData] = useState(null);
   const [templateLoading, setTemplateLoading] = useState(Boolean(portId));
   const [fieldValues, setFieldValues] = useState({});
@@ -345,7 +347,7 @@ const VesselInwardRegistrationView = forwardRef(function VesselInwardRegistratio
               <button
                 type="button"
                 className="gro-crew-imm-print-btn"
-                title="Generate & download the Vessel Registration PDF"
+                title={`${isGenerated ? "Print" : "Generate"} & download the Vessel Registration PDF`}
                 onClick={onSave}
                 disabled={isSaving || !onSave || (templateLoading && !isShowingSaved)}
                 aria-busy={isSaving}
@@ -354,10 +356,12 @@ const VesselInwardRegistrationView = forwardRef(function VesselInwardRegistratio
                   <span className="spinner-border spinner-border-sm" role="status">
                     <span className="visually-hidden">Generating…</span>
                   </span>
-                ) : (
+                ) : isGenerated ? (
                   <FiPrinter aria-hidden />
+                ) : (
+                  <FiFilePlus aria-hidden />
                 )}
-                {isSaving ? "Generating PDF…" : "Print"}
+                {isSaving ? "Generating PDF…" : isGenerated ? "Print" : "Generate"}
               </button>
             </div>
           </div>
