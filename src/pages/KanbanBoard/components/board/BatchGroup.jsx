@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import PropTypes from "prop-types";
-import { FiChevronDown } from "react-icons/fi";
+import { FiChevronDown, FiSend } from "react-icons/fi";
 import CardItem from "../cards/components/shared/CardItem";
 import useBatchMoveStore from "@/store/batchMoveStore";
 import useKanbanCardViewStore from "@/store/kanbanCardViewStore";
@@ -13,6 +13,8 @@ import {
   isLamprellAlgihazAwaitingSoColumn,
   isBgpReadyToSubmit,
   isAwaitingProofCard,
+  isDaSupervisorWorkflow,
+  isBgpSwimlane,
 } from "../../utils/columnTitles";
 import "@/design/scss/pages/kanban-board/batch-group.scss";
 
@@ -72,9 +74,14 @@ export default function BatchGroup({
   /* BGP "Ready to Submit": the same invoice submission email, for the ticked cards not yet sent (no Awaiting proof sticker). */
   const isBgpReadyToSubmitBatch =
     !isUngrouped && isBgpReadyToSubmit(workflowTitle, columnTitle, batch.cards[0]?.swimlaneTitle);
+  const isSupervisorBgpBatch =
+    isDaSupervisorWorkflow(workflowTitle) && isBgpSwimlane({ title: batch.cards[0]?.swimlaneTitle });
   /* The DA Supervisor's BGP lane has no SE steps either, and its ticks must reach the board-wide selection. */
   const isSeFlowBatch =
-    !isUngrouped && !isBgpReadyToSubmitBatch && !MCDERMOTT_WORKFLOW_PATTERN.test(workflowTitle ?? "");
+    !isUngrouped &&
+    !isBgpReadyToSubmitBatch &&
+    !isSupervisorBgpBatch &&
+    !MCDERMOTT_WORKFLOW_PATTERN.test(workflowTitle ?? "");
   /* McDermott batches in "Ready for PO Request" send the PO request email from the header. */
   const isPoRequestBatch =
     !isUngrouped &&
@@ -264,11 +271,13 @@ export default function BatchGroup({
           ) : isSubmitByEmailBatch ? (
             <button
               type="button"
-              className="batch-group__action"
+              className="batch-group__action batch-group__action--icon"
               onClick={() => onSubmitByEmail?.(submitCards)}
               disabled={!submitCards.length}
+              aria-label={isBgpReadyToSubmitBatch ? "Submit" : "Submit by Email"}
+              title={isBgpReadyToSubmitBatch ? "Submit" : "Submit by Email"}
             >
-              {isBgpReadyToSubmitBatch ? "Submit" : "Submit by Email"}
+              <FiSend size={16} aria-hidden />
             </button>
           ) : isUploadPosBatch ? (
             <button

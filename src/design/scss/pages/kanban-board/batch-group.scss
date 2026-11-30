@@ -175,3 +175,37 @@
     }
   }
 }
+
+.batch-group__action.batch-group__action--icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid #dde6f2;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #3b4a68;
+
+  &:hover {
+    border-color: #dde6f2;
+    background: #eaf1fb;
+    color: #0a57c2;
+  }
+}
+
+[data-theme="dark"],
+.kanban-dark-mode {
+  .batch-group__action.batch-group__action--icon {
+    border-color: #3a4a68;
+    background: transparent;
+    color: #c7d5ea;
+
+    &:hover {
+      border-color: #3a4a68;
+      background: #22334f;
+      color: #ffffff;
+    }
+  }
+}
