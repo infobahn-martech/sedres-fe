@@ -13,7 +13,7 @@ import {
   LIST_UPDATE_MODE_OPTIONS, DEADLINE_MODE_OPTIONS, WEEKDAY_OPTIONS, PRIORITY_OPTIONS, classifyCustomFieldUiKind,
   INVOKE_ACTION_OPTIONS, DUMMY_INVOKE_METHOD_OPTIONS, DUMMY_INVOKE_AUTH_OPTIONS, INVOKE_METHODS_WITH_BODY,
   TRIGGER_CODE_TO_ICON, UNSUPPORTED_ACTION_GROUP_TYPES, CHILD_CARD_MOVED_TRIGGER_PATTERN,
-  NOTIFICATION_DEFAULT_TEMPLATES, NOTIFICATION_DEFAULT_BODY_FIELDS,
+  NOTIFICATION_DEFAULT_TEMPLATES, NOTIFICATION_DEFAULT_BODY_FIELDS, NOTIFICATION_HIDDEN_CARD_FIELDS,
 } from './businessRulesData';
 import { buildCreateBusinessRulePayload, buildUpdateBusinessRulePayload, getUnconfiguredActionLabels, isCreateSubtaskAction, RECURRENCE_REGULAR_FIELD_IDS, buildAdvancedScheduleFields } from './buildBusinessRulePayload';
 import ThenGroupRawSummary from './ThenGroupRawSummary';
@@ -624,7 +624,7 @@ function CardPropertyMatchModal({ show, onClose, onSelect, existingFieldLabels, 
 
   const {
     regularFields, isLoadingRegularFields, getRegularFields, boardWorkflowsByBoard,
-    timeUnits, isLoadingTimeUnits, getTimeUnits, subqueryFields, getSubqueryFields,
+    timeUnits, isLoadingTimeUnits, getTimeUnits, subqueryFields, getSubqueryFields, isLoadingSubqueryFields,
   } = useBusinessRuleReducer((s) => s);
 
   const { customFields, isLoadingCustomFields } = useCustomFieldsByTrigger({
@@ -635,21 +635,21 @@ function CardPropertyMatchModal({ show, onClose, onSelect, existingFieldLabels, 
 
   // WHEN pickers list only the fields get_fields?list=when allows for the trigger (guide 3.2); an
   // empty list means nothing was returned, so every field stays available.
-  // list (e.g. "subquery"): only the fields get_fields returns for that list, even when that is none.
-  const listIds = (categoryKey, idKey) => subqueryFields
+  // list (e.g. "subquery"): the fields are the ones get_fields returns for that list, searched here.
+  const listFields = (categoryKey) => subqueryFields
     .filter((category) => category.category_key === categoryKey)
-    .flatMap((category) => (category.fields ?? []).map((f) => String(f[idKey])));
-  const allowedIds = list
-    ? { regular: listIds('regular', 'regular_field_id'), custom: listIds('custom', 'custom_field_id') }
-    : restrictFieldIds;
-  const isRestricted = (ids) => Boolean(list || ids?.length);
-  const displayRegularFields = isRestricted(allowedIds?.regular)
-    ? regularFields.filter((f) => allowedIds.regular.includes(String(f.regular_field_id)))
-    : regularFields;
+    .flatMap((category) => category.fields ?? [])
+    .filter((f) => getFieldLabel(f).toLowerCase().includes(debouncedSearch.toLowerCase()));
+  const restrictTo = (fields, ids, idKey) => (ids?.length
+    ? fields.filter((f) => ids.includes(String(f[idKey])))
+    : fields);
+  const displayRegularFields = list
+    ? listFields('regular_fields')
+    : restrictTo(regularFields, restrictFieldIds?.regular, 'regular_field_id');
   const displayTimeUnits = timeUnits;
-  const displayCustomFields = isRestricted(allowedIds?.custom)
-    ? customFields.filter((f) => allowedIds.custom.includes(String(f.custom_field_id)))
-    : customFields;
+  const displayCustomFields = list
+    ? listFields('custom_fields')
+    : restrictTo(customFields, restrictFieldIds?.custom, 'custom_field_id');
 
   const isFieldUsed = (field) =>
     (existingFieldLabels ?? []).includes(getFieldLabel(field).trim().toLowerCase());
@@ -795,7 +795,7 @@ function CardPropertyMatchModal({ show, onClose, onSelect, existingFieldLabels, 
             </button>
             {expandedRegularFields && (
               <div className="br-property-pill-grid">
-                {isLoadingRegularFields ? (
+                {(list ? isLoadingSubqueryFields : isLoadingRegularFields) ? (
                   <div className="br-property-picker-empty">Loading...</div>
                 ) : displayRegularFields.length === 0 ? (
                   <div className="br-property-picker-empty">No fields found</div>
@@ -915,7 +915,7 @@ function CardPropertyMatchModal({ show, onClose, onSelect, existingFieldLabels, 
                   </div>
 
                   <div className="br-property-pill-grid">
-                    {isLoadingCustomFields ? (
+                    {(list ? isLoadingSubqueryFields : isLoadingCustomFields) ? (
                       <div className="br-property-picker-empty">Loading...</div>
                     ) : filteredCustomFields.length === 0 ? (
                       <div className="br-property-picker-empty">No custom fields found</div>
@@ -1922,7 +1922,7 @@ function InternalUsersPickerModal({ show, onClose, onApply }) {
       show={show}
       onHide={onClose}
       className="card-property-match-modal internal-users-picker-modal"
-      dialogClassName="card-property-match-modal-dialog internal-users-picker-modal-dialog"
+      dialogClassName="card-property-match-modal-dialog card-property-match-modal-dialog--full"
       backdropClassName="card-property-match-modal-backdrop"
       centered
       scrollable
@@ -2191,7 +2191,7 @@ CustomFieldPickerModal.propTypes = {
 // separate board-filterable custom-fields lookup. Used for then-action contexts
 // (e.g. "Invoke web service") where the available fields are scoped to that action,
 // not to the rule's trigger.
-function CardFieldPickerModal({ show, onClose, onApply, triggerTypeId, actionTypeId }) {
+function CardFieldPickerModal({ show, onClose, onApply, triggerTypeId, actionTypeId, hiddenFields = [] }) {
   const [selectedKeys, setSelectedKeys] = useState([]);
   const [expandedRegularFields, setExpandedRegularFields] = useState(true);
   const [expandedTimeUnit, setExpandedTimeUnit] = useState(true);
@@ -2225,9 +2225,10 @@ function CardFieldPickerModal({ show, onClose, onApply, triggerTypeId, actionTyp
     ? list.filter((field) => getFieldLabel(field).toLowerCase().includes(filterQuery))
     : list;
 
-  const displayRegularFields = isActionMode
+  const displayRegularFields = (isActionMode
     ? applyClientFilter(thenActionRegularFields)
-    : regularFields;
+    : regularFields
+  ).filter((field) => !hiddenFields.includes(getFieldLabel(field).trim().toLowerCase()));
   const displayTimeUnits = isActionMode
     ? applyClientFilter(thenActionTimeUnits)
     : timeUnits;
@@ -2524,6 +2525,7 @@ CardFieldPickerModal.propTypes = {
   onApply: PropTypes.func.isRequired,
   triggerTypeId: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
   actionTypeId: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+  hiddenFields: PropTypes.arrayOf(PropTypes.string),
 };
 
 const NOTIFICATION_EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -3290,6 +3292,7 @@ function NotificationSettingsModal({
       onClose={() => setShowCardFieldModal(false)}
       onApply={handleApplyCardField}
       triggerTypeId={triggerTypeId}
+      hiddenFields={NOTIFICATION_HIDDEN_CARD_FIELDS}
     />
     </>
   );

@@ -50,11 +50,13 @@ export const NOTIFICATION_DEFAULT_TEMPLATES = [
     heading: 'The card has been updated by ',
   },
 ];
+// Regular fields (lowercase labels) not offered by the notification editor's "add card fields" list.
+export const NOTIFICATION_HIDDEN_CARD_FIELDS = ['priority', 'size', 'milestones'];
 // [line label, card field]
 export const NOTIFICATION_DEFAULT_BODY_FIELDS = [
   ['Title', 'Title'], ['Description', 'Description'], ['Color', 'Color'], ['Owner', 'Owner'],
-  ['Priority', 'Priority'], ['Size', 'Size'], ['Deadline', 'Deadline'], ['Tags', 'Tags'],
-  ['Milestones', 'Milestones'], ['Board', 'Board Name'], ['Column', 'Column Name'],
+  ['Deadline', 'Deadline'], ['Tags', 'Tags'],
+  ['Board', 'Board Name'], ['Column', 'Column Name'],
   ['Subtasks', 'Total Subtasks Count'],
 ];
 
