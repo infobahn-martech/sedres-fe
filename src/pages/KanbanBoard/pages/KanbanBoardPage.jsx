@@ -119,12 +119,12 @@ const multiDispatchProofUploadFields = [
     multiple: true,
   },
 ];
-/* L&T uploads the proofs of all ticked cards at once (PDFs only) and confirms them in a review. */
+/* L&T uploads the proofs of all ticked cards at once (PDF or image) and confirms them in a review. */
 const lntDispatchProofUploadFields = [
   {
     name: DISPATCH_PROOF_FIELD_NAME,
-    accept: ".pdf",
-    formatsHint: "PDF",
+    accept: ".pdf,.jpg,.jpeg,.png",
+    formatsHint: "PDF, JPG, PNG",
     multiple: true,
   },
 ];

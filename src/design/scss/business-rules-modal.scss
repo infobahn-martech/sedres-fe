@@ -3174,6 +3174,16 @@ body .modal.card-property-match-modal.show {
   display: flex;
   align-items: center;
   gap: 10px;
+
+  // Same box as the board trigger next to it.
+  .cf-searchable-select .cf-multi-select-email-input {
+    min-height: 40px;
+    border-radius: 10px;
+  }
+
+  .cf-searchable-select-input {
+    font-size: 14px;
+  }
 }
 
 // Matches the 40px board trigger so the toggle sits level with the neighbouring filters.
@@ -3196,8 +3206,8 @@ body .modal.card-property-match-modal.show {
 }
 
 .br-property-board-clear-btn {
-  width: 36px;
-  height: 36px;
+  width: 40px;
+  height: 40px;
   border: 1px solid var(--border-primary);
   border-radius: 10px;
   background: var(--surface-primary);
@@ -3216,6 +3226,9 @@ body .modal.card-property-match-modal.show {
 
 .br-property-disabled-toggle {
   &.business-rule-form-toggle {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
     width: auto;
     min-height: auto;
   }

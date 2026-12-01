@@ -111,7 +111,7 @@ export function DriverVehicleMappingModal({ showModal, closeModal, onSuccess, ty
 
     useEffect(() => {
         if (showModal) {
-            fetchAllDrivers?.({ params: {} });
+            fetchAllDrivers?.({ params: {}, type });
             getVehicleTypes?.({ type });
         }
     }, [showModal]);
