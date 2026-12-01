@@ -140,6 +140,25 @@ const useCrewReducer = create((set) => ({
         }
     },
 
+    importCrewFileNoMovement: async ({ formData, cb } = {}) => {
+        try {
+            set({ isBeingUpdated: true, errorMessage: '' });
+            const { data } = await crewService.importCrewNoMovement(formData);
+            set({ isBeingUpdated: false });
+            cb && cb(data);
+            return data;
+        } catch (err) {
+            const { error } = useAlertReducer.getState();
+            const message = err?.response?.data?.message ?? err.message;
+            set({
+                errorMessage: message,
+                isBeingUpdated: false,
+            });
+            error(message);
+            throw err;
+        }
+    },
+
     replaceCrewFile: async ({ formData, cb } = {}) => {
         try {
             set({ isBeingUpdated: true, errorMessage: '' });

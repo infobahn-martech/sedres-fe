@@ -4,7 +4,6 @@ import {
   getCrewListForPass,
   mapAxiosResponseToCrewOptions,
 } from "@/services/cgAndZwailpassService";
-import callFileService from "@/services/callFileService";
 import useCrewReducer from "@/store/CrewReducer";
 import { notify } from "@/components/Toaster";
 import { FormGroup, FormField } from "./Husbandry.components";
@@ -36,10 +35,10 @@ const linkButtonStyle = {
  * Crew saved from the manual entry grid are reported as onChange(ids, { source: "manual", crewIds }) so the service
  * can send `crew_ids` instead (see crewPayloadIds.js); every other change calls onChange(ids) alone.
  * In uploadMode (service opened straight from the service overview) it shows a crew list upload instead: the file is
- * imported via crew/import_crew_ai and the newly imported crew are selected automatically.
+ * imported via crew/import_crew_ai_no_movement (call_id + files[]) and the newly imported crew are selected automatically.
  */
 const CrewSelectionField = ({ callId, selected, onChange, accent = "purple", onGoToCrew, uploadMode = false, error = "" }) => {
-  const importCrewFile = useCrewReducer((state) => state.importCrewFile);
+  const importCrewFileNoMovement = useCrewReducer((state) => state.importCrewFileNoMovement);
   const saveCrewData = useCrewReducer((state) => state.saveCrewData);
   const deleteCrew = useCrewReducer((state) => state.deleteCrew);
   const [crewOptions, setCrewOptions] = useState([]);
@@ -125,22 +124,12 @@ const CrewSelectionField = ({ callId, selected, onChange, accent = "purple", onG
   const handleCrewListUpload = useCallback(
     (files) =>
       runCrewSave(async () => {
-        const { data: callDetailResponse } = await callFileService.getCallDetail(callId);
-        const callDetailData =
-          callDetailResponse?.data?.[0] || callDetailResponse?.data || callDetailResponse?.detail || callDetailResponse;
-        const vesselId = Number(callDetailData?.vessel_id);
-        if (!vesselId) {
-          notify("Unable to upload: missing vessel information.", "error");
-          return false;
-        }
-
         const formData = new FormData();
         formData.append("call_id", String(callId));
-        formData.append("vessel_id", String(vesselId));
         files.forEach((file) => formData.append("files[]", file));
-        return (await importCrewFile({ formData })) ?? true;
+        return (await importCrewFileNoMovement({ formData })) ?? true;
       }, "Crew list uploaded", "upload"),
-    [callId, importCrewFile, runCrewSave]
+    [callId, importCrewFileNoMovement, runCrewSave]
   );
 
   const selectedIds = Array.isArray(selected) ? selected.map(String) : [];

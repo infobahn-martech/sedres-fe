@@ -9,6 +9,11 @@ const importCrew = (formData) =>
   Gateway.post("crew/import_crew_ai", formData, {
     headers: { "Content-Type": "multipart/form-data" },
   });
+// Crew list upload without a movement type / vessel — used when a service is opened directly. Body: call_id, files[].
+const importCrewNoMovement = (formData) =>
+  Gateway.post("crew/import_crew_ai_no_movement", formData, {
+    headers: { "Content-Type": "multipart/form-data" },
+  });
 const replaceCrewFile = (formData) =>
   Gateway.post("crew/replace_crew_file", formData, {
     headers: { "Content-Type": "multipart/form-data" },
@@ -37,6 +42,7 @@ export default {
   getCrewByCall,
   getCrewTemplate,
   importCrew,
+  importCrewNoMovement,
   replaceCrewFile,
   updateCrewDocuments,
   updateCrew,
