@@ -42,6 +42,7 @@ import AddOnServicesContent from "./components/AddOnServicesContent";
 import useInboundOrderReducer from "@/store/InboundOrderReducer";
 import useLandingNoteReducer from "@/store/LandingNoteReducer";
 import useDispatchNoteReducer from "@/store/DispatchNoteReducer";
+import useMaterialSummaryReducer from "@/store/MaterialSummaryReducer";
 import callFileService from "@/services/callFileService";
 import salesOrderService from "@/services/salesOrderService";
 import { mapSalesOrderResponse } from "@/shared/helpers/mapSalesOrderResponse";
@@ -468,7 +469,9 @@ export const ServiceSelection = ({ onSelectService, cardColor, bookedServices = 
       label: "Crew Management",
       icon: "crew",
       accent: "#2563eb",
-      summary: "Crew transport, hotel, medical and launch hire support.",
+      summary: showLaunchHire
+        ? "Crew transport, hotel, medical and launch hire support."
+        : "Crew transport, hotel and medical support.",
       footerBadges: crewCounts
         ? [
           `Total Crew: ${num(crewCounts.total_crew)}`,
@@ -865,6 +868,15 @@ function Husbandry({
   const getLandingNotesTotal = useLandingNoteReducer((state) => state.getLandingNotesTotal);
   const dispatchNotesCount = useDispatchNoteReducer((state) => state.dispatchNotesCount);
   const getDispatchNotesTotal = useDispatchNoteReducer((state) => state.getDispatchNotesTotal);
+  const materialInboundsTotal = useMaterialSummaryReducer((state) => state.inboundsTotal);
+  const getMaterialSummaryByCall = useMaterialSummaryReducer((state) => state.getMaterialSummaryByCall);
+  const materialSummaryCallId = Number(formValues?.call_id || formValues?.callId || formValues?.card_call_id || 0);
+
+  // inboundOrdersCount is a dependency so the badges refresh after an inbound is added or deleted.
+  useEffect(() => {
+    if (activeMainTab !== MAIN_TABS.MATERIAL_MANAGEMENT || !materialSummaryCallId) return;
+    getMaterialSummaryByCall({ call_id: materialSummaryCallId });
+  }, [activeMainTab, activeSubTab, materialSummaryCallId, inboundOrdersCount, getMaterialSummaryByCall]);
 
   useEffect(() => {
     const isMaterialManagement = activeMainTab === MAIN_TABS.MATERIAL_MANAGEMENT;
@@ -1516,10 +1528,11 @@ function Husbandry({
             selectedActionTab={selectedActionTab}
             selectedServices={selectedServices}
             cardColor={cardColor}
-            crewCount={formValues?.crewCount}
             materialManagementVisibleSubTabIds={materialManagementVisibleSubTabIds}
             hiddenMainTabIds={hiddenHusbandryMainTabIds}
             subTabCounts={{
+              [MAIN_TABS.MATERIAL_MANAGEMENT]: materialInboundsTotal,
+              [MATERIAL_MANAGEMENT_SUBTABS.ORDER_HISTORY]: materialInboundsTotal,
               [MATERIAL_MANAGEMENT_SUBTABS.INBOUND_ORDERS]: inboundOrdersCount,
               [MATERIAL_MANAGEMENT_SUBTABS.LANDING_NOTE]: landingNotesCount,
               [MATERIAL_MANAGEMENT_SUBTABS.DISPATCH_NOTE]: dispatchNotesCount,

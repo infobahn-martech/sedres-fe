@@ -40,6 +40,7 @@ import { Approval } from "@/pages/KanbanBoard/CardFormTabs/Export";
 import { DEFAULT_PRE_ARRIVAL_DOCUMENT_HANDLING } from "@/pages/KanbanBoard/CardFormTabs/Import/tabs/operation/preArrivalDocumentHandling";
 import { isExportCall } from "@/pages/KanbanBoard/CardFormTabs/shared/utils/callTypes";
 import { CallDetailContext, normalizeCallId } from "@/pages/KanbanBoard/CardFormTabs/shared/callDetailContext";
+import { RASTANURA_PORT_ID } from "@/shared/constants/kanbanConfig";
 import {
   getTemplateTopTabs,
   isUnmappedTemplateTabId,
@@ -2336,7 +2337,16 @@ function CardForm({
   }, [snapshotCallId, cardFormSyncKey]);
 
   const isCallDetailCurrent = Boolean(snapshotCallId) && callDetailState.callId === snapshotCallId;
-  const callDetailSnapshot = isCallDetailCurrent ? callDetailState.detail : null;
+  const rawCallDetail = isCallDetailCurrent ? callDetailState.detail : null;
+  // Launch Hire needs both the board and the call on Rastanura; otherwise every tab sees launch_hire = 0.
+  const launchHireBoardId = String(boardId || card?.board_id || card?.boardId || card?.raw?.board_id || "");
+  const boardPortId = useWorkSpaceReducer((s) => s.boardPorts[launchHireBoardId]);
+  const isRastanuraBoard = String(boardPortId ?? "") === RASTANURA_PORT_ID;
+  const callDetailSnapshot = useMemo(() => {
+    if (!rawCallDetail) return null;
+    const isRastanuraCall = String(rawCallDetail.port_id ?? "") === RASTANURA_PORT_ID;
+    return isRastanuraBoard && isRastanuraCall ? rawCallDetail : { ...rawCallDetail, launch_hire: 0 };
+  }, [rawCallDetail, isRastanuraBoard]);
   // Not yet requested for this call counts as loading, so nothing renders from stale state.
   const isCallDetailLoading = Boolean(snapshotCallId) && (!isCallDetailCurrent || callDetailState.loading);
   const callDetailError = isCallDetailCurrent ? callDetailState.error : "";

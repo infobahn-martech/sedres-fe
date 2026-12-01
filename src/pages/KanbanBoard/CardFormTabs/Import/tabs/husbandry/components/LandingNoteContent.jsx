@@ -25,6 +25,7 @@ import {
   MATERIAL_DOCUMENT_ACCEPT,
   MATERIAL_DOCUMENT_HELPER,
 } from "./Husbandry.constants";
+import { useCallDetail } from "@/pages/KanbanBoard/CardFormTabs/shared/callDetailContext";
 import ServiceAttachmentsList from "../../appointment/AttachmentsList";
 import { splitApiDateTimeParts, nextDayOf } from "@/shared/helpers/dateTimeFieldUtils";
 import DateTimePickerField from "@/pages/KanbanBoard/CardFormTabs/shared/components/DateTimePickerField";
@@ -399,6 +400,8 @@ const buildDispatchConvertOrders = (note, vehicleOpts = [], locationOpts = [], d
 
 const LandingNoteContent = ({ formValues, cardColor }) => {
   const { hasPermission } = usePermissions();
+  const { detail: callDetail } = useCallDetail(formValues?.call_id || formValues?.callId || formValues?.card_call_id);
+  const showLaunchHire = Number(callDetail?.launch_hire) === 1;
   // KANBAN_CARD > MATERIAL_MANAGEMENT per-action gates — absence of the
   // module/submodule/action in the permissions response means false (deny by
   // default).
@@ -1758,6 +1761,7 @@ const LandingNoteContent = ({ formValues, cardColor }) => {
           </div>
 
           {/* Launch Hire */}
+          {showLaunchHire && (
           <div className="landing-convert-section">
             <h3 className="landing-convert-section-title">Launch Hire</h3>
             <label className="landing-convert-checkbox-label">
@@ -1844,6 +1848,7 @@ const LandingNoteContent = ({ formValues, cardColor }) => {
               </div>
             )}
           </div>
+          )}
 
           {/* Order Details */}
           <div className="landing-convert-section">
