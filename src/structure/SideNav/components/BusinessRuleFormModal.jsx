@@ -13,7 +13,7 @@ import {
   LIST_UPDATE_MODE_OPTIONS, DEADLINE_MODE_OPTIONS, WEEKDAY_OPTIONS, PRIORITY_OPTIONS, classifyCustomFieldUiKind,
   INVOKE_ACTION_OPTIONS, DUMMY_INVOKE_METHOD_OPTIONS, DUMMY_INVOKE_AUTH_OPTIONS, INVOKE_METHODS_WITH_BODY,
   TRIGGER_CODE_TO_ICON, UNSUPPORTED_ACTION_GROUP_TYPES, CHILD_CARD_MOVED_TRIGGER_PATTERN,
-  NOTIFICATION_DEFAULT_TEMPLATES, NOTIFICATION_DEFAULT_BODY_FIELDS,
+  NOTIFICATION_DEFAULT_TEMPLATES, NOTIFICATION_DEFAULT_BODY_FIELDS, NOTIFICATION_HIDDEN_CARD_FIELDS,
 } from './businessRulesData';
 import { buildCreateBusinessRulePayload, buildUpdateBusinessRulePayload, getUnconfiguredActionLabels, isCreateSubtaskAction, RECURRENCE_REGULAR_FIELD_IDS, buildAdvancedScheduleFields } from './buildBusinessRulePayload';
 import ThenGroupRawSummary from './ThenGroupRawSummary';
@@ -1922,7 +1922,7 @@ function InternalUsersPickerModal({ show, onClose, onApply }) {
       show={show}
       onHide={onClose}
       className="card-property-match-modal internal-users-picker-modal"
-      dialogClassName="card-property-match-modal-dialog internal-users-picker-modal-dialog"
+      dialogClassName="card-property-match-modal-dialog card-property-match-modal-dialog--full"
       backdropClassName="card-property-match-modal-backdrop"
       centered
       scrollable
@@ -2191,7 +2191,7 @@ CustomFieldPickerModal.propTypes = {
 // separate board-filterable custom-fields lookup. Used for then-action contexts
 // (e.g. "Invoke web service") where the available fields are scoped to that action,
 // not to the rule's trigger.
-function CardFieldPickerModal({ show, onClose, onApply, triggerTypeId, actionTypeId }) {
+function CardFieldPickerModal({ show, onClose, onApply, triggerTypeId, actionTypeId, hiddenFields = [] }) {
   const [selectedKeys, setSelectedKeys] = useState([]);
   const [expandedRegularFields, setExpandedRegularFields] = useState(true);
   const [expandedTimeUnit, setExpandedTimeUnit] = useState(true);
@@ -2225,9 +2225,10 @@ function CardFieldPickerModal({ show, onClose, onApply, triggerTypeId, actionTyp
     ? list.filter((field) => getFieldLabel(field).toLowerCase().includes(filterQuery))
     : list;
 
-  const displayRegularFields = isActionMode
+  const displayRegularFields = (isActionMode
     ? applyClientFilter(thenActionRegularFields)
-    : regularFields;
+    : regularFields
+  ).filter((field) => !hiddenFields.includes(getFieldLabel(field).trim().toLowerCase()));
   const displayTimeUnits = isActionMode
     ? applyClientFilter(thenActionTimeUnits)
     : timeUnits;
@@ -2524,6 +2525,7 @@ CardFieldPickerModal.propTypes = {
   onApply: PropTypes.func.isRequired,
   triggerTypeId: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
   actionTypeId: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+  hiddenFields: PropTypes.arrayOf(PropTypes.string),
 };
 
 const NOTIFICATION_EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -3290,6 +3292,7 @@ function NotificationSettingsModal({
       onClose={() => setShowCardFieldModal(false)}
       onApply={handleApplyCardField}
       triggerTypeId={triggerTypeId}
+      hiddenFields={NOTIFICATION_HIDDEN_CARD_FIELDS}
     />
     </>
   );
