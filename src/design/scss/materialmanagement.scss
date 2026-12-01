@@ -3048,6 +3048,27 @@ body .material-management-modal .upload-main-text {
       gap: 0;
     }
   }
+
+  // ---- Narrow list card (side-by-side layout) ----
+  // The fixed columns would squeeze Package to zero width, so tighten them
+  // and show the row's convert button as an icon.
+  .crew-pass-requests-table-card__body {
+    container-type: inline-size;
+  }
+
+  @container (max-width: 760px) {
+    .inbound-table .inbound-table__col-order { width: 28%; }
+    .inbound-table .inbound-table__col-actions { width: 150px; }
+
+    .inbound-table__landing {
+      width: 34px;
+      padding: 0;
+      justify-content: center;
+      margin-right: 2px;
+      font-size: 0;
+      gap: 0;
+    }
+  }
 }
 
 // ---- Inbound order form: Order Details (repeatable order cards) ----
