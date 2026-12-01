@@ -5,6 +5,7 @@ import { FiChevronDown, FiChevronUp, FiTrash2, FiX } from 'react-icons/fi';
 import useWorkSpaceReducer from '../../../store/WorkSpaceReducer';
 import BoardFilterPicker from './BoardFilterPicker';
 import FormTemplateFilter from './FormTemplateFilter';
+import DisabledFieldsToggle from './DisabledFieldsToggle';
 import useCustomFieldsByTrigger from './useCustomFieldsByTrigger';
 import { PRIMARY_PRESET_COLORS, SECONDARY_PRESET_COLORS } from '../../../components/SedresColorPicker/sedresColorPickerConstants';
 
@@ -144,11 +145,7 @@ function CopyCardDetailsModal({ show, copyFields, triggerTypeId, boardId = '', c
                     </div>
                   </div>
                   <FormTemplateFilter show={show} value={templateId} onChange={setTemplateId} />
-                  <label className="business-rule-form-toggle br-property-disabled-toggle align-self-start flex-shrink-0">
-                    <input type="checkbox" checked={showDisabled} onChange={(e) => setShowDisabled(e.target.checked)} />
-                    <span className="business-rule-form-toggle-track" aria-hidden />
-                    <span className="business-rule-form-toggle-label">Show disabled custom fields</span>
-                  </label>
+                  <DisabledFieldsToggle checked={showDisabled} onChange={setShowDisabled} />
                 </div>
               )}
             />
