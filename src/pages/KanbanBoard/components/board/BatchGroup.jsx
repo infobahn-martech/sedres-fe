@@ -14,7 +14,7 @@ import {
   isBgpReadyToSubmit,
   isAwaitingProofCard,
   isDaSupervisorWorkflow,
-  isBgpSwimlane,
+  isDaLaneBatchSwimlane,
 } from "../../utils/columnTitles";
 import "@/design/scss/pages/kanban-board/batch-group.scss";
 
@@ -74,13 +74,13 @@ export default function BatchGroup({
   /* BGP "Ready to Submit": the same invoice submission email, for the ticked cards not yet sent (no Awaiting proof sticker). */
   const isBgpReadyToSubmitBatch =
     !isUngrouped && isBgpReadyToSubmit(workflowTitle, columnTitle, batch.cards[0]?.swimlaneTitle);
-  const isSupervisorBgpBatch =
-    isDaSupervisorWorkflow(workflowTitle) && isBgpSwimlane({ title: batch.cards[0]?.swimlaneTitle });
-  /* The DA Supervisor's BGP lane has no SE steps either, and its ticks must reach the board-wide selection. */
+  const isSupervisorLaneBatch =
+    isDaSupervisorWorkflow(workflowTitle) && isDaLaneBatchSwimlane({ title: batch.cards[0]?.swimlaneTitle });
+  /* The DA Supervisor's BGP and Lamprell Saudi lanes have no SE steps either, and their ticks must reach the board-wide selection. */
   const isSeFlowBatch =
     !isUngrouped &&
     !isBgpReadyToSubmitBatch &&
-    !isSupervisorBgpBatch &&
+    !isSupervisorLaneBatch &&
     !MCDERMOTT_WORKFLOW_PATTERN.test(workflowTitle ?? "");
   /* McDermott batches in "Ready for PO Request" send the PO request email from the header. */
   const isPoRequestBatch =

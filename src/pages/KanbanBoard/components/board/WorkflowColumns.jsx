@@ -26,7 +26,7 @@ import useZamilMarinePoRequestStore from "@/store/zamilMarinePoRequestStore";
 import useZamilMarinePoUploadStore from "@/store/zamilMarinePoUploadStore";
 import useLamprellUaePoApprovalStore from "@/store/lamprellUaePoApprovalStore";
 import useAlertReducer from "@/store/AlertReducer";
-import { isApprovalReceivedColumnTitle, isApprovalRequestedColumnTitle, isLntSwimlane, isSubseaSwimlane, isBgpSwimlane, isLamprellSaudiSwimlane, isBgpReadyToSubmit, isAwaitingProofCard, isMcDermottWorkflow, isZamilWorkflow, isSubseaWorkflow, isColumnBeforeArchive, isLamprellUaePoReceivedColumn, isLntWorkflow, isLntReceivedFromOps, isLntSubmittedToDa, isLntInvoiceIssued, isLntReadyToSubmit, isDaSupervisorWorkflow, isMultiCardDispatchProofColumn, isUploadedToPortalColumnTitle, isDaDefaultWorkflow, isLamprellAlgihazWorkflowTitle } from "../../utils/columnTitles";
+import { isApprovalReceivedColumnTitle, isApprovalRequestedColumnTitle, isLntSwimlane, isSubseaSwimlane, isBgpSwimlane, isLamprellSaudiSwimlane, isBgpReadyToSubmit, isAwaitingProofCard, isMcDermottWorkflow, isZamilWorkflow, isSubseaWorkflow, isColumnBeforeArchive, isLamprellUaePoReceivedColumn, isLntWorkflow, isLntReceivedFromOps, isLntSubmittedToDa, isLntInvoiceIssued, isLntReadyToSubmit, isDaSupervisorWorkflow, isMultiCardDispatchProofColumn, isUploadedToPortalColumnTitle, isDaDefaultWorkflow, isLamprellAlgihazWorkflowTitle, isDaLaneBatchSwimlane } from "../../utils/columnTitles";
 import { needsExportApprovalCheck } from "../../utils/cardHelpers";
 import useAllSoItemsVerified from "../../hooks/useAllSoItemsVerified";
 import { sanitizeSwimlaneColorCode, pickForegroundOnSwimlaneBackground } from "../../../EditWorkflows/workflow.utils";
@@ -865,11 +865,22 @@ export default function WorkflowColumns({
                 sendSubmission: onColumnSendSubmission,
               };
 
-              /* DA board "DA" workflow: BGP is a swimlane there, and only its ticked Backlog cards make a batch. */
-              const isBgpLaneBacklog =
+              /* DA board "DA" workflow: BGP and Lamprell Saudi are swimlanes there, and only their ticked Backlog cards
+                 make a batch. One batch is one client, so ticks in both lanes batch the first lane only. */
+              const isLaneBatchBacklog =
                 !isGrouped &&
                 isDaSupervisorWorkflow(workflow?.title) &&
                 isBacklogColumn(firstColumn);
+              const laneBatchCards = isLaneBatchBacklog
+                ? swimlaneOrder
+                    .filter((laneId) => isDaLaneBatchSwimlane(workflow.swimlanes?.[laneId]))
+                    .map((laneId) =>
+                      getSwimlaneColumnCards(workflow, laneId, group.colKeys[0]).filter((card) =>
+                        selectedActionCardIds?.includes(card.id)
+                      )
+                    )
+                    .find((cards) => cards.length > 0) ?? []
+                : [];
 
               return (
                 <div
@@ -902,24 +913,22 @@ export default function WorkflowColumns({
                     onActionClick={
                       hasInvoiceButton
                         ? () => invoiceActionHandlers[invoiceButton]?.(invoiceButtonCards)
-                        : isBgpLaneBacklog || hasBatchAction(boardId, workflow, displayColumn, firstColumn)
+                        : isLaneBatchBacklog || hasBatchAction(boardId, workflow, displayColumn, firstColumn)
                         ? () =>
                             onColumnBatchAction({
                               /* Only Backlog's ticks: other columns keep cards ticked too. */
-                              cardIds: (isBgpLaneBacklog
-                                ? swimlaneOrder
-                                    .filter((laneId) => isBgpSwimlane(workflow.swimlanes?.[laneId]))
-                                    .flatMap((laneId) => getSwimlaneColumnCards(workflow, laneId, group.colKeys[0]))
-                                : group.colKeys.flatMap(getColumnCards)
-                              )
-                                .filter((card) => selectedActionCardIds?.includes(card.id))
-                                .map((card) => card.id),
+                              cardIds: (isLaneBatchBacklog
+                                ? laneBatchCards
+                                : group.colKeys
+                                    .flatMap(getColumnCards)
+                                    .filter((card) => selectedActionCardIds?.includes(card.id))
+                              ).map((card) => card.id),
                               nextColumnKey:
                                 workflow.columnOrder[
                                   workflow.columnOrder.indexOf(group.colKeys[0]) + 1
                                 ] ?? null,
                               /* Local batch moves are only drawn on single-client workflows, so this one reloads. */
-                              reloadBoard: isBgpLaneBacklog,
+                              reloadBoard: isLaneBatchBacklog,
                             })
                         : undefined
                     }
