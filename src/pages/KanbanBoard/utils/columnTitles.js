@@ -213,6 +213,9 @@ const LAMPRELL_SAUDI_SWIMLANE_PATTERN = /lamprell\s*saudi/i;
 /* Operator board: Lamprell Saudi is a swimlane too, and its "Approval Requested" runs the same SO approval flow as BGP. */
 export const isLamprellSaudiSwimlane = (lane) => LAMPRELL_SAUDI_SWIMLANE_PATTERN.test(String(lane?.title ?? ""));
 
+/* DA workflow lanes that batch from Backlog and go on to "Ready to Submit", with no SE steps. */
+export const isDaLaneBatchSwimlane = (lane) => isBgpSwimlane(lane) || isLamprellSaudiSwimlane(lane);
+
 const POSH_SAUDI_SWIMLANE_PATTERN = /posh\s*saudi/i;
 
 /* Operator board: POSH Saudi is a swimlane too, with the same SO approval flow on "Approval Requested". */
