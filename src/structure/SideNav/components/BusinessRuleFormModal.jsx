@@ -27,6 +27,7 @@ import { findLoadedColumnName, isPositionColumnField } from './positionColumnFie
 import SearchableSelect from '../../../components/form/SearchableSelect';
 import BoardFilterPicker from './BoardFilterPicker';
 import FormTemplateFilter from './FormTemplateFilter';
+import DisabledFieldsToggle from './DisabledFieldsToggle';
 import useCustomFieldsByTrigger from './useCustomFieldsByTrigger';
 import { getConditionOperators, isSubqueryField, fieldTakesValue, getOperatorId, operatorTakesValue, operatorNeedsTimeUnit, isYesNoOptions, getDateFieldEmptyLabel, getDateFieldEmptyOperatorKey, getOperatorKey, normalizeConnector, splitNoValueOperatorLabel } from './businessRuleFieldUtils';
 import DynamicIcon from './DynamicIcon';
@@ -903,15 +904,7 @@ function CardPropertyMatchModal({ show, onClose, onSelect, existingFieldLabels, 
                       </div>
                     </div>
                     <FormTemplateFilter show={show} value={selectedTemplateId} onChange={setSelectedTemplateId} />
-                    <label className="business-rule-form-toggle br-property-disabled-toggle align-self-start flex-shrink-0">
-                      <input
-                        type="checkbox"
-                        checked={showDisabled}
-                        onChange={(e) => setShowDisabled(e.target.checked)}
-                      />
-                      <span className="business-rule-form-toggle-track" aria-hidden />
-                      <span className="business-rule-form-toggle-label">Show disabled custom fields</span>
-                    </label>
+                    <DisabledFieldsToggle checked={showDisabled} onChange={setShowDisabled} />
                   </div>
 
                   <div className="br-property-pill-grid">
@@ -1803,15 +1796,7 @@ function RefineUpdateCriteriaModal({ show, onClose, onSelect, existingFieldLabel
                     </div>
                   </div>
                   <FormTemplateFilter show={show} value={selectedTemplateId} onChange={setSelectedTemplateId} />
-                  <label className="business-rule-form-toggle br-property-disabled-toggle align-self-start flex-shrink-0">
-                    <input
-                      type="checkbox"
-                      checked={showDisabled}
-                      onChange={(e) => setShowDisabled(e.target.checked)}
-                    />
-                    <span className="business-rule-form-toggle-track" aria-hidden />
-                    <span className="business-rule-form-toggle-label">Show disabled custom fields</span>
-                  </label>
+                  <DisabledFieldsToggle checked={showDisabled} onChange={setShowDisabled} />
                 </div>
 
                 <div className="br-property-pill-grid">
@@ -2122,15 +2107,7 @@ function CustomFieldPickerModal({ show, onClose, onApply, triggerTypeId }) {
                     </div>
                   </div>
                   <FormTemplateFilter show={show} value={selectedTemplateId} onChange={setSelectedTemplateId} />
-                  <label className="business-rule-form-toggle br-property-disabled-toggle align-self-start flex-shrink-0">
-                    <input
-                      type="checkbox"
-                      checked={showDisabled}
-                      onChange={(e) => setShowDisabled(e.target.checked)}
-                    />
-                    <span className="business-rule-form-toggle-track" aria-hidden />
-                    <span className="business-rule-form-toggle-label">Show disabled custom fields</span>
-                  </label>
+                  <DisabledFieldsToggle checked={showDisabled} onChange={setShowDisabled} />
                 </div>
 
                 <div className="br-property-pill-grid">
@@ -2463,15 +2440,7 @@ function CardFieldPickerModal({ show, onClose, onApply, triggerTypeId, actionTyp
                         </div>
                       </div>
                       <FormTemplateFilter show={show} value={selectedTemplateId} onChange={setSelectedTemplateId} />
-                      <label className="business-rule-form-toggle br-property-disabled-toggle align-self-start flex-shrink-0">
-                        <input
-                          type="checkbox"
-                          checked={showDisabled}
-                          onChange={(e) => setShowDisabled(e.target.checked)}
-                        />
-                        <span className="business-rule-form-toggle-track" aria-hidden />
-                        <span className="business-rule-form-toggle-label">Show disabled custom fields</span>
-                      </label>
+                      <DisabledFieldsToggle checked={showDisabled} onChange={setShowDisabled} />
                     </div>
 
                   </>
