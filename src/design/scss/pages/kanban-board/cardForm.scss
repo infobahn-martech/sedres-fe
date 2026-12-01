@@ -2570,20 +2570,49 @@
 }
 
 /* ---------- Crew table ---------- */
+/* Matches .gro-pass-table (Documents tab): sentence-case headers, soft gradient band. */
+.gro-card-view .gro-crew-imm-table {
+  min-width: 960px;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.gro-card-view .gro-crew-imm-col-w-index { width: 56px; }
+.gro-card-view .gro-crew-imm-col-w-name { width: 26%; }
+.gro-card-view .gro-crew-imm-col-w-dob { width: 12%; }
+.gro-card-view .gro-crew-imm-col-w-nationality { width: 12%; }
+.gro-card-view .gro-crew-imm-col-w-rank { width: 14%; }
+.gro-card-view .gro-crew-imm-col-w-passport { width: 18%; }
+.gro-card-view .gro-crew-imm-col-w-visa { width: 14%; }
+
 .gro-card-view .gro-crew-imm-table thead th {
   position: sticky;
   top: 0;
   z-index: 1;
-  background: var(--bg-secondary, var(--surface-secondary));
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  padding: 12px 16px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  text-transform: none;
   color: var(--text-secondary);
+  background: linear-gradient(180deg, var(--surface-secondary) 0%, var(--bg-tertiary) 100%);
+  border-bottom: 1px solid var(--border-primary);
+}
+
+.gro-card-view .gro-crew-imm-table tbody td {
+  padding: 11px 16px;
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .gro-card-view .gro-crew-imm-table tbody tr {
   transition: background 0.12s ease;
+}
+
+.gro-card-view .gro-crew-imm-table tbody tr:nth-child(even) td {
+  background: color-mix(in srgb, var(--bg-secondary) 45%, var(--surface-primary));
 }
 
 .gro-card-view .gro-crew-imm-table tbody tr:hover td {
@@ -2602,7 +2631,7 @@
 }
 
 .gro-card-view .gro-crew-imm-person {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: 10px;
   min-width: 0;
@@ -2624,8 +2653,29 @@
 }
 
 .gro-card-view .gro-crew-imm-person-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-weight: 600;
   color: var(--text-primary);
+}
+
+.gro-card-view .gro-crew-imm-rank {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.gro-card-view .gro-crew-imm-stack {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 2px;
+  line-height: 1.25;
+}
+
+.gro-card-view .gro-crew-imm-sub {
+  font-size: 11px;
+  color: var(--text-muted, var(--text-secondary));
 }
 
 .gro-card-view .gro-crew-imm-chip {
@@ -2643,6 +2693,11 @@
 .gro-card-view .gro-crew-imm-mono {
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.02em;
+  color: var(--text-secondary) !important;
+}
+
+.gro-card-view .gro-crew-imm-panel .gro-crew-immigration-pagination-text {
+  color: var(--text-secondary);
 }
 
 .gro-card-view .gro-crew-imm-empty {

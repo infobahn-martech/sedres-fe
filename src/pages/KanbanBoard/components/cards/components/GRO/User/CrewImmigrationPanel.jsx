@@ -27,6 +27,21 @@ const initialsOf = (name) =>
     .map((part) => part[0]?.toUpperCase() ?? "")
     .join("");
 
+const EMPTY = "—";
+
+// Display-only: names arrive in mixed case ("JOHN DOE" / "John Doe"); render them consistently.
+const toDisplayName = (name) =>
+  String(name ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/(^|[\s\-'.])(\p{L})/gu, (_, sep, ch) => sep + ch.toUpperCase());
+
+// "P3352699B / 6161036925" -> passport + iqama, shown on two lines.
+const splitPassportIqama = (value) => {
+  const [passport, ...rest] = String(value ?? "").split(/\s*\/\s*/);
+  return { passport: passport?.trim() || "", iqama: rest.join(" / ").trim() };
+};
+
 const matchesSearch = (row, term) =>
   !term ||
   [row.crewName, row.nationality, row.rank, row.passportIqama, row.visa]
@@ -182,11 +197,20 @@ export default function CrewImmigrationPanel({
         <>
           <div className="gro-crew-immigration-table-wrap gro-crew-imm-table-wrap">
             <table className="gro-crew-immigration-table gro-crew-imm-table">
+              <colgroup>
+                <col className="gro-crew-imm-col-w-index" />
+                <col className="gro-crew-imm-col-w-name" />
+                <col className="gro-crew-imm-col-w-dob" />
+                <col className="gro-crew-imm-col-w-nationality" />
+                <col className="gro-crew-imm-col-w-rank" />
+                <col className="gro-crew-imm-col-w-passport" />
+                <col className="gro-crew-imm-col-w-visa" />
+              </colgroup>
               <thead>
                 <tr>
                   <th className="gro-crew-imm-col-index">#</th>
-                  <th>Crew Name</th>
-                  <th>Date of Birth</th>
+                  <th>Crew name</th>
+                  <th>Date of birth</th>
                   <th>Nationality</th>
                   <th>Rank</th>
                   <th>Passport / Iqama</th>
@@ -203,26 +227,41 @@ export default function CrewImmigrationPanel({
                     </td>
                   </tr>
                 ) : (
-                  visibleRows.map((row) => (
-                    <tr key={row.id}>
-                      <td className="gro-crew-imm-col-index">{rowOffset + safeRows.indexOf(row) + 1}</td>
-                      <td>
-                        <span className="gro-crew-imm-person">
-                          <span className="gro-crew-imm-avatar" aria-hidden>
-                            {initialsOf(row.crewName)}
+                  visibleRows.map((row) => {
+                    const { passport, iqama } = splitPassportIqama(row.passportIqama);
+                    const displayName = toDisplayName(row.crewName);
+                    return (
+                      <tr key={row.id}>
+                        <td className="gro-crew-imm-col-index">{rowOffset + safeRows.indexOf(row) + 1}</td>
+                        <td>
+                          <span className="gro-crew-imm-person" title={row.crewName}>
+                            <span className="gro-crew-imm-avatar" aria-hidden>
+                              {initialsOf(row.crewName)}
+                            </span>
+                            <span className="gro-crew-imm-person-name">{displayName || EMPTY}</span>
                           </span>
-                          <span className="gro-crew-imm-person-name">{row.crewName}</span>
-                        </span>
-                      </td>
-                      <td>{row.dateOfBirth}</td>
-                      <td>
-                        {row.nationality ? <span className="gro-crew-imm-chip">{row.nationality}</span> : null}
-                      </td>
-                      <td>{row.rank}</td>
-                      <td className="gro-crew-imm-mono">{row.passportIqama}</td>
-                      <td className="gro-crew-imm-mono">{row.visa}</td>
-                    </tr>
-                  ))
+                        </td>
+                        <td className="gro-crew-imm-mono">{row.dateOfBirth || EMPTY}</td>
+                        <td>
+                          {row.nationality ? <span className="gro-crew-imm-chip">{row.nationality}</span> : EMPTY}
+                        </td>
+                        <td>
+                          {row.rank ? <span className="gro-crew-imm-rank">{row.rank}</span> : EMPTY}
+                        </td>
+                        <td className="gro-crew-imm-mono">
+                          {passport ? (
+                            <span className="gro-crew-imm-stack">
+                              <span>{passport}</span>
+                              {iqama ? <span className="gro-crew-imm-sub">Iqama {iqama}</span> : null}
+                            </span>
+                          ) : (
+                            EMPTY
+                          )}
+                        </td>
+                        <td className="gro-crew-imm-mono">{row.visa || EMPTY}</td>
+                      </tr>
+                    );
+                  })
                 )}
               </tbody>
             </table>
