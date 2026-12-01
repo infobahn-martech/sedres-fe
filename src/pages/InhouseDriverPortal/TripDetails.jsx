@@ -7,6 +7,7 @@ import {
     FiCalendar,
     FiMessageSquare,
     FiGlobe,
+    FiTruck,
 } from 'react-icons/fi';
 import useInhouseDriverReducer from '../../store/InhouseDriverReducer';
 import TripUpdatePanel from '../../components/TripUpdatePanel';
@@ -35,6 +36,7 @@ function TripDetails({ row }) {
     };
 
     const infoTiles = [
+        { label: 'Vehicle', value: row.vehicle, icon: <FiTruck />, tone: 'green' },
         { label: 'Vessel', value: row.vesselName, icon: <FiAnchor />, tone: 'blue' },
         { label: 'Billing Entity', value: row.billingEntity, icon: <FiBriefcase />, tone: 'violet' },
         { label: 'Branch', value: row.invoiceBranch, icon: <FiHome />, tone: 'green' },
@@ -44,6 +46,22 @@ function TripDetails({ row }) {
 
     return (
         <div className="trip-details">
+            {!!row.attachments.length && (
+                <div className="trip-details__attachments">
+                    {row.attachments.map((att) => (
+                        <a
+                            key={att.attachment_id}
+                            href={att.file_url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="trip-details__attachment"
+                        >
+                            <FiPaperclip /> {att.file_name}
+                        </a>
+                    ))}
+                </div>
+            )}
+
             <TripUpdatePanel
                 from={row.from}
                 to={row.to}
@@ -123,22 +141,6 @@ function TripDetails({ row }) {
                     <p className="trip-details__empty">No crew details available</p>
                 )}
             </div>
-
-            {!!row.attachments.length && (
-                <div className="trip-details__attachments">
-                    {row.attachments.map((att) => (
-                        <a
-                            key={att.attachment_id}
-                            href={att.file_url}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="trip-details__attachment"
-                        >
-                            <FiPaperclip /> {att.file_name}
-                        </a>
-                    ))}
-                </div>
-            )}
         </div>
     );
 }

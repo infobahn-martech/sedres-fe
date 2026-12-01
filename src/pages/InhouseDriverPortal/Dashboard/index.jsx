@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from 'react';
-import { FiNavigation, FiCheckCircle, FiClock, FiMapPin } from 'react-icons/fi';
+import { FiNavigation, FiCheckCircle, FiClock, FiMapPin, FiTruck } from 'react-icons/fi';
 import PortalDashboard from '../../../components/PortalDashboard';
 import useInhouseDriverReducer from '../../../store/InhouseDriverReducer';
 import TripDetails from '../TripDetails';
@@ -38,8 +38,21 @@ function InhouseDriverDashboard() {
         [requestsData]
     );
 
+    const assignedVehicles = tripStatsData?.vehicles || [];
+
+    const vehicleChips = !!assignedVehicles.length && (
+        <div className="trip-details__attachments">
+            {assignedVehicles.map((vehicle) => (
+                <span key={vehicle.plate_no || vehicle.vehicle_name} className="trip-details__attachment">
+                    <FiTruck /> {vehicle.vehicle_name || vehicle.plate_no}
+                </span>
+            ))}
+        </div>
+    );
+
     return (
         <PortalDashboard
+            tableHeaderAction={vehicleChips}
             title="Inhouse Driver Dashboard"
             subtitle="Overview of your assigned, completed, and pending trips."
             summaryCards={summaryCards}

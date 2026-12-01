@@ -16,7 +16,6 @@ export const TRIP_TABLE_COLUMNS = [
     { label: 'To', key: 'to' },
     { label: 'Pickup', key: 'pickup' },
     { label: 'Drop-off', key: 'dropOff' },
-    { label: 'Vehicle', key: 'vehicle' },
     { label: 'Status', key: 'status', isStatus: true },
 ];
 
