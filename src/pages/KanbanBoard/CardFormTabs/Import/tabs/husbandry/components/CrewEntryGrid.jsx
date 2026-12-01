@@ -1,5 +1,8 @@
+import { useEffect, useMemo, useState } from "react";
 import PropTypes from "prop-types";
 import { notify } from "@/components/Toaster";
+import useCommonReducer from "@/store/CommonReducer";
+import PremiumSelect from "@/components/form/PremiumSelect";
 import { CREW_ENTRY_COLUMNS, createEmptyCrewRow as createEmptyRow, normalizeCrewEntryCell } from "./Husbandry.constants";
 
 // Select columns always hold a default, so only typed (text) cells decide whether a row has data.
@@ -15,7 +18,34 @@ const isHeaderRow = (cells) => /name/i.test(cells[0] ?? "") && cells.length > 1;
  * Rows are controlled by the parent so they survive toggling views. Rows already saved (`_saved`)
  * stay visible but locked; only new rows are submitted, so the same crew is never saved twice.
  */
-const CrewEntryGrid = ({ rows, onRowsChange: setRows, onSubmit, submitting = false }) => {
+const CrewEntryGrid = ({ rows, onRowsChange: setRows, onSubmit, onDeleteSaved, submitting = false }) => {
+  const nationalities = useCommonReducer((state) => state.nationalities);
+  const nationalitiesLoading = useCommonReducer((state) => state.nationalitiesLoading);
+  const fetchAllNationalities = useCommonReducer((state) => state.fetchAllNationalities);
+  const [deletingIndex, setDeletingIndex] = useState(null);
+
+  // The list is shared app-wide in the store — only fetch it when nothing is loaded yet.
+  useEffect(() => {
+    if (!nationalitiesLoading && (!Array.isArray(nationalities) || nationalities.length === 0)) fetchAllNationalities();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fetchAllNationalities]);
+
+  const nationalityOptions = useMemo(
+    () =>
+      [...new Set((Array.isArray(nationalities) ? nationalities : []).map((item) => item?.nationality).filter(Boolean))],
+    [nationalities]
+  );
+  const nationalitySelectOptions = useMemo(
+    () => nationalityOptions.map((option) => ({ value: option, label: option })),
+    [nationalityOptions]
+  );
+
+  // Pasted nationality text is matched case-insensitively to an API option; unknown text is kept as typed.
+  const normalizeCell = (column, raw) => {
+    const value = normalizeCrewEntryCell(column, raw);
+    if (column.type !== "nationality" || !value) return value;
+    return nationalityOptions.find((option) => option.toLowerCase() === value.toLowerCase()) ?? value;
+  };
 
   const updateCell = (rowIndex, key, value) => {
     setRows((prev) =>
@@ -44,7 +74,7 @@ const CrewEntryGrid = ({ rows, onRowsChange: setRows, onSubmit, submitting = fal
         const row = { ...(next[targetIndex] ?? createEmptyRow()) };
         cells.forEach((cell, cellOffset) => {
           const column = CREW_ENTRY_COLUMNS[columnIndex + cellOffset];
-          if (column) row[column.key] = normalizeCrewEntryCell(column, cell);
+          if (column) row[column.key] = normalizeCell(column, cell);
         });
         next[targetIndex] = row;
       });
@@ -54,11 +84,29 @@ const CrewEntryGrid = ({ rows, onRowsChange: setRows, onSubmit, submitting = fal
 
   const handleAddRow = () => setRows((prev) => [...prev, createEmptyRow()]);
 
-  const handleRemoveRow = (rowIndex) => {
+  const dropRow = (target) => {
     setRows((prev) => {
-      const next = prev.filter((_, index) => index !== rowIndex);
+      const next = prev.filter((row) => row !== target);
       return next.some((row) => !row._saved) ? next : [...next, createEmptyRow()];
     });
+  };
+
+  // Unsaved rows are just dropped; saved rows are deleted from the backend first (via the parent).
+  const handleRemoveRow = async (rowIndex) => {
+    const row = rows[rowIndex];
+    if (!row) return;
+    if (!row._saved) {
+      dropRow(row);
+      return;
+    }
+    if (!onDeleteSaved || deletingIndex !== null) return;
+    setDeletingIndex(rowIndex);
+    try {
+      const deleted = await onDeleteSaved(row);
+      if (deleted) dropRow(row);
+    } finally {
+      setDeletingIndex(null);
+    }
   };
 
   const filledRows = rows.filter((row) => !row._saved && !isRowEmpty(row));
@@ -107,10 +155,35 @@ const CrewEntryGrid = ({ rows, onRowsChange: setRows, onSubmit, submitting = fal
           <tbody>
             {rows.map((row, rowIndex) => (
               <tr key={rowIndex} className={row._saved ? "husb-crew-grid__row--saved" : undefined}>
-                <td className="husb-crew-grid__index">{rowIndex + 1}</td>
+                <td className="husb-crew-grid__index">
+                  {row._saved ? (
+                    <span className="husb-crew-grid__saved" title="Saved" aria-label={`Row ${rowIndex + 1} saved`}>✓</span>
+                  ) : (
+                    rowIndex + 1
+                  )}
+                </td>
                 {CREW_ENTRY_COLUMNS.map((column, columnIndex) => (
                   <td key={column.key}>
-                    {column.type === "select" ? (
+                    {column.type === "nationality" ? (
+                      <div title={row[column.key] || undefined}>
+                        <PremiumSelect
+                          className="husb-crew-grid__select"
+                          menuClassName="husb-crew-grid__select-menu"
+                          value={row[column.key] ?? ""}
+                          onChange={(e) => updateCell(rowIndex, column.key, e.target.value)}
+                          options={
+                            // Keep a pasted value that isn't in the API list visible instead of silently dropping it.
+                            row[column.key] && !nationalityOptions.includes(row[column.key])
+                              ? [{ value: row[column.key], label: row[column.key] }, ...nationalitySelectOptions]
+                              : nationalitySelectOptions
+                          }
+                          placeholder={nationalitiesLoading ? "Loading..." : column.placeholder}
+                          searchPlaceholder="Search..."
+                          noResultsText="No nationality found"
+                          disabled={submitting || row._saved}
+                        />
+                      </div>
+                    ) : column.type === "select" ? (
                       <select
                         value={row[column.key]}
                         onChange={(e) => updateCell(rowIndex, column.key, e.target.value)}
@@ -139,16 +212,13 @@ const CrewEntryGrid = ({ rows, onRowsChange: setRows, onSubmit, submitting = fal
                   </td>
                 ))}
                 <td className="husb-crew-grid__action">
-                  {row._saved ? (
-                    <span className="husb-crew-grid__saved" title="Saved" aria-label="Saved">✓</span>
-                  ) : (
                   <button
                     type="button"
                     className="husb-crew-grid__remove"
                     onClick={() => handleRemoveRow(rowIndex)}
-                    disabled={submitting}
-                    title="Remove row"
-                    aria-label={`Remove row ${rowIndex + 1}`}
+                    disabled={submitting || deletingIndex !== null}
+                    title={row._saved ? "Delete crew" : "Remove row"}
+                    aria-label={`${row._saved ? "Delete crew" : "Remove row"} ${rowIndex + 1}`}
                   >
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                       <path d="M3 6h18" />
@@ -156,7 +226,6 @@ const CrewEntryGrid = ({ rows, onRowsChange: setRows, onSubmit, submitting = fal
                       <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
                     </svg>
                   </button>
-                  )}
                 </td>
               </tr>
             ))}
@@ -188,6 +257,8 @@ CrewEntryGrid.propTypes = {
   rows: PropTypes.arrayOf(PropTypes.object).isRequired,
   onRowsChange: PropTypes.func.isRequired,
   onSubmit: PropTypes.func.isRequired,
+  /** Deletes a saved row's crew from the backend; resolves truthy when the row can be removed from the grid. */
+  onDeleteSaved: PropTypes.func,
   submitting: PropTypes.bool,
 };
 

@@ -41,6 +41,7 @@ const linkButtonStyle = {
 const CrewSelectionField = ({ callId, selected, onChange, accent = "purple", onGoToCrew, uploadMode = false, error = "" }) => {
   const importCrewFile = useCrewReducer((state) => state.importCrewFile);
   const saveCrewData = useCrewReducer((state) => state.saveCrewData);
+  const deleteCrew = useCrewReducer((state) => state.deleteCrew);
   const [crewOptions, setCrewOptions] = useState([]);
   const [loading, setLoading] = useState(false);
   const [uploadStatus, setUploadStatus] = useState("pending");
@@ -165,6 +166,42 @@ const CrewSelectionField = ({ callId, selected, onChange, accent = "purple", onG
       return response ?? true;
     }, "Crew saved", "manual");
 
+  // Deletes a saved grid row's crew via crew/delete_crew, refreshes the roster and drops it from the selection.
+  // The grid row carries no ids, so the crew is matched on passport no. (falling back to name) in the call's crew list.
+  const handleDeleteSavedRow = async (row) => {
+    const passport = String(row?.passport_no ?? "").trim().toLowerCase();
+    const name = String(row?.crew_name ?? "").trim().toLowerCase();
+    const option =
+      (passport && crewOptions.find((item) => String(item.raw?.passport_no ?? "").trim().toLowerCase() === passport)) ||
+      (name && crewOptions.find((item) => String(item.label ?? "").trim().toLowerCase() === name));
+    const crewId = Number(option?.crew_id ?? option?.raw?.crew_id);
+    if (!crewId) {
+      notify("Unable to delete: crew member not found on this call.", "error");
+      return false;
+    }
+    if (!window.confirm(`Remove ${row.crew_name || "this crew member"} from the crew list?`)) return false;
+
+    try {
+      const response = await deleteCrew({ crewId });
+      const options = await fetchCrewOptions(callId).catch(() => null);
+      if (options) setCrewOptions(options);
+
+      const removedId = String(option.value);
+      if (selectedIds.includes(removedId)) {
+        // A saved grid row can only be in the selection through manual entry, so keep reporting crew_ids.
+        const remaining = selectedIds.filter((id) => id !== removedId);
+        const optionById = new Map((options ?? crewOptions).map((item) => [String(item.value), item]));
+        const crewIds = remaining.map((id) => String(optionById.get(id)?.crew_id ?? id));
+        onChange(remaining, { source: "manual", crewIds });
+      }
+      notify(getApiMessage(response, "Crew member removed."), "success");
+      return true;
+    } catch {
+      // error already surfaced by the store
+      return false;
+    }
+  };
+
   if (uploadMode) {
     const selectedNames = crewOptions
       .filter((option) => selectedIds.includes(String(option.value)))
@@ -177,7 +214,9 @@ const CrewSelectionField = ({ callId, selected, onChange, accent = "purple", onG
             <CrewEntryGrid
               rows={gridRows}
               onRowsChange={setGridRows}
-              onSubmit={handleGridSubmit} submitting={uploadStatus === "uploading"} />
+              onSubmit={handleGridSubmit}
+              onDeleteSaved={handleDeleteSavedRow}
+              submitting={uploadStatus === "uploading"} />
           ) : (
             <CrewListUploadBox
               movementType={UPLOAD_MOVEMENT_TYPE}

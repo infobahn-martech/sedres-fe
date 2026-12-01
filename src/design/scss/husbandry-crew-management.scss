@@ -4115,6 +4115,106 @@
     font-weight: 700;
   }
 
+  // Searchable nationality dropdown (PremiumSelect) — flattened to look like the grid's text cells.
+  .premium-select.cf-searchable-select.husb-crew-grid__select {
+    width: 100%;
+
+    .cf-multi-select-email-input {
+      min-height: 33px;
+      padding: 0 6px;
+      gap: 4px;
+      border: none;
+      border-radius: 0;
+      background: transparent;
+      box-shadow: none;
+      font-size: 12px;
+
+      &:focus-within {
+        background: #f5f8ff;
+        box-shadow: inset 0 0 0 2px var(--card-color, #2563eb);
+      }
+
+      &.disabled {
+        background: transparent;
+        opacity: 1;
+        cursor: default;
+      }
+    }
+
+    .cf-multi-select-email-tags {
+      min-width: 0;
+      overflow: hidden;
+    }
+
+    .cf-multi-select-selected-value,
+    .cf-multi-select-placeholder {
+      display: block;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+      font-size: 12px;
+    }
+
+    .cf-multi-select-selected-value {
+      color: #0f172a;
+    }
+
+    .cf-multi-select-placeholder {
+      color: #cbd5e1;
+    }
+
+    input.cf-searchable-select-input {
+      padding: 0;
+      background: transparent;
+      box-shadow: none;
+    }
+
+    .cf-multi-select-arrow {
+      font-size: 8px;
+      color: #94a3b8;
+    }
+
+    &.disabled .cf-multi-select-arrow {
+      visibility: hidden;
+    }
+  }
+
+  // Portaled menu (rendered on <body>, so selected at the root via @at-root) — wider than the cell.
+  @at-root .cf-multi-select-dropdown.husb-crew-grid__select-menu {
+  min-width: 200px !important;
+  max-width: 260px !important;
+  max-height: 260px !important;
+  margin-top: 4px !important;
+  border-radius: 8px;
+  border-color: #e2e8f0;
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.12);
+  padding: 4px;
+
+  .cf-multi-select-option {
+    padding: 7px 10px;
+    font-size: 12px;
+    border-radius: 6px;
+    color: #0f172a;
+
+    &.is-highlighted,
+    &:hover {
+      background: #f1f5f9;
+    }
+
+    &.selected {
+      background: #eef2ff;
+      color: var(--card-color, #2563eb);
+      font-weight: 600;
+    }
+  }
+
+  .cf-multi-select-no-results {
+    padding: 8px 10px;
+    font-size: 12px;
+    color: #94a3b8;
+  }
+  }
+
   &__row--saved input:disabled,
   &__row--saved select:disabled {
     color: inherit;
@@ -4548,4 +4648,40 @@
   overflow: hidden;
   clip: rect(0 0 0 0);
   white-space: nowrap;
+}
+
+// Dark theme — nationality dropdown in the manual crew entry grid.
+[data-theme="dark"] {
+  .husb-crew-grid .premium-select.cf-searchable-select.husb-crew-grid__select {
+    .cf-multi-select-email-input:focus-within {
+      background: var(--bg-highlight);
+      box-shadow: inset 0 0 0 2px var(--brand-bright);
+    }
+
+    .cf-multi-select-selected-value {
+      color: var(--text-control);
+    }
+
+    .cf-multi-select-placeholder {
+      color: var(--text-faint);
+    }
+  }
+
+  .cf-multi-select-dropdown.husb-crew-grid__select-menu {
+    border-color: var(--border);
+
+    .cf-multi-select-option {
+      color: var(--text-control);
+
+      &.is-highlighted,
+      &:hover,
+      &.selected {
+        background: var(--bg-highlight);
+      }
+
+      &.selected {
+        color: var(--brand-bright);
+      }
+    }
+  }
 }
