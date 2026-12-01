@@ -244,8 +244,7 @@ RouteCell.propTypes = {
   to: PropTypes.string,
 };
 
-export const HusbandryTabs = ({ activeMainTab, activeSubTab, onMainTabChange, onSubTabChange, onNavigateToTab, selectedServices = [], onBackToServiceSelection, cardColor = "#00368c", crewCount, subTabCounts = {}, materialManagementVisibleSubTabIds = null, hiddenMainTabIds = [] }) => {
-  const hasCrewCount = typeof crewCount === "number";
+export const HusbandryTabs = ({ activeMainTab, activeSubTab, onMainTabChange, onSubTabChange, onNavigateToTab, selectedServices = [], onBackToServiceSelection, cardColor = "#00368c", subTabCounts = {}, materialManagementVisibleSubTabIds = null, hiddenMainTabIds = [] }) => {
   // Mobile-only: the stacked main+submenu list pushes real content far down
   // the page on phones, so it starts collapsed behind a toggle there. Has no
   // effect on desktop, where the toggle is hidden by CSS and the list always shows.
@@ -381,7 +380,7 @@ export const HusbandryTabs = ({ activeMainTab, activeSubTab, onMainTabChange, on
               >
                 <TabIcon id={tab.id} />
                 <span className="op-tab-label">{tab.label}</span>
-                {hasCrewCount && <span className="op-tab-count">{crewCount}</span>}
+                {typeof subTabCounts?.[tab.id] === "number" && <span className="op-tab-count">{subTabCounts[tab.id]}</span>}
                 {!(isActive && currentSubTabs.length > 0) && <NavChevron />}
               </NavTabButton>
               {isActive && currentSubTabs.length > 0 && (
@@ -409,11 +408,7 @@ export const HusbandryTabs = ({ activeMainTab, activeSubTab, onMainTabChange, on
                       >
                         <TabIcon id={subTab.id} />
                         <span className="op-tab-label">{subTab.label}</span>
-                        {hasSubTabCount ? (
-                          <span className="op-tab-count">{subTabCount}</span>
-                        ) : (
-                          hasCrewCount && <span className="op-tab-count">{crewCount}</span>
-                        )}
+                        {hasSubTabCount && <span className="op-tab-count">{subTabCount}</span>}
                       </NavTabButton>
                     );
                   })}
@@ -437,7 +432,6 @@ HusbandryTabs.propTypes = {
   selectedServices: PropTypes.array,
   onBackToServiceSelection: PropTypes.func,
   cardColor: PropTypes.string,
-  crewCount: PropTypes.number,
   subTabCounts: PropTypes.object,
   materialManagementVisibleSubTabIds: PropTypes.arrayOf(PropTypes.string),
   hiddenMainTabIds: PropTypes.arrayOf(PropTypes.string),

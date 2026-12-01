@@ -313,7 +313,8 @@ const DispatchNoteContent = ({ formValues, cardColor }) => {
               ));
               const remainingQtyRaw = item.remaining_qty;
               const hasRemainingQty = remainingQtyRaw !== undefined && remainingQtyRaw !== null && remainingQtyRaw !== "";
-              const maxQty = hasRemainingQty ? Number(remainingQtyRaw) : (item.quantity ? Number(item.quantity) : null);
+              // remaining_qty excludes this note's own quantity, so add it back when editing
+              const maxQty = hasRemainingQty ? Number(remainingQtyRaw) + Number(item.quantity || 0) : (item.quantity ? Number(item.quantity) : null);
               return {
                 id: idx + 1,
                 landing_note_item_id: item.landing_note_item_id || null,
