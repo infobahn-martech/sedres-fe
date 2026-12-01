@@ -31,6 +31,10 @@ import {
   TRANSPORT_ROUTE_LOCATION_OPTIONS,
 } from "@/pages/KanbanBoard/CardFormTabs/Import/tabs/husbandry/components/Husbandry.constants";
 import CrewSelectionField from "@/pages/KanbanBoard/CardFormTabs/Import/tabs/husbandry/components/CrewSelectionField";
+import {
+  manualCrewIdsFromChange,
+  buildCrewPayloadList,
+} from "@/pages/KanbanBoard/CardFormTabs/Import/tabs/husbandry/components/crewPayloadIds";
 import LocationAutocomplete from "@/pages/KanbanBoard/CardFormTabs/Import/tabs/husbandry/components/LocationAutocomplete";
 import DateTimePickerField from "@/pages/KanbanBoard/CardFormTabs/shared/components/DateTimePickerField";
 import AttachmentsList from "@/pages/KanbanBoard/CardFormTabs/Import/tabs/appointment/AttachmentsList";
@@ -44,6 +48,8 @@ const TABLE_PAGE_SIZE = 10;
 const EMPTY_TRANSPORT_FORM = {
   requestEmail: [],
   selectedCrew: [],
+  // crew_ids reported by CrewSelectionField for manually entered crew (see crewPayloadIds.js).
+  selectedCrewManualCrewIds: null,
   providerType: "inhouse",
   vehicleTypeId: "",
   inhouseDriverId: "",
@@ -428,6 +434,7 @@ const CoordinatorTransportCardView = ({ cardData, cardColor }) => {
       toLocation: detail.to_location_det || previous.toLocation,
       remarks: detail.remarks || previous.remarks,
       selectedCrew: crewIds.length > 0 ? crewIds : previous.selectedCrew,
+      selectedCrewManualCrewIds: crewIds.length > 0 ? null : previous.selectedCrewManualCrewIds,
       vehicleTypeId: detail.vehicle_id != null ? String(detail.vehicle_id) : previous.vehicleTypeId,
       inhouseDriverId: detail.driver_id != null ? String(detail.driver_id) : previous.inhouseDriverId,
       invoiceBranch: detail.invoice_branch || previous.invoiceBranch,
@@ -563,14 +570,49 @@ const CoordinatorTransportCardView = ({ cardData, cardColor }) => {
       }
     }
 
-    // Existing card already has a linked transport request: confirm/update
-    // its driver/company, pickup time, invoice branch, remarks & attachments.
+    if (transportForm.selectedCrew.length === 0) {
+      notify("Please select at least one crew member.", "error", "top-center");
+      return;
+    }
+    if (!transportForm.fromType) {
+      notify("From type is required.", "error", "top-center");
+      return;
+    }
+    if (!transportForm.fromLocation) {
+      notify("From location is required.", "error", "top-center");
+      return;
+    }
+    if (!transportForm.toType) {
+      notify("To type is required.", "error", "top-center");
+      return;
+    }
+    if (!transportForm.toLocation) {
+      notify("To location is required.", "error", "top-center");
+      return;
+    }
+
+    // Manually entered crew go out as { crew_id }, roster crew as { crew_change_id }.
+    const crewPayload = buildCrewPayloadList(
+      transportForm.selectedCrew,
+      transportForm.selectedCrewManualCrewIds
+    );
+    const routePayload = {
+      from_location: transportForm.fromType || "",
+      from_location_det: transportForm.fromLocation || "",
+      to_location: transportForm.toType || "",
+      to_location_det: transportForm.toLocation || "",
+    };
+
+    // Existing card already has a linked transport request: update its provider,
+    // pickup time, route, crew, invoice branch, remarks & attachments.
     if (transportRequestId) {
       const updatePayload = {
         transport_request_id: Number(transportRequestId),
         request_type: transportForm.providerType === "thirdparty" ? "Third Party" : "Inhouse",
         pickup_datetime: buildPickupDateTime(transportForm.pickupDate, transportForm.pickupTime),
+        ...routePayload,
         remarks: transportForm.remarks || "",
+        crew: crewPayload,
       };
 
       if (transportForm.providerType === "inhouse") {
@@ -600,37 +642,13 @@ const CoordinatorTransportCardView = ({ cardData, cardColor }) => {
       return;
     }
 
-    if (transportForm.selectedCrew.length === 0) {
-      notify("Please select at least one crew member.", "error", "top-center");
-      return;
-    }
-    if (!transportForm.fromType) {
-      notify("From type is required.", "error", "top-center");
-      return;
-    }
-    if (!transportForm.fromLocation) {
-      notify("From location is required.", "error", "top-center");
-      return;
-    }
-    if (!transportForm.toType) {
-      notify("To type is required.", "error", "top-center");
-      return;
-    }
-    if (!transportForm.toLocation) {
-      notify("To location is required.", "error", "top-center");
-      return;
-    }
-
     const payload = {
       call_id: Number(callId),
       request_type: transportForm.providerType === "thirdparty" ? "Third Party" : "Inhouse",
       pickup_datetime: buildPickupDateTime(transportForm.pickupDate, transportForm.pickupTime),
-      from_location: transportForm.fromType || "",
-      from_location_det: transportForm.fromLocation || "",
-      to_location: transportForm.toType || "",
-      to_location_det: transportForm.toLocation || "",
+      ...routePayload,
       remarks: transportForm.remarks || "",
-      crew: transportForm.selectedCrew.map((id) => ({ crew_change_id: Number(id) })),
+      crew: crewPayload,
     };
 
     if (transportForm.providerType === "inhouse") {
@@ -878,7 +896,13 @@ const CoordinatorTransportCardView = ({ cardData, cardColor }) => {
                 <CrewSelectionField
                   callId={callId}
                   selected={transportForm.selectedCrew}
-                  onChange={(ids) => updateTransportField("selectedCrew", ids)}
+                  onChange={(ids, meta) =>
+                    setTransportForm((previous) => ({
+                      ...previous,
+                      selectedCrew: ids,
+                      selectedCrewManualCrewIds: manualCrewIdsFromChange(meta),
+                    }))
+                  }
                   accent={TRANSPORT_ACCENT}
                 />
               </div>
