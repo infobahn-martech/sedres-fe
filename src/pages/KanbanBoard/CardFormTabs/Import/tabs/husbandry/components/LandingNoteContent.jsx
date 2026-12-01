@@ -322,7 +322,7 @@ const mapLandingNoteForDisplay = (note) => {
     landingNoteNo: note?.landing_note_no ?? note?.landingNoteNo ?? "",
     date: note?.landing_date ?? note?.date ?? "",
     poDo: firstItem?.po_no ?? note?.po_no ?? note?.poDo ?? "",
-    landingProof: note?.landing_proof ?? note?.landingProof ?? note?.documents ?? [],
+    landingProof: note?.landing_proof ?? note?.landingProof ?? note?.documents ?? (note?.document ? [note.document] : []),
     quantity: firstItem?.quantity ?? note?.quantity ?? "",
     packageType: firstItem?.package_type ?? firstItem?.package_type_id ?? note?.packageType ?? "",
     description: firstItem?.description ?? note?.description ?? "",
