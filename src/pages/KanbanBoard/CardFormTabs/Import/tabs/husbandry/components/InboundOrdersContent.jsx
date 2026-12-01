@@ -2111,6 +2111,7 @@ const InboundOrdersContent = ({ formValues, cardColor, showLaunchHire = true }) 
                               dateFieldName="dispatchDate"
                               timeFieldName="dispatchTime"
                               placeholder="DD/MM/YYYY HH:mm"
+                              minDate={convertMinDate}
                             />
                           </FormField>
                         </div>
