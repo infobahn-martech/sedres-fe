@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { format, isValid, parseISO } from "date-fns";
+import Skeleton from "react-loading-skeleton";
+import "react-loading-skeleton/dist/skeleton.css";
 import {
   FiAnchor,
   FiBriefcase,
@@ -296,16 +298,20 @@ const COORDINATOR_TRANSPORT_REQUEST_COLUMNS = [
   },
 ];
 
-const CoordinatorTransportSummaryCard = ({ icon, label, value }) => (
-  <div className="coordinator-transport-summary-card">
+const CoordinatorTransportSummaryCard = ({ icon, label, value, loading = false }) => (
+  <div className="coordinator-transport-summary-card" aria-busy={loading || undefined}>
     <span className="coordinator-transport-summary-icon">
       {icon}
     </span>
     <div className="coordinator-transport-summary-text">
       <div className="coordinator-transport-summary-label">{label}</div>
-      <div className="coordinator-transport-summary-value" title={value}>
-        {value}
-      </div>
+      {loading ? (
+        <Skeleton width={140} height={16} borderRadius={4} />
+      ) : (
+        <div className="coordinator-transport-summary-value" title={value}>
+          {value}
+        </div>
+      )}
     </div>
   </div>
 );
@@ -314,7 +320,34 @@ CoordinatorTransportSummaryCard.propTypes = {
   icon: PropTypes.node.isRequired,
   label: PropTypes.string.isRequired,
   value: PropTypes.string.isRequired,
+  loading: PropTypes.bool,
 };
+
+// Placeholder for the form while an existing request's detail is loading, shaped like
+// its step sections so the layout doesn't jump once the data arrives.
+const FORM_SKELETON_SECTIONS = [1, 2, 2, 2, 1];
+
+const CoordinatorTransportFormSkeleton = () => (
+  <div className="coordinator-transport-form-skeleton" aria-busy="true" aria-label="Loading transport request">
+    {FORM_SKELETON_SECTIONS.map((fieldCount, index) => (
+      <div key={index} className="coordinator-transport-form-section">
+        <div className="coordinator-transport-form-skeleton__header">
+          <Skeleton circle width={28} height={28} />
+          <div className="coordinator-transport-form-skeleton__title">
+            <Skeleton width="45%" height={13} borderRadius={4} />
+            <Skeleton width="65%" height={10} borderRadius={4} />
+          </div>
+          <Skeleton width={64} height={18} borderRadius={999} />
+        </div>
+        <div className="coordinator-transport-form-skeleton__fields">
+          {Array.from({ length: fieldCount }, (_, fieldIndex) => (
+            <Skeleton key={fieldIndex} height={42} borderRadius={8} />
+          ))}
+        </div>
+      </div>
+    ))}
+  </div>
+);
 
 const normalizeLabel = (value) => String(value ?? "").trim().toLowerCase();
 
@@ -342,6 +375,7 @@ const CoordinatorTransportCardView = ({ cardData, cardColor }) => {
   const {
     cardDetail,
     transportRequestDetail,
+    loadingCardDetail,
     loadingTransportRequestDetail,
     transportCompanies,
     loadingCompanies,
@@ -539,7 +573,12 @@ const CoordinatorTransportCardView = ({ cardData, cardColor }) => {
     setTransportForm(EMPTY_TRANSPORT_FORM);
   }, []);
 
-  const handleSave = useCallback(async () => {
+  // Covers the whole save, including the detail refresh that follows, so the button
+  // stays busy until the table reflects the change and a double click can't resubmit.
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const submittingRef = useRef(false);
+
+  const submitTransportRequest = useCallback(async () => {
     if (!callId) {
       notify("Call is required to save a transport request.", "error", "top-center");
       return;
@@ -687,6 +726,18 @@ const CoordinatorTransportCardView = ({ cardData, cardColor }) => {
     resetForm,
   ]);
 
+  const handleSave = useCallback(async () => {
+    if (submittingRef.current) return;
+    submittingRef.current = true;
+    setIsSubmitting(true);
+    try {
+      await submitTransportRequest();
+    } finally {
+      submittingRef.current = false;
+      setIsSubmitting(false);
+    }
+  }, [submitTransportRequest]);
+
   const companyOptions = useMemo(
     () =>
       transportCompanies.map((c) => ({
@@ -797,15 +848,25 @@ const CoordinatorTransportCardView = ({ cardData, cardColor }) => {
       "In house"
     : findOptionLabel(companyOptions, transportForm.transportCompanyId) || "Third party";
 
+  // Card detail feeds the summary strip; the request detail also feeds the call type.
+  const isSummaryLoading = loadingCardDetail;
+  const isCallTypeLoading = loadingCardDetail || isWaitingForDetail;
+  // First load only: the form fills from the request detail, and the crew list needs a call id.
+  const isFormLoading = isWaitingForDetail || (loadingCardDetail && !callId);
+  // Keep existing rows visible during a background refresh (e.g. after save).
+  const isTableLoading =
+    isWaitingForDetail || (loadingTransportRequestDetail && transportRequestRows.length === 0);
+  const isSaveBusy = isSubmitting || isSavingTransport;
+
   return (
     <div className="coordinator-transport-card-view" style={{ "--card-color": cardColor }}>
       <div className="coordinator-transport-content">
         <div className="coordinator-transport-summary">
-          <CoordinatorTransportSummaryCard icon={<FiLayers size={16} />} label="Call Type" value={callTypeSummary} />
-          <CoordinatorTransportSummaryCard icon={<FiBriefcase size={16} />} label="Billing Entity" value={billingEntitySummary} />
-          <CoordinatorTransportSummaryCard icon={<FiAnchor size={16} />} label="Port" value={portSummary} />
-          <CoordinatorTransportSummaryCard icon={<FiNavigation size={16} />} label="Vessel Name" value={vesselNameSummary} />
-          <CoordinatorTransportSummaryCard icon={<FiUser size={16} />} label="Requested Operator" value={requestedOperatorSummary} />
+          <CoordinatorTransportSummaryCard icon={<FiLayers size={16} />} label="Call Type" value={callTypeSummary} loading={isCallTypeLoading} />
+          <CoordinatorTransportSummaryCard icon={<FiBriefcase size={16} />} label="Billing Entity" value={billingEntitySummary} loading={isSummaryLoading} />
+          <CoordinatorTransportSummaryCard icon={<FiAnchor size={16} />} label="Port" value={portSummary} loading={isSummaryLoading} />
+          <CoordinatorTransportSummaryCard icon={<FiNavigation size={16} />} label="Vessel Name" value={vesselNameSummary} loading={isSummaryLoading} />
+          <CoordinatorTransportSummaryCard icon={<FiUser size={16} />} label="Requested Operator" value={requestedOperatorSummary} loading={isSummaryLoading} />
         </div>
 
         <div className={`coordinator-transport-workspace husb-accent-${TRANSPORT_ACCENT}`}>
@@ -818,6 +879,12 @@ const CoordinatorTransportCardView = ({ cardData, cardColor }) => {
                 <h3 className="coordinator-transport-form-title">New transport request</h3>
                 <p className="coordinator-transport-form-subtitle">Book a vehicle for crew movement</p>
               </div>
+              {isFormLoading ? (
+                <div className="coordinator-transport-form-progress" aria-hidden="true">
+                  <Skeleton width={56} height={12} borderRadius={4} />
+                  <Skeleton width={92} height={4} borderRadius={999} />
+                </div>
+              ) : (
               <div
                 className={`coordinator-transport-form-progress${
                   completedStepCount === requiredStepCount ? " is-complete" : ""
@@ -837,9 +904,14 @@ const CoordinatorTransportCardView = ({ cardData, cardColor }) => {
                   />
                 </span>
               </div>
+              )}
             </div>
 
             <div className="coordinator-transport-form-body crew-pass-thin-scrollbar">
+              {isFormLoading ? (
+                <CoordinatorTransportFormSkeleton />
+              ) : (
+              <>
               <div className={`coordinator-transport-form-section${stepComplete.email ? " is-complete" : ""}`}>
                 <FormStepHeader
                   step={1}
@@ -1122,6 +1194,8 @@ const CoordinatorTransportCardView = ({ cardData, cardColor }) => {
                   </FormField>
                 </FormGroup>
               </div>
+              </>
+              )}
             </div>
 
             <div className="coordinator-transport-form-footer">
@@ -1129,10 +1203,15 @@ const CoordinatorTransportCardView = ({ cardData, cardColor }) => {
                 type="button"
                 className="form-save-button coordinator-transport-save-button"
                 onClick={handleSave}
-                disabled={isSavingTransport}
+                disabled={isSaveBusy || isFormLoading}
+                aria-busy={isSaveBusy || undefined}
               >
-                {!isSavingTransport && <FiCheck size={13} />}
-                {isSavingTransport ? "Saving..." : "Save request"}
+                {isSaveBusy ? (
+                  <span className="coordinator-transport-save-button__spinner" aria-hidden="true" />
+                ) : (
+                  <FiCheck size={13} />
+                )}
+                {isSaveBusy ? "Saving..." : "Save request"}
               </button>
             </div>
           </section>
@@ -1143,7 +1222,7 @@ const CoordinatorTransportCardView = ({ cardData, cardColor }) => {
               subtitle="All bookings for this job"
               icon="list"
               requests={transportRequestRows}
-              loading={loadingTransportRequestDetail}
+              loading={isTableLoading}
               columns={COORDINATOR_TRANSPORT_REQUEST_COLUMNS}
               emptyMessage="No transport requests found"
               serviceType="transport"
