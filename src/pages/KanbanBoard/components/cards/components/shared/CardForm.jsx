@@ -3433,7 +3433,11 @@ function CardForm({
               onHeaderMetaChange={handleGroHeaderMetaChange}
             />
           ) : isCoordinatorTransport ? (
-            <CoordinatorTransportCardView cardData={card} cardColor={topbarColor} />
+            <CoordinatorTransportCardView
+              key={card?.id ?? card?.card_id}
+              cardData={card}
+              cardColor={topbarColor}
+            />
           ) : (
             <GROCardView
               ref={groCardViewRef}

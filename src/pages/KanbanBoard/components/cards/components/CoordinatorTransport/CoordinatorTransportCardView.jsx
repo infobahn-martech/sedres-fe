@@ -373,9 +373,9 @@ const CoordinatorTransportCardView = ({ cardData, cardColor }) => {
   const cardId = useMemo(() => resolveCardId(cardData), [cardData]);
 
   const {
-    cardDetail,
+    cardDetail: storeCardDetail,
+    cardDetailCardId,
     transportRequestDetail,
-    loadingCardDetail,
     loadingTransportRequestDetail,
     transportCompanies,
     loadingCompanies,
@@ -396,7 +396,13 @@ const CoordinatorTransportCardView = ({ cardData, cardColor }) => {
     updateTransportRequestDetail,
   } = useCoordinatorTransportReducer();
 
-  const callId = cardDetail?.call_id ?? resolveCallId(cardData);
+  // The store is shared across cards: until this card's own detail has settled, the store may
+  // still hold the previously opened card's detail, so don't read ids or summary values from it.
+  const isCardDetailReady = !cardId || cardDetailCardId === String(cardId);
+  const cardDetail = isCardDetailReady ? storeCardDetail : null;
+
+  // Resolved only once the card detail is in, so the crew list isn't fetched for a fallback id first.
+  const callId = isCardDetailReady ? cardDetail?.call_id ?? resolveCallId(cardData) : null;
   // String key so a 11 → "11" type change on a re-synced card doesn't refetch the detail.
   const rawTransportRequestId = resolveTransportRequestId(cardData) ?? cardDetail?.transport_request_id ?? null;
   const transportRequestId =
@@ -493,9 +499,11 @@ const CoordinatorTransportCardView = ({ cardData, cardColor }) => {
   const loadedListsRef = useRef({ inhouse: false, thirdparty: false });
   const isWaitingForDetail =
     Boolean(transportRequestId) && !detail && detailSettledFor !== transportRequestId;
+  // The form fills from the request detail, whose id may only be known from the card detail.
+  const isFormLoading = !isCardDetailReady || isWaitingForDetail;
 
   useEffect(() => {
-    if (isWaitingForDetail) return;
+    if (isFormLoading) return;
     const provider = transportForm.providerType;
     if (loadedListsRef.current[provider]) return;
     loadedListsRef.current[provider] = true;
@@ -505,12 +513,12 @@ const CoordinatorTransportCardView = ({ cardData, cardColor }) => {
       fetchVehicleTypes();
       fetchInvoiceBranches();
     }
-  }, [transportForm.providerType, isWaitingForDetail, fetchTransportCompanies, fetchVehicleTypes, fetchInvoiceBranches]);
+  }, [transportForm.providerType, isFormLoading, fetchTransportCompanies, fetchVehicleTypes, fetchInvoiceBranches]);
 
   useEffect(() => {
-    if (transportForm.providerType !== "inhouse") return;
+    if (isFormLoading || transportForm.providerType !== "inhouse") return;
     fetchInhouseDrivers(transportForm.vehicleTypeId);
-  }, [transportForm.providerType, transportForm.vehicleTypeId, fetchInhouseDrivers]);
+  }, [isFormLoading, transportForm.providerType, transportForm.vehicleTypeId, fetchInhouseDrivers]);
 
   const callTypeSummary = firstNonEmpty(detail?.call_type, cardDetail?.call_type, cardData?.typeOfCall);
   const billingEntitySummary = firstNonEmpty(cardDetail?.billing_entity);
@@ -849,13 +857,11 @@ const CoordinatorTransportCardView = ({ cardData, cardColor }) => {
     : findOptionLabel(companyOptions, transportForm.transportCompanyId) || "Third party";
 
   // Card detail feeds the summary strip; the request detail also feeds the call type.
-  const isSummaryLoading = loadingCardDetail;
-  const isCallTypeLoading = loadingCardDetail || isWaitingForDetail;
-  // First load only: the form fills from the request detail, and the crew list needs a call id.
-  const isFormLoading = isWaitingForDetail || (loadingCardDetail && !callId);
+  const isSummaryLoading = !isCardDetailReady;
+  const isCallTypeLoading = isFormLoading;
   // Keep existing rows visible during a background refresh (e.g. after save).
   const isTableLoading =
-    isWaitingForDetail || (loadingTransportRequestDetail && transportRequestRows.length === 0);
+    isFormLoading || (loadingTransportRequestDetail && transportRequestRows.length === 0);
   const isSaveBusy = isSubmitting || isSavingTransport;
 
   return (

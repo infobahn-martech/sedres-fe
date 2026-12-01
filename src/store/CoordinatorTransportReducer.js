@@ -18,8 +18,13 @@ const extractObjectEnvelope = (response) => {
 // One in-flight request per transport request id, so overlapping callers share it.
 const pendingTransportRequestDetail = new Map();
 
+// The store is shared by every card; only the most recently requested card may write its detail.
+let latestCardDetailKey = null;
+
 const useCoordinatorTransportReducer = create((set) => ({
   cardDetail: null,
+  // Card id the current `cardDetail` was fetched for (set once that fetch settles).
+  cardDetailCardId: null,
   loadingCardDetail: false,
   transportRequestDetail: null,
   loadingTransportRequestDetail: false,
@@ -35,15 +40,20 @@ const useCoordinatorTransportReducer = create((set) => ({
 
   fetchCardDetail: async (cardId) => {
     if (!cardId) {
-      set({ cardDetail: null, loadingCardDetail: false });
+      latestCardDetailKey = null;
+      set({ cardDetail: null, cardDetailCardId: null, loadingCardDetail: false });
       return;
     }
-    set({ cardDetail: null, loadingCardDetail: true });
+    const key = String(cardId);
+    latestCardDetailKey = key;
+    set({ cardDetail: null, cardDetailCardId: null, loadingCardDetail: true });
     try {
       const response = await transportContentService.getTransportRequestCardDetail(cardId);
-      set({ cardDetail: extractObjectEnvelope(response), loadingCardDetail: false });
+      if (latestCardDetailKey !== key) return;
+      set({ cardDetail: extractObjectEnvelope(response), cardDetailCardId: key, loadingCardDetail: false });
     } catch {
-      set({ cardDetail: null, loadingCardDetail: false });
+      if (latestCardDetailKey !== key) return;
+      set({ cardDetail: null, cardDetailCardId: key, loadingCardDetail: false });
     }
   },
 
