@@ -1105,3 +1105,9 @@
   }
 }
 
+// The shared 250px Actions column leaves the Package column no width in the narrow
+// Husbandry panel; the two row icons only need a compact column.
+.dispatch-notes-form .inbound-list-card .inbound-table .inbound-table__col-actions {
+  width: 110px;
+}
+
