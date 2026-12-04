@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import CommonHeader from "../../components/CommonHeader";
 import CustomTable from "../../components/customTable";
+import DeleteConfirmationModal from "../../components/DeleteConfirmationModal";
 import { AddEditThirdPartyVendorModal } from "./Modals/AddEditModal";
 import { RenderAction, RenderStatus, RenderText } from "./RenderCells";
 import useThirdPartyVendorReducer from "../../store/ThirdPartyVendorReducer";
@@ -11,10 +12,13 @@ const ThirdPartyVendor = () => {
     const vendors = useThirdPartyVendorReducer((state) => state.vendors);
     const isLoadingGet = useThirdPartyVendorReducer((state) => state.isLoadingGet);
     const totalCount = useThirdPartyVendorReducer((state) => state.totalCount);
+    const deleteVendor = useThirdPartyVendorReducer((state) => state.deleteVendor);
+    const isLoadingDelete = useThirdPartyVendorReducer((state) => state.isLoadingDelete);
 
     const [params, setParams] = useState({ page: 1, searchTerm: "", limit: 10 });
     const [showModal, setShowModal] = useState(false);
     const [selectedRow, setSelectedRow] = useState(null);
+    const [showDeleteModal, setShowDeleteModal] = useState(false);
 
     const apiParams = useMemo(
         () => ({ search: params.searchTerm || "", page: params.page, limit: params.limit }),
@@ -30,6 +34,30 @@ const ThirdPartyVendor = () => {
     const closeModal = () => {
         setShowModal(false);
         setSelectedRow(null);
+    };
+
+    const closeDeleteModal = () => {
+        if (isLoadingDelete) return;
+        setShowDeleteModal(false);
+        setSelectedRow(null);
+    };
+
+    const handleConfirmDelete = () => {
+        const third_party_vendor_id = selectedRow?.third_party_vendor_id;
+        if (!third_party_vendor_id || isLoadingDelete) return;
+        deleteVendor({
+            third_party_vendor_id,
+            cb: () => {
+                setShowDeleteModal(false);
+                setSelectedRow(null);
+                // Step back a page if this removed the last row on it.
+                if (list.length === 1 && params.page > 1) {
+                    setParams((prev) => ({ ...prev, page: prev.page - 1 }));
+                } else {
+                    getAllVendors(apiParams);
+                }
+            },
+        });
     };
 
     const cols = [
@@ -48,8 +76,12 @@ const ThirdPartyVendor = () => {
                 setSelectedRow(row);
                 setShowModal(true);
             },
+            onDeleteClick: (row) => {
+                setSelectedRow(row);
+                setShowDeleteModal(true);
+            },
             cell: RenderAction,
-            width: "80",
+            width: "100",
         },
     ];
 
@@ -91,6 +123,16 @@ const ThirdPartyVendor = () => {
                             closeModal();
                             getAllVendors(apiParams);
                         }}
+                    />
+                )}
+
+                {showDeleteModal && (
+                    <DeleteConfirmationModal
+                        show={showDeleteModal}
+                        isLoading={isLoadingDelete}
+                        onCancel={closeDeleteModal}
+                        onConfirm={handleConfirmDelete}
+                        deleteText={`Are you sure you want to delete ${selectedRow?.vendor_name || "this vendor"}?`}
                     />
                 )}
             </div>

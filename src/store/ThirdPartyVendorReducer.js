@@ -6,6 +6,7 @@ const useThirdPartyVendorReducer = create((set) => ({
     isLoadingGet: false,
     isLoadingDetail: false,
     isBeingUpdated: false,
+    isLoadingDelete: false,
     vendors: [],
     totalCount: 0,
     getAllVendors: async (params) => {
@@ -50,6 +51,21 @@ const useThirdPartyVendorReducer = create((set) => ({
             cb?.();
         } catch (err) {
             set({ isBeingUpdated: false });
+            const { error } = useAlertReducer.getState();
+            error(err?.response?.data?.message ?? err.message);
+        }
+    },
+    deleteVendor: async ({ third_party_vendor_id, cb }) => {
+        if (!third_party_vendor_id) return;
+        try {
+            set({ isLoadingDelete: true });
+            const { data } = await thirdPartyVendorService.deleteVendor(third_party_vendor_id);
+            set({ isLoadingDelete: false });
+            const { success } = useAlertReducer.getState();
+            success(data?.message ?? 'Vendor deleted successfully');
+            cb?.();
+        } catch (err) {
+            set({ isLoadingDelete: false });
             const { error } = useAlertReducer.getState();
             error(err?.response?.data?.message ?? err.message);
         }

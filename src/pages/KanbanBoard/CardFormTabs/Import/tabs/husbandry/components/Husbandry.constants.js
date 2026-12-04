@@ -295,6 +295,7 @@ export const SERVICE_FORM_RESET_VALUES = {
   // Third-Party Services
   thirdPartyServicesRequestEmailDocuments: [],
   thirdPartyServiceType: "",
+  thirdPartyServiceVendorId: "",
   thirdPartyServicesChargeCode: "",
   thirdPartyServicesDescription: "",
   thirdPartyServicesDocuments: [],

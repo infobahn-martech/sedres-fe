@@ -43,6 +43,8 @@ const ThirdPartyServicesContent = ({ formValues, handleChange, cardColor, showLa
 
   const [thirdPartyServiceCatalog, setThirdPartyServiceCatalog] = useState([]);
   const [loadingThirdPartyServiceCatalog, setLoadingThirdPartyServiceCatalog] = useState(false);
+  const [serviceVendors, setServiceVendors] = useState([]);
+  const [loadingServiceVendors, setLoadingServiceVendors] = useState(false);
 
   const callId = formValues.call_id || formValues.callId || formValues.card_call_id;
   const { errors: fieldErrors, validate, resetValidation } = useRequestEmailCrewValidation(formValues, {
@@ -92,6 +94,55 @@ const ThirdPartyServicesContent = ({ formValues, handleChange, cardColor, showLa
       cancelled = true;
     };
   }, []);
+
+  const selectedServiceId = formValues.thirdPartyServiceType;
+
+  useEffect(() => {
+    if (!selectedServiceId) {
+      setServiceVendors([]);
+      return undefined;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        setLoadingServiceVendors(true);
+        const { data } = await thirdPartyService.getThirdPartyServiceVendors(selectedServiceId);
+        if (!cancelled) setServiceVendors(unwrapApiList(data));
+      } catch {
+        if (!cancelled) setServiceVendors([]);
+      } finally {
+        if (!cancelled) setLoadingServiceVendors(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedServiceId]);
+
+  const vendorOptions = useMemo(
+    () =>
+      serviceVendors
+        .filter((v) => v?.third_party_vendor_id != null && String(v?.is_active ?? "1") === "1")
+        .map((v) => ({
+          value: String(v.third_party_vendor_id),
+          label: v.vendor_code ? `${v.vendor_name ?? ""} (${v.vendor_code})` : v.vendor_name ?? "",
+        })),
+    [serviceVendors]
+  );
+
+  const handleServiceTypeChange = (e) => {
+    handleChange("thirdPartyServiceType")(e);
+    handleChange("thirdPartyServiceVendorId")({ target: { value: "" } });
+  };
+
+  const handleVendorChange = (e) => {
+    const vendorId = e?.target?.value ?? "";
+    handleChange("thirdPartyServiceVendorId")({ target: { value: vendorId } });
+    const vendor = serviceVendors.find((v) => String(v.third_party_vendor_id) === String(vendorId));
+    if (vendor?.vendor_code) {
+      handleChange("thirdPartyServicesVendorCode")({ target: { value: vendor.vendor_code } });
+    }
+  };
 
   const fileToAttachment = (file) => ({
     name: file.name,
@@ -261,6 +312,9 @@ const ThirdPartyServicesContent = ({ formValues, handleChange, cardColor, showLa
     const payload = {
       call_id: Number(callId),
       third_party_service_id: Number(formValues.thirdPartyServiceType),
+      third_party_vendor_id: formValues.thirdPartyServiceVendorId
+        ? Number(formValues.thirdPartyServiceVendorId)
+        : null,
       charge_code: formValues.thirdPartyServicesChargeCode || "",
       vendor_code: (formValues.thirdPartyServicesVendorCode || "").trim(),
       remarks: formValues.thirdPartyServicesDescription || "",
@@ -296,6 +350,7 @@ const ThirdPartyServicesContent = ({ formValues, handleChange, cardColor, showLa
       resetValidation();
       showSavedLineItems(response);
       handleChange("thirdPartyServiceType")({ target: { value: "" } });
+      handleChange("thirdPartyServiceVendorId")({ target: { value: "" } });
       handleChange("thirdPartyServicesChargeCode")({ target: { value: "" } });
       handleChange("thirdPartyServicesVendorCode")({ target: { value: "" } });
       handleChange("thirdPartyServicesDescription")({ target: { value: "" } });
@@ -357,11 +412,11 @@ const ThirdPartyServicesContent = ({ formValues, handleChange, cardColor, showLa
                       </div>
                     </FormField>
                   </FormGroup>
-                      <FormGroup icon="list" label="Service Type" accent={THIRD_PARTY_ACCENT}>
+                  <FormGroup icon="list" label="Service Type" accent={THIRD_PARTY_ACCENT}>
                     <FormField>
                       <FormSelect
                         value={formValues.thirdPartyServiceType || ""}
-                        onChange={handleChange("thirdPartyServiceType")}
+                        onChange={handleServiceTypeChange}
                         options={serviceTypeOptions}
                         placeholder={
                           loadingThirdPartyServiceCatalog
@@ -369,6 +424,26 @@ const ThirdPartyServicesContent = ({ formValues, handleChange, cardColor, showLa
                             : "Select service type..."
                         }
                         disabled={loadingThirdPartyServiceCatalog}
+                      />
+                    </FormField>
+                  </FormGroup>
+
+                  <FormGroup icon="list" label="Vendor" accent={THIRD_PARTY_ACCENT}>
+                    <FormField>
+                      <FormSelect
+                        value={formValues.thirdPartyServiceVendorId || ""}
+                        onChange={handleVendorChange}
+                        options={vendorOptions}
+                        placeholder={
+                          !selectedServiceId
+                            ? "Select service type first..."
+                            : loadingServiceVendors
+                              ? "Loading vendors..."
+                              : vendorOptions.length === 0
+                                ? "No vendors available"
+                                : "Select vendor..."
+                        }
+                        disabled={!selectedServiceId || loadingServiceVendors}
                       />
                     </FormField>
                   </FormGroup>
