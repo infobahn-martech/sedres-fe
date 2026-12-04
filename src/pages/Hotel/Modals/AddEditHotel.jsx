@@ -24,6 +24,7 @@ export function HotelModal({ showModal, closeModal, onSuccess }) {
                 contact_no: showModal?.contact_no || "",
                 contact_email: showModal?.contact_email || "", // ✅ single email
                 hotel_address: showModal?.hotel_address || "",
+                vendor_code: showModal?.vendor_code || "",
             }
             : {
                 hotel_name: "",
@@ -31,6 +32,7 @@ export function HotelModal({ showModal, closeModal, onSuccess }) {
                 contact_no: "",
                 contact_email: "", // ✅ single email
                 hotel_address: "",
+                vendor_code: "",
             },
     });
 
@@ -41,6 +43,7 @@ export function HotelModal({ showModal, closeModal, onSuccess }) {
             contact_no: data.contact_no,
             contact_email: data.contact_email?.trim(), // ✅ single email string
             hotel_address: data.hotel_address,
+            vendor_code: data.vendor_code?.trim() || "",
         };
 
         const isEdit = !!showModal?.hotel_id;
@@ -78,7 +81,7 @@ export function HotelModal({ showModal, closeModal, onSuccess }) {
                     <div className="mb-lg-3 mb-sm-0">
                         <div className="permInputs row">
                             {/* HOTEL NAME */}
-                            <div className="col-lg-6 col-sm-12">
+                            <div className="col-12">
                                 <div className="form-field">
                                     <div className="form-floating desig-inp">
                                         <input
@@ -101,8 +104,13 @@ export function HotelModal({ showModal, closeModal, onSuccess }) {
                                 </div>
                             </div>
 
+                        </div>
+                    </div>
+
+                    <div className="mb-lg-3 mb-sm-0">
+                        <div className="permInputs row">
                             {/* CONTACT NAME */}
-                            <div className="col-lg-6 col-sm-12">
+                            <div className="col-12">
                                 <div className="form-field">
                                     <div className="form-floating desig-inp">
                                         <input
@@ -134,7 +142,7 @@ export function HotelModal({ showModal, closeModal, onSuccess }) {
                         </div>
                     </div>
 
-                    {/* ===== Contact No ===== */}
+                    {/* ===== Contact No + Email ===== */}
                     <div className="mb-lg-3 mb-sm-0">
                         <div className="permInputs row">
                             <div className="col-12">
@@ -173,12 +181,13 @@ export function HotelModal({ showModal, closeModal, onSuccess }) {
                                     )}
                                 </div>
                             </div>
+
                         </div>
                     </div>
 
-                    {/* ===== Contact Email (Single) ===== */}
                     <div className="mb-lg-3 mb-sm-0">
                         <div className="permInputs row">
+                            {/* CONTACT EMAIL (Single) */}
                             <div className="col-12">
                                 <div className="form-field">
                                     <div className="form-floating desig-inp">
@@ -210,9 +219,35 @@ export function HotelModal({ showModal, closeModal, onSuccess }) {
                         </div>
                     </div>
 
-                    {/* ===== Hotel Address (Full Row) ===== */}
+                    {/* ===== Vendor Code + Hotel Address ===== */}
                     <div className="mb-lg-3 mb-sm-0">
                         <div className="permInputs row">
+                            {/* VENDOR CODE */}
+                            <div className="col-12">
+                                <div className="form-field">
+                                    <div className="form-floating desig-inp">
+                                        <input
+                                            type="text"
+                                            className={`form-control ${errors.vendor_code ? "is-invalid" : ""}`}
+                                            placeholder="Vendor Code"
+                                            {...register("vendor_code")}
+                                        />
+                                        <label>Vendor Code</label>
+                                    </div>
+                                    {errors.vendor_code && (
+                                        <span className="field-error">
+                                            {errors.vendor_code.message}
+                                        </span>
+                                    )}
+                                </div>
+                            </div>
+
+                        </div>
+                    </div>
+
+                    <div className="mb-lg-3 mb-sm-0">
+                        <div className="permInputs row">
+                            {/* HOTEL ADDRESS */}
                             <div className="col-12">
                                 <div className="form-field">
                                     <div className="form-floating desig-inp">
@@ -267,7 +302,7 @@ export function HotelModal({ showModal, closeModal, onSuccess }) {
 
     return (
         <CustomModal
-            className="user-modal-sm"
+            className="user-modal-sm hotel-modal"
             dialgName="modal-dialog modal-dialog-centered"
             show={!!showModal}
             closeModal={() => closeModal(null)}

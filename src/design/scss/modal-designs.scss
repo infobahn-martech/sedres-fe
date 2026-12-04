@@ -653,6 +653,12 @@ body .user-modal-sm.driver-modal .modal-dialog {
   width: calc(100% - 32px);
 }
 
+// Add/Edit Hotel modal: single-column form, narrower dialog.
+body .user-modal-sm.hotel-modal .modal-dialog {
+  max-width: 620px !important;
+  width: calc(100% - 32px);
+}
+
 
 .driver-modal {
   .modal-content {

@@ -79,7 +79,7 @@ const Hotel = () => {
             sort: true,
         },
         {
-            name: "Contact No",
+            name: "Phone Number",
             selector: "contact_no",
             width: "200",
             thclass: "tb-head",
@@ -87,12 +87,12 @@ const Hotel = () => {
             sort: true,
         },
         {
-            name: "Contact Email",
-            selector: "contact_email",
+            name: "Vendor Code",
+            selector: "vendor_code",
             width: "260",
             thclass: "tb-head",
             contentClass: "table-content",
-            sort: true,
+            sort: false,
         },
         {
             name: "Hotel Address",
