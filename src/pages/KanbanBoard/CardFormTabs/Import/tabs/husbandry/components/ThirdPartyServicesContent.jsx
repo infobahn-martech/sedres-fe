@@ -149,10 +149,6 @@ const ThirdPartyServicesContent = ({ formValues, handleChange, cardColor, showLa
   const handleVendorChange = (e) => {
     const vendorId = e?.target?.value ?? "";
     handleChange("thirdPartyServiceVendorId")({ target: { value: vendorId } });
-    const vendor = serviceVendors.find((v) => String(v.third_party_vendor_id) === String(vendorId));
-    if (vendor?.vendor_code) {
-      handleChange("thirdPartyServicesVendorCode")({ target: { value: vendor.vendor_code } });
-    }
   };
 
   const fileToAttachment = (file) => ({
@@ -302,7 +298,6 @@ const ThirdPartyServicesContent = ({ formValues, handleChange, cardColor, showLa
     setField("thirdPartyServiceType", "");
     setField("thirdPartyServiceVendorId", "");
     setField("thirdPartyServicesChargeCode", "");
-    setField("thirdPartyServicesVendorCode", "");
     setField("thirdPartyServicesDescription", "");
     setField("thirdPartyServicesRequestEmailDocuments", []);
     setField("thirdPartyServicesDocuments", []);
@@ -336,7 +331,6 @@ const ThirdPartyServicesContent = ({ formValues, handleChange, cardColor, showLa
       setField("thirdPartyServiceType", detail?.third_party_service_id != null ? String(detail.third_party_service_id) : "");
       setField("thirdPartyServiceVendorId", detail?.third_party_vendor_id != null ? String(detail.third_party_vendor_id) : "");
       setField("thirdPartyServicesChargeCode", detail?.charge_code || "");
-      setField("thirdPartyServicesVendorCode", detail?.vendor_code || "");
       setField("thirdPartyServicesDescription", detail?.remarks || "");
       setField("thirdPartyServicesRequestEmailDocuments", []);
       setField("thirdPartyServicesDocuments", []);
@@ -390,7 +384,6 @@ const ThirdPartyServicesContent = ({ formValues, handleChange, cardColor, showLa
         ? Number(formValues.thirdPartyServiceVendorId)
         : null,
       charge_code: formValues.thirdPartyServicesChargeCode || "",
-      vendor_code: (formValues.thirdPartyServicesVendorCode || "").trim(),
       remarks: formValues.thirdPartyServicesDescription || "",
       launch_hire: isLaunchHire ? 1 : 0,
       location: isLaunchHire ? formValues.thirdPartyServicesLaunchHireLocation || "" : "",
@@ -563,17 +556,6 @@ const ThirdPartyServicesContent = ({ formValues, handleChange, cardColor, showLa
                         value={formValues.thirdPartyServicesChargeCode || ""}
                         onChange={handleChange("thirdPartyServicesChargeCode")}
                         placeholder="Enter charge code / project name..."
-                      />
-                    </FormField>
-                  </FormGroup>
-
-                  <FormGroup icon="notebook" label="Vendor Code" accent={THIRD_PARTY_ACCENT}>
-                    <FormField>
-                      <FormInput
-                        type="text"
-                        value={formValues.thirdPartyServicesVendorCode || ""}
-                        onChange={handleChange("thirdPartyServicesVendorCode")}
-                        placeholder="Enter vendor code..."
                       />
                     </FormField>
                   </FormGroup>
