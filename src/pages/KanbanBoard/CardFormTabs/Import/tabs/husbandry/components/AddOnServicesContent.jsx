@@ -30,6 +30,10 @@ const DOCUMENTS_ACCEPT_ATTR = ".pdf,.doc,.docx,.jpg,.jpeg,.png";
 
 const getRequestId = (row) => row?.addon_service_request_id ?? row?.id ?? null;
 
+// Existing server files are bound as { name, url, existing } so they show (and open) in the form;
+// only newly picked File objects are uploaded on save.
+const toExistingAttachment = (name, url) => ({ name: name || url, url, existing: true });
+
 const unwrapApiList = (axiosData) => {
   const payload = axiosData?.data ?? axiosData;
   if (Array.isArray(payload)) return payload;
@@ -287,20 +291,44 @@ const AddOnServicesContent = ({ formValues, handleChange, cardColor, showLaunchH
     (row) => {
       if (!getRequestId(row)) return;
       const hasCatalogService = row?.addon_service_id != null && row?.addon_service_id !== "";
-      const { date, time } = splitApiDateTimeParts(row?.booking_datetime || "", "");
+      const bookingDatetime = row?.launch_hire_booking_datetime ?? row?.booking_datetime ?? "";
+      const launchHireLocation = row?.launch_hire_location ?? row?.location ?? "";
+      const hasLaunchHire =
+        row?.launch_hire != null
+          ? String(row.launch_hire) === "1"
+          : Boolean(row?.launch_hire_booking_id || launchHireLocation || bookingDatetime);
+      const { date, time } = splitApiDateTimeParts(bookingDatetime || "", "");
+
+      const documents = Array.isArray(row?.documents) ? row.documents : [];
+      const existingDocuments = documents
+        .filter((doc) => doc?.file_url)
+        .map((doc) => toExistingAttachment(doc.document_name || doc.file_name, doc.file_url));
+      // Tanker Clearance: one slot per document name; the latest upload for a name wins.
+      const existingTankerDocuments = documents.reduce((acc, doc) => {
+        if (doc?.document_name && doc?.file_url) {
+          acc[doc.document_name] = toExistingAttachment(doc.file_name, doc.file_url);
+        }
+        return acc;
+      }, {});
       resetValidation();
       setEditingRequest(row);
       setField("addOnServiceType", hasCatalogService ? String(row.addon_service_id) : "Others");
       setField("addOnServiceTypeOther", hasCatalogService ? "" : row?.service_name || "");
       setField("addOnServicesDescription", row?.remarks || "");
-      setField("addOnServicesRequestEmailDocuments", []);
-      setField("addOnServicesDocuments", []);
-      setField("addOnServicesTankerDocuments", {});
+      setField(
+        "addOnServicesRequestEmailDocuments",
+        row?.request_email_url ? [toExistingAttachment(row.request_email, row.request_email_url)] : []
+      );
+      setField(
+        "addOnServicesDocuments",
+        Number(row?.addon_service_id) === ADD_ON_SERVICE_TYPE_IDS.TANKER_CLEARANCE ? [] : existingDocuments
+      );
+      setField("addOnServicesTankerDocuments", existingTankerDocuments);
       setField("addOnServicesHandlingRequired", String(row?.handling_required ?? "").toLowerCase() === "yes");
       setField("addOnServicesPalletsHandled", row?.pallets_handled != null ? String(row.pallets_handled) : "");
       setField("addOnServicesHandlingAmount", row?.handling_amount != null ? String(row.handling_amount) : "");
-      setField("addOnServicesLaunchHire", String(row?.launch_hire ?? "1") === "1");
-      setField("addOnServicesLaunchHireLocation", row?.location || "");
+      setField("addOnServicesLaunchHire", hasLaunchHire);
+      setField("addOnServicesLaunchHireLocation", launchHireLocation || "");
       setField("addOnServicesLaunchHireBookingDate", date || "");
       setField("addOnServicesLaunchHireBookingTime", time || "");
     },
@@ -651,7 +679,18 @@ const AddOnServicesContent = ({ formValues, handleChange, cardColor, showLaunchH
                                 <span>{docName}</span>
                                 {attachment ? (
                                   <span style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                                    <span style={{ color: "#64748b" }}>{attachment.name}</span>
+                                    {attachment.url ? (
+                                      <a
+                                        href={attachment.url}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        style={{ color: "#64748b" }}
+                                      >
+                                        {attachment.name}
+                                      </a>
+                                    ) : (
+                                      <span style={{ color: "#64748b" }}>{attachment.name}</span>
+                                    )}
                                     <button
                                       type="button"
                                       onClick={handleTankerDocumentRemove(docName)}

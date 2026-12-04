@@ -49,7 +49,19 @@ const AttachmentsList = ({
               <div className="upload-zone-files-list">
                 {attachments.map((item, index) => (
                   <div key={index} className="upload-zone-file-item">
-                    <span className="upload-zone-file-name">{item.name || item}</span>
+                    {item?.url ? (
+                      <a
+                        className="upload-zone-file-name"
+                        href={item.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        {item.name || item.url}
+                      </a>
+                    ) : (
+                      <span className="upload-zone-file-name">{item.name || item}</span>
+                    )}
                     <button
                       className="upload-zone-remove-btn"
                       onClick={(e) => {
