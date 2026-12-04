@@ -262,6 +262,7 @@ const ThirdPartyServicesContent = ({ formValues, handleChange, cardColor, showLa
       call_id: Number(callId),
       third_party_service_id: Number(formValues.thirdPartyServiceType),
       charge_code: formValues.thirdPartyServicesChargeCode || "",
+      vendor_code: (formValues.thirdPartyServicesVendorCode || "").trim(),
       remarks: formValues.thirdPartyServicesDescription || "",
       launch_hire: isLaunchHire ? 1 : 0,
       location: isLaunchHire ? formValues.thirdPartyServicesLaunchHireLocation || "" : "",
@@ -296,6 +297,7 @@ const ThirdPartyServicesContent = ({ formValues, handleChange, cardColor, showLa
       showSavedLineItems(response);
       handleChange("thirdPartyServiceType")({ target: { value: "" } });
       handleChange("thirdPartyServicesChargeCode")({ target: { value: "" } });
+      handleChange("thirdPartyServicesVendorCode")({ target: { value: "" } });
       handleChange("thirdPartyServicesDescription")({ target: { value: "" } });
       handleChange("thirdPartyServicesRequestEmailDocuments")({ target: { value: [] } });
       handleChange("thirdPartyServicesDocuments")({ target: { value: [] } });
@@ -378,6 +380,17 @@ const ThirdPartyServicesContent = ({ formValues, handleChange, cardColor, showLa
                         value={formValues.thirdPartyServicesChargeCode || ""}
                         onChange={handleChange("thirdPartyServicesChargeCode")}
                         placeholder="Enter charge code / project name..."
+                      />
+                    </FormField>
+                  </FormGroup>
+
+                  <FormGroup icon="notebook" label="Vendor Code" accent={THIRD_PARTY_ACCENT}>
+                    <FormField>
+                      <FormInput
+                        type="text"
+                        value={formValues.thirdPartyServicesVendorCode || ""}
+                        onChange={handleChange("thirdPartyServicesVendorCode")}
+                        placeholder="Enter vendor code..."
                       />
                     </FormField>
                   </FormGroup>
