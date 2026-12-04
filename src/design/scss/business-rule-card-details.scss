@@ -5,15 +5,16 @@
 $card-section: #eaecee;
 
 .br-card-details-dialog {
-  max-width: calc(100vw - 48px) !important;
-  width: calc(100vw - 48px) !important;
-  height: 94vh !important;
-  margin: 3vh auto !important;
+  // Same size as the card form panel (.cardform-panel: 98% x 95%), so the form column is as wide as on Add Card.
+  max-width: 98vw !important;
+  width: 98vw !important;
+  height: 95vh !important;
+  margin: 2.5vh auto !important;
 }
 
 .card-property-match-modal .br-card-details-dialog .modal-content {
-  height: 94vh;
-  max-height: 94vh;
+  height: 95vh;
+  max-height: 95vh;
   // Clips the header to the modal's own corners, so no white shows behind it.
   overflow: hidden !important;
 }
@@ -128,19 +129,20 @@ $card-section: #eaecee;
   .br-card-details-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 14px 16px;
-    padding: 0 16px;
+    gap: 0 16px;
+    padding: 0;
   }
 
+  // Row spacing comes from the common .cf-field (16px below, label 7px above the control).
   .br-card-details-field {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 0;
     min-width: 0;
 
-    label {
-      font-size: 12px;
-      color: var(--text-secondary);
+    // The wrapper owns the 16px row gap; the form control inside it adds none, so every row is spaced alike.
+    > .cf-field {
+      margin-bottom: 0;
     }
 
     &.br-card-details-field--full {
@@ -163,7 +165,7 @@ $card-section: #eaecee;
     display: flex;
     align-items: center;
     gap: 10px;
-    margin: 0 16px;
+    margin: 0 0 16px;
 
     &::before,
     &::after {
@@ -313,6 +315,14 @@ $card-section: #eaecee;
 
 // Every card field reads as a 40px box, whatever control its type draws.
 .br-card-details .br-card-details-field {
+  // Every control fills the row, so text inputs are as wide as the selects.
+  .br-generic-action,
+  input.form-control,
+  input.business-rule-form-condition-input,
+  textarea {
+    width: 100%;
+  }
+
   .br-condition-operator-wrap,
   .br-update-user-wrap,
   .br-color-condition-wrap {
@@ -388,12 +398,83 @@ $card-section: #eaecee;
 .br-card-details .br-card-details-note {
   flex-shrink: 0;
   margin: 0;
-  padding: 0 16px;
+  padding: 0;
   font-size: 13px;
   line-height: 1.4;
 }
 
-// "+" of Card fields: a dropdown under the section bar.
+// Add Card layout: the real Add Card skeleton (general-add-*), so the form panel and Email Preview look the same.
+.br-card-details .br-card-details-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+
+  // The modal is shorter than a page: every wrapper shares the free height, so the footer stays on screen.
+  .general-sections-wrapper,
+  .cf-section.general-info-section.general-info-section--add-mode,
+  .cf-section.general-info-section.general-info-section--add-mode .cf-section-body,
+  .general-add-mode-wrapper {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 0;
+    min-height: 0;
+    height: auto;
+  }
+
+  .cf-section.general-info-section.general-info-section--add-mode .general-add-3col-layout {
+    flex: 1 1 0;
+    min-height: 0;
+    height: auto;
+  }
+
+  .br-card-details-sidebar {
+    width: 100%;
+    overflow: visible;
+  }
+
+  .br-card-details-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  // Description now sits inside the form panel as a normal field.
+  .br-card-details-description {
+    flex: none;
+    height: 120px;
+    padding: 10px 14px;
+    background: var(--surface-primary);
+  }
+
+  .br-card-details-email-message {
+    width: 100%;
+    min-height: 320px;
+    padding: 12px 14px;
+    resize: none;
+    border: 1px solid var(--border-primary);
+    border-radius: 10px;
+    font-size: 13px;
+  }
+}
+
+// "+" of the form: a small round button at the top right of the form, its field list drops under it.
+.br-card-details .br-card-details-add-btn {
+  position: absolute;
+  top: -4px;
+  right: 0;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--border-primary);
+  border-radius: 50%;
+  background: var(--surface-primary);
+  color: $txtColor;
+}
+
 .br-card-details .br-card-details-add {
   position: relative;
   flex-shrink: 0;
@@ -490,5 +571,53 @@ $card-section: #eaecee;
     border-bottom: 1px solid var(--border-primary);
     background: var(--surface-primary);
     color: $txtColor;
+  }
+}
+
+// One dropdown arrow: the "▼" of the Add Card selects (.cf-multi-select-arrow) on every rule dropdown too.
+.br-card-details .br-card-details-field {
+  .br-condition-value-text,
+  .br-nonworking-trigger,
+  .br-color-condition-trigger {
+    > svg:last-child {
+      display: none;
+    }
+
+    &::after {
+      content: '▼';
+      flex-shrink: 0;
+      margin-left: auto;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+  }
+
+  select.form-select {
+    appearance: none;
+    padding-right: 32px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M1 3h10L6 10z' fill='%23475569'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 14px center;
+    background-size: 12px;
+  }
+}
+
+// Fields that are dropdowns on Add Card but plain text on the board: a text input still shows the "▼" arrow.
+.br-card-details .br-card-details-field--select .br-generic-action:has(input) {
+  position: relative;
+
+  input {
+    padding-right: 36px;
+  }
+
+  &::after {
+    content: '▼';
+    position: absolute;
+    top: 50%;
+    right: 14px;
+    transform: translateY(-50%);
+    font-size: 12px;
+    color: var(--text-secondary);
+    pointer-events: none;
   }
 }
