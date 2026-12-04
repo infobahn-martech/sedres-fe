@@ -93,11 +93,9 @@ const BusinessRules = () => {
   }, [page, limit, searchTerm, filter]);
 
   const handleToggleStatus = (ruleId) => {
-    // Enabled/Disabled/All is a server-side filter (is_enabled param) - a row that just
-    // changed state must be re-fetched under the current filter so it drops out of the
-    // Enabled view once disabled (and shows under Disabled), not just have its switch
-    // flip in place while staying listed under the wrong tab.
-    toggleBusinessRuleStatus(ruleId, { cb: fetchBusinessRules });
+    // The store already patches the toggled row in place. Re-fetch only under the
+    // Enabled/Disabled filters, where the row must drop out of the current list.
+    toggleBusinessRuleStatus(ruleId, { cb: filter === 'all' ? undefined : fetchBusinessRules });
   };
 
   const handleDelete = (ruleId) => {
