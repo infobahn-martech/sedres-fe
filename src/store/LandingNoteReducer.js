@@ -25,7 +25,8 @@ const useLandingNoteReducer = create((set) => ({
         try {
             set({ isLoadingList: true });
             const { data } = await landingNoteService.getAllLandingNotes(call_id, params);
-            set({ landingNotes: data?.data ?? [], landingTotal: data?.pagination?.total ?? 0, isLoadingList: false });
+            const notes = data?.data ?? [];
+            set({ landingNotes: notes, landingTotal: data?.pagination?.total ?? notes.length, isLoadingList: false });
         } catch (err) {
             const { error } = useAlertReducer.getState();
             set({ isLoadingList: false, landingNotes: [], landingTotal: 0 });
