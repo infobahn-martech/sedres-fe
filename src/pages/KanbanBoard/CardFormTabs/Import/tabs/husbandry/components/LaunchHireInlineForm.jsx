@@ -1,10 +1,26 @@
 import { useEffect, useRef } from "react";
 import PropTypes from "prop-types";
-import { FiNavigation, FiSend } from "react-icons/fi";
+import { FiAlertCircle, FiNavigation, FiSend } from "react-icons/fi";
 import DateTimePickerField from "@/pages/KanbanBoard/CardFormTabs/shared/components/DateTimePickerField";
 import ChecklistMultiSelect from "../../appointment/checklistTab/ChecklistMultiSelect";
 
 const LOCATION_OPTIONS = ["Freighter Anchorage", "RT7", "Sea Island", "Juaymah"];
+
+const RequiredMark = () => (
+  <span className="crew-launch-hire-panel__required" aria-hidden="true">*</span>
+);
+
+const FieldError = ({ message }) =>
+  message ? (
+    <span className="crew-launch-hire-panel__error" role="alert">
+      <FiAlertCircle size={12} aria-hidden="true" />
+      {message}
+    </span>
+  ) : null;
+
+FieldError.propTypes = {
+  message: PropTypes.string,
+};
 
 // Compact inline scheduling panel for the Crew Summary "Request Launch
 // Hire" action. Always mounted (even collapsed) so open/close can transition
@@ -15,6 +31,8 @@ const LaunchHireInlineForm = ({
   dateValue,
   timeValue,
   error,
+  batchError,
+  locationError,
   isSubmitting,
   onDateTimeChange,
   onCancel,
@@ -26,6 +44,7 @@ const LaunchHireInlineForm = ({
   onLocationChange,
 }) => {
   const fieldWrapperRef = useRef(null);
+  const hasAnyError = Boolean(error || batchError || locationError);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -52,7 +71,7 @@ const LaunchHireInlineForm = ({
       style={{ "--card-color": cardColor }}
       aria-hidden={!open}
     >
-      <div className="crew-launch-hire-panel__inner">
+      <div className={`crew-launch-hire-panel__inner${hasAnyError ? " crew-launch-hire-panel__inner--has-errors" : ""}`}>
         <div className="crew-launch-hire-panel__info">
           <span className="crew-launch-hire-panel__icon" aria-hidden="true">
             <FiNavigation size={16} />
@@ -65,7 +84,9 @@ const LaunchHireInlineForm = ({
 
         {onSelectChange && (
           <div className="crew-launch-hire-panel__field">
-            <label className="crew-launch-hire-panel__label">Batch</label>
+            <label className="crew-launch-hire-panel__label" htmlFor="launch-hire-batch-multiselect">
+              Batch <RequiredMark />
+            </label>
             <ChecklistMultiSelect
               value={selectValue}
               onChange={(e) => onSelectChange(e.target.value)}
@@ -73,18 +94,23 @@ const LaunchHireInlineForm = ({
               placeholder="Select batch(es)"
               disabled={isSubmitting}
               id="launch-hire-batch-multiselect"
-              className="crew-launch-hire-batch-select"
+              className={`crew-launch-hire-batch-select${batchError ? " crew-launch-hire-batch-select--error" : ""}`}
             />
+            <FieldError message={batchError} />
           </div>
         )}
 
         {onLocationChange && (
           <div className="crew-launch-hire-panel__field">
-            <label className="crew-launch-hire-panel__label">Location</label>
+            <label className="crew-launch-hire-panel__label" htmlFor="launch-hire-location-select">
+              Location <RequiredMark />
+            </label>
             <select
-              className="crew-launch-hire-panel__select"
+              id="launch-hire-location-select"
+              className={`crew-launch-hire-panel__select${locationError ? " crew-launch-hire-panel__select--error" : ""}`}
               value={locationValue}
               disabled={isSubmitting}
+              aria-invalid={Boolean(locationError)}
               onChange={(e) => onLocationChange(e.target.value)}
             >
               <option value="">Select location</option>
@@ -94,11 +120,14 @@ const LaunchHireInlineForm = ({
                 </option>
               ))}
             </select>
+            <FieldError message={locationError} />
           </div>
         )}
 
         <div className="crew-launch-hire-panel__field" ref={fieldWrapperRef}>
-          <label className="crew-launch-hire-panel__label">Launch Date &amp; Time *</label>
+          <label className="crew-launch-hire-panel__label">
+            Launch Date &amp; Time <RequiredMark />
+          </label>
           <DateTimePickerField
             dateValue={dateValue}
             timeValue={timeValue}
@@ -108,7 +137,7 @@ const LaunchHireInlineForm = ({
             placeholder="Select date and time"
             minDate={new Date()}
           />
-          {error && <span className="crew-launch-hire-panel__error">{error}</span>}
+          <FieldError message={error} />
         </div>
 
         <div className="crew-launch-hire-panel__actions">
@@ -150,6 +179,8 @@ LaunchHireInlineForm.propTypes = {
   dateValue: PropTypes.string,
   timeValue: PropTypes.string,
   error: PropTypes.string,
+  batchError: PropTypes.string,
+  locationError: PropTypes.string,
   isSubmitting: PropTypes.bool,
   onDateTimeChange: PropTypes.func.isRequired,
   onCancel: PropTypes.func.isRequired,

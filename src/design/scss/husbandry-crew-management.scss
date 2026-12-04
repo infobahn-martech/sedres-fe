@@ -3648,6 +3648,14 @@
   background: color-mix(in srgb, var(--card-color, #00368c) 6%, var(--surface-primary));
   border: 1px solid color-mix(in srgb, var(--card-color, #00368c) 18%, var(--surface-primary));
   box-shadow: $shadow-sm;
+  transition: padding-bottom 0.18s ease;
+}
+
+// Field errors are absolutely positioned under their inputs (so they don't
+// shift the action buttons) — reserve room below so they don't sit on the
+// panel's bottom border.
+.crew-launch-hire-panel__inner--has-errors {
+  padding-bottom: calc(#{$space-4} + 20px);
 }
 
 .crew-launch-hire-panel__info {
@@ -3707,23 +3715,51 @@
   color: var(--text-primary);
 }
 
+.crew-launch-hire-panel__required {
+  margin-left: 2px;
+  color: $status-danger;
+}
+
+// Native select restyled to match the Batch multi-select beside it: same
+// height, radius, chevron and card-color hover/focus ring.
 .crew-launch-hire-panel__select {
   height: 40px;
-  padding: 0 $space-2;
+  padding: 0 32px 0 10px;
   border: 1px solid var(--border-primary);
   border-radius: 8px;
   font-size: 13px;
   color: var(--text-primary);
-  background: var(--surface-primary);
+  background-color: var(--surface-primary);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  appearance: none;
+  cursor: pointer;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+
+  &:hover:not(:disabled) {
+    border-color: var(--card-color, #00368c);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--card-color, #00368c) 12%, transparent);
+  }
+
+  &:focus,
+  &:focus-visible {
+    outline: none;
+    border-color: var(--card-color, #00368c);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--card-color, #00368c) 16%, transparent);
+  }
 
   &:disabled {
     opacity: 0.6;
     cursor: not-allowed;
   }
 
-  &:focus-visible {
-    outline: 2px solid var(--card-color, #2563eb);
-    outline-offset: 1px;
+  &--error,
+  &--error:hover:not(:disabled),
+  &--error:focus {
+    border-color: $status-danger;
+    background-color: color-mix(in srgb, #{$status-danger} 4%, var(--surface-primary));
+    box-shadow: 0 0 0 3px color-mix(in srgb, #{$status-danger} 12%, transparent);
   }
 }
 
@@ -3753,6 +3789,14 @@
 .crew-launch-hire-batch-select .cf-multiselect-input:focus-within {
   border-color: var(--card-color, #00368c);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--card-color, #00368c) 16%, transparent);
+}
+
+.crew-launch-hire-batch-select--error .cf-multiselect-input,
+.crew-launch-hire-batch-select--error .cf-multiselect-input:hover,
+.crew-launch-hire-batch-select--error .cf-multiselect-input:focus-within {
+  border-color: $status-danger;
+  background-color: color-mix(in srgb, #{$status-danger} 4%, var(--surface-primary));
+  box-shadow: 0 0 0 3px color-mix(in srgb, #{$status-danger} 12%, transparent);
 }
 
 .crew-launch-hire-batch-select .cf-multiselect-placeholder {
@@ -3816,14 +3860,34 @@
 // .actions' align-self: flex-end (below) then drops the buttons to match,
 // misaligning them from the input the moment an error appears.
 .crew-launch-hire-panel__error {
-  display: block;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   position: absolute;
   top: 100%;
-  left: 0;
-  margin-top: 4px;
-  font-size: 11px;
+  left: 2px;
+  margin-top: 6px;
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.2;
   color: $status-danger;
   white-space: nowrap;
+  animation: crewLaunchHireErrorIn 0.18s ease-out;
+
+  svg {
+    flex-shrink: 0;
+  }
+}
+
+@keyframes crewLaunchHireErrorIn {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .crew-launch-hire-panel__actions {

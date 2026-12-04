@@ -290,6 +290,8 @@ const CrewImmigrationDashboard = ({ card, formValues, cardColor }) => {
   const sharedCallDetail = useContext(CallDetailContext);
   const [launchBatches, setLaunchBatches] = useState([]);
   const [launchLocation, setLaunchLocation] = useState("");
+  const [launchBatchError, setLaunchBatchError] = useState("");
+  const [launchLocationError, setLaunchLocationError] = useState("");
 
   const resolveCallAndVesselIds = useCallback(async () => {
     let resolvedCallId = Number(formValues?.call_id ?? formValues?.callId ?? card?.call_id ?? card?.callId);
@@ -731,14 +733,30 @@ const CrewImmigrationDashboard = ({ card, formValues, cardColor }) => {
     }
   };
 
-  const handleCancelLaunchHire = () => {
-    if (isSubmittingLaunchHire) return;
+  const resetLaunchHireForm = () => {
     setShowLaunchHireForm(false);
     setLaunchDate("");
     setLaunchTime("");
     setLaunchDateTimeError("");
     setLaunchBatches([]);
     setLaunchLocation("");
+    setLaunchBatchError("");
+    setLaunchLocationError("");
+  };
+
+  const handleCancelLaunchHire = () => {
+    if (isSubmittingLaunchHire) return;
+    resetLaunchHireForm();
+  };
+
+  const handleLaunchBatchesChange = (batches) => {
+    setLaunchBatches(batches);
+    if (Array.isArray(batches) && batches.length > 0) setLaunchBatchError("");
+  };
+
+  const handleLaunchLocationChange = (location) => {
+    setLaunchLocation(location);
+    if (location) setLaunchLocationError("");
   };
 
   const handleLaunchHireButtonClick = () => {
@@ -762,23 +780,23 @@ const CrewImmigrationDashboard = ({ card, formValues, cardColor }) => {
 
   const handleSubmitLaunchHire = async () => {
     if (isSubmittingLaunchHire) return;
-    if (launchBatches.length === 0) {
-      setLaunchDateTimeError("Select at least one batch.");
-      return;
-    }
-    if (!launchLocation) {
-      setLaunchDateTimeError("Select a location.");
-      return;
-    }
+
+    // Validate every field at once so each error shows under its own field.
+    const batchError = launchBatches.length === 0 ? "Select at least one batch." : "";
+    const locationError = !launchLocation ? "Select a location." : "";
+    let dateTimeError = "";
     if (!launchDate) {
-      setLaunchDateTimeError("Select a launch date and time.");
-      return;
+      dateTimeError = "Select a launch date and time.";
+    } else {
+      const selected = new Date(`${launchDate}T${launchTime || "00:00"}`);
+      if (Number.isNaN(selected.getTime()) || selected.getTime() < Date.now()) {
+        dateTimeError = "Launch date and time cannot be in the past.";
+      }
     }
-    const selected = new Date(`${launchDate}T${launchTime || "00:00"}`);
-    if (Number.isNaN(selected.getTime()) || selected.getTime() < Date.now()) {
-      setLaunchDateTimeError("Launch date and time cannot be in the past.");
-      return;
-    }
+    setLaunchBatchError(batchError);
+    setLaunchLocationError(locationError);
+    setLaunchDateTimeError(dateTimeError);
+    if (batchError || locationError || dateTimeError) return;
 
     setIsSubmittingLaunchHire(true);
     try {
@@ -796,12 +814,7 @@ const CrewImmigrationDashboard = ({ card, formValues, cardColor }) => {
       });
 
       notify("Launch hire request submitted successfully.", "success");
-      setShowLaunchHireForm(false);
-      setLaunchDate("");
-      setLaunchTime("");
-      setLaunchDateTimeError("");
-      setLaunchBatches([]);
-      setLaunchLocation("");
+      resetLaunchHireForm();
       setLaunchHireRequested(true);
     } catch (err) {
       notify(err?.response?.data?.message ?? "Failed to submit launch hire request. Please try again.", "error");
@@ -1031,15 +1044,17 @@ const CrewImmigrationDashboard = ({ card, formValues, cardColor }) => {
             dateValue={launchDate}
             timeValue={launchTime}
             error={launchDateTimeError}
+            batchError={launchBatchError}
+            locationError={launchLocationError}
             isSubmitting={isSubmittingLaunchHire}
             onDateTimeChange={handleLaunchDateTimeChange}
             onCancel={handleCancelLaunchHire}
             onSubmit={handleSubmitLaunchHire}
             selectValue={launchBatches}
-            onSelectChange={setLaunchBatches}
+            onSelectChange={handleLaunchBatchesChange}
             selectOptions={availableBatches}
             locationValue={launchLocation}
-            onLocationChange={setLaunchLocation}
+            onLocationChange={handleLaunchLocationChange}
           />
 
           {canViewCrewList && (isListingLoading && listingRows.length === 0 ? (
