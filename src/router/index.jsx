@@ -91,6 +91,7 @@ import TransportCompany from "../pages/TransportCompany";
 import Hospital from "../pages/Hospital";
 import MedicalServices from "../pages/MedicalServices";
 import ThirdPartyService from "../pages/ThirdPartyService";
+import ThirdPartyVendor from "../pages/ThirdPartyVendor";
 import HospitalServices from "../pages/HospitalServices";
 import MWPHistory from "../pages/MWPHistory";
 import KPITasks from "../pages/KPITasks";
@@ -440,6 +441,7 @@ const router = createBrowserRouter(
                 { path: "/hospital-management", element: <RouteGuard><Hospital /></RouteGuard> },
                 { path: "/medical-services", element: <RouteGuard><MedicalServices /></RouteGuard> },
                 { path: "/third-party-service", element: <RouteGuard><ThirdPartyService /></RouteGuard> },
+                { path: "/third-party-vendor", element: <RouteGuard><ThirdPartyVendor /></RouteGuard> },
                 { path: "/hospital-services", element: <RouteGuard><HospitalServices /></RouteGuard> },
                 {
                   path: ROUTE_PATHS.MWP_HISTORY,

@@ -533,11 +533,15 @@ function SideNav({ isMobileMenuOpen, onCloseMobileMenu, activePortal = null }) {
       hasPermission: true,
     },
     {
-      menu: 'Third Party Service',
+      menu: 'Third Party Management',
       isDefaultMenu: true,
-      to: '/third-party-service',
       icon: thirdPartyIcon,
       hasPermission: true,
+      isOpen: false,
+      subMenus: [
+        { menu: 'Third Party Service', to: '/third-party-service', hasPermission: true },
+        { menu: 'Third Party Vendor', to: '/third-party-vendor', hasPermission: true },
+      ],
     },
     {
       menu: 'Material Management',
