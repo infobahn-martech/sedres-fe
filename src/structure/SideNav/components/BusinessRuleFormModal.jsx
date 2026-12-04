@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { FiX, FiPlus, FiUploadCloud, FiChevronDown, FiChevronUp, FiTrash2, FiFilter, FiUsers, FiInfo, FiCalendar, FiDownload } from 'react-icons/fi';
+import { FiX, FiArrowLeft, FiPlus,FiUploadCloud, FiChevronDown, FiChevronUp, FiTrash2, FiFilter, FiUsers, FiInfo, FiCalendar, FiDownload } from 'react-icons/fi';
 import { LuTriangle } from 'react-icons/lu';
 import { Modal } from 'react-bootstrap';
 import PropTypes from 'prop-types';
@@ -7326,9 +7326,19 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
     >
       <div className="business-rule-form-modal-shell">
         <header className="business-rule-form-modal-header">
-          <h2 className="business-rule-form-modal-title">
-            {isCopyMode ? 'Copy Business Rule' : (isEditMode ? 'Edit Business Rule' : 'Add business rule')}
-          </h2>
+          <div className="br-modal-header-left">
+            <button
+              type="button"
+              className="br-modal-back-btn"
+              onClick={handleCloseAttempt}
+              aria-label="Back"
+            >
+              <FiArrowLeft size={18} />
+            </button>
+            <h2 className="business-rule-form-modal-title">
+              {isCopyMode ? 'Copy Business Rule' : (isEditMode ? 'Edit Business Rule' : 'Add business rule')}
+            </h2>
+          </div>
           <button
             type="button"
             className="business-rule-form-modal-close"
