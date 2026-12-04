@@ -2606,7 +2606,11 @@ function NotificationSettingsModal({
   // Never for a saved action: its settings may still be loading, and Update would overwrite them.
   const defaultTemplate = initialSettings?.notification_id
     ? undefined
-    : NOTIFICATION_DEFAULT_TEMPLATES.find((t) => t.triggerPattern.test(triggerName ?? ''));
+    : NOTIFICATION_DEFAULT_TEMPLATES.find((t) => t.triggerPattern.test(triggerName ?? ''))
+      ?? (triggerName ? {
+        subject: `{Title} - {{Board Name}}{{Internal Card Id}} ${triggerName}`,
+        heading: `${triggerName} by `,
+      } : undefined);
 
   useEffect(() => {
     if (!show) return;
