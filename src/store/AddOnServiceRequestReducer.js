@@ -38,6 +38,18 @@ const useAddOnServiceRequestReducer = create((set) => ({
             throw err;
         }
     },
+
+    updateAddOnServiceRequest: async (formData) => {
+        set({ isSaving: true });
+        try {
+            const response = await addOnService.updateAddOnServiceRequest(formData);
+            set({ isSaving: false });
+            return response;
+        } catch (err) {
+            set({ isSaving: false });
+            throw err;
+        }
+    },
 }));
 
 export default useAddOnServiceRequestReducer;

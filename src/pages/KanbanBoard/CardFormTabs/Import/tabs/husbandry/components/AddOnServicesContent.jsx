@@ -19,12 +19,16 @@ import {
   ADD_ON_SERVICE_TYPE_IDS,
   TANKER_CLEARANCE_DOCUMENT_NAMES,
 } from "./Husbandry.constants";
+import { splitApiDateTimeParts } from "@/shared/helpers/dateTimeFieldUtils";
+import { FiEdit2 } from "react-icons/fi";
 
 const ADD_ON_SERVICE_ACCENT = SERVICE_ACCENT[MAIN_TABS.ADD_ON_SERVICES];
 
 const REQUEST_EMAIL_ACCEPT_ATTR = ".msg,.eml,.pdf,.doc,.docx";
 const REQUEST_EMAIL_EXT_RE = /\.(msg|eml|pdf|doc|docx)$/i;
 const DOCUMENTS_ACCEPT_ATTR = ".pdf,.doc,.docx,.jpg,.jpeg,.png";
+
+const getRequestId = (row) => row?.addon_service_request_id ?? row?.id ?? null;
 
 const unwrapApiList = (axiosData) => {
   const payload = axiosData?.data ?? axiosData;
@@ -50,9 +54,14 @@ const AddOnServicesContent = ({ formValues, handleChange, cardColor, showLaunchH
   const [addOnServiceCatalog, setAddOnServiceCatalog] = useState([]);
   const [loadingAddOnServiceCatalog, setLoadingAddOnServiceCatalog] = useState(false);
 
+  const [editingRequest, setEditingRequest] = useState(null);
+  const isEditMode = Boolean(editingRequest);
+  // When editing, the request already has a request email on the server — a new one is optional.
+  const hasExistingRequestEmail = Boolean(editingRequest?.request_email_url);
+
   const callId = formValues.call_id || formValues.callId || formValues.card_call_id;
   const { errors: fieldErrors, validate, resetValidation } = useRequestEmailCrewValidation(formValues, {
-    requestEmailField: "addOnServicesRequestEmailDocuments",
+    requestEmailField: isEditMode && hasExistingRequestEmail ? undefined : "addOnServicesRequestEmailDocuments",
   });
   const { showSavedLineItems, lineItemsModal } = useServiceLineItemsModal(callId);
   const isOthersSelected = formValues.addOnServiceType === "Others";
@@ -66,6 +75,7 @@ const AddOnServicesContent = ({ formValues, handleChange, cardColor, showLaunchH
     isSaving,
     getAddOnServiceRequests,
     createAddOnServiceRequest,
+    updateAddOnServiceRequest,
   } = useAddOnServiceRequestReducer();
 
   useEffect(() => {
@@ -252,6 +262,57 @@ const AddOnServicesContent = ({ formValues, handleChange, cardColor, showLaunchH
     handleChange("addOnServicesTankerDocuments")({ target: { value: next } });
   };
 
+  const setField = useCallback(
+    (field, value) => handleChange(field)({ target: { value } }),
+    [handleChange]
+  );
+
+  const resetForm = useCallback(() => {
+    setField("addOnServiceType", "");
+    setField("addOnServiceTypeOther", "");
+    setField("addOnServicesDescription", "");
+    setField("addOnServicesRequestEmailDocuments", []);
+    setField("addOnServicesDocuments", []);
+    setField("addOnServicesLaunchHire", true);
+    setField("addOnServicesLaunchHireLocation", "");
+    setField("addOnServicesLaunchHireBookingDate", "");
+    setField("addOnServicesLaunchHireBookingTime", "");
+    setField("addOnServicesHandlingRequired", false);
+    setField("addOnServicesPalletsHandled", "");
+    setField("addOnServicesHandlingAmount", "");
+    setField("addOnServicesTankerDocuments", {});
+  }, [setField]);
+
+  const handleEditRequest = useCallback(
+    (row) => {
+      if (!getRequestId(row)) return;
+      const hasCatalogService = row?.addon_service_id != null && row?.addon_service_id !== "";
+      const { date, time } = splitApiDateTimeParts(row?.booking_datetime || "", "");
+      resetValidation();
+      setEditingRequest(row);
+      setField("addOnServiceType", hasCatalogService ? String(row.addon_service_id) : "Others");
+      setField("addOnServiceTypeOther", hasCatalogService ? "" : row?.service_name || "");
+      setField("addOnServicesDescription", row?.remarks || "");
+      setField("addOnServicesRequestEmailDocuments", []);
+      setField("addOnServicesDocuments", []);
+      setField("addOnServicesTankerDocuments", {});
+      setField("addOnServicesHandlingRequired", String(row?.handling_required ?? "").toLowerCase() === "yes");
+      setField("addOnServicesPalletsHandled", row?.pallets_handled != null ? String(row.pallets_handled) : "");
+      setField("addOnServicesHandlingAmount", row?.handling_amount != null ? String(row.handling_amount) : "");
+      setField("addOnServicesLaunchHire", String(row?.launch_hire ?? "1") === "1");
+      setField("addOnServicesLaunchHireLocation", row?.location || "");
+      setField("addOnServicesLaunchHireBookingDate", date || "");
+      setField("addOnServicesLaunchHireBookingTime", time || "");
+    },
+    [setField, resetValidation]
+  );
+
+  const handleCancelEdit = useCallback(() => {
+    setEditingRequest(null);
+    resetValidation();
+    resetForm();
+  }, [resetForm, resetValidation]);
+
   const handleSave = useCallback(async () => {
     if (!callId) {
       notify("Call is required to save an add-on service request.", "error", "top-center");
@@ -287,10 +348,15 @@ const AddOnServicesContent = ({ formValues, handleChange, cardColor, showLaunchH
       (docName) => tankerDocuments[docName]?.file instanceof File
     ).map((docName) => ({ name: docName, file: tankerDocuments[docName].file }));
 
+    const editingRequestId = isEditMode ? getRequestId(editingRequest) : null;
     const payload = {
+      ...(editingRequestId ? { addon_service_request_id: Number(editingRequestId) } : {}),
       call_id: Number(callId),
       ...(isOthersSelected
-        ? { service_name: formValues.addOnServiceTypeOther || "" }
+        ? {
+            ...(editingRequestId ? { addon_service_id: null } : {}),
+            service_name: formValues.addOnServiceTypeOther || "",
+          }
         : { addon_service_id: Number(formValues.addOnServiceType) }),
       remarks: formValues.addOnServicesDescription || "",
       ...(isProvisionDelivery && {
@@ -331,31 +397,30 @@ const AddOnServicesContent = ({ formValues, handleChange, cardColor, showLaunchH
     }
 
     try {
-      const response = await createAddOnServiceRequest(formData);
+      const response = editingRequestId
+        ? await updateAddOnServiceRequest(formData)
+        : await createAddOnServiceRequest(formData);
       notify(
-        getApiMessage(response, "Add-on service request created successfully"),
+        getApiMessage(
+          response,
+          editingRequestId
+            ? "Add-on service request updated successfully"
+            : "Add-on service request created successfully"
+        ),
         "success",
         "top-center"
       );
       resetValidation();
-      showSavedLineItems(response);
-      handleChange("addOnServiceType")({ target: { value: "" } });
-      handleChange("addOnServiceTypeOther")({ target: { value: "" } });
-      handleChange("addOnServicesDescription")({ target: { value: "" } });
-      handleChange("addOnServicesRequestEmailDocuments")({ target: { value: [] } });
-      handleChange("addOnServicesDocuments")({ target: { value: [] } });
-      handleChange("addOnServicesLaunchHire")({ target: { value: true } });
-      handleChange("addOnServicesLaunchHireLocation")({ target: { value: "" } });
-      handleChange("addOnServicesLaunchHireBookingDate")({ target: { value: "" } });
-      handleChange("addOnServicesLaunchHireBookingTime")({ target: { value: "" } });
-      handleChange("addOnServicesHandlingRequired")({ target: { value: false } });
-      handleChange("addOnServicesPalletsHandled")({ target: { value: "" } });
-      handleChange("addOnServicesHandlingAmount")({ target: { value: "" } });
-      handleChange("addOnServicesTankerDocuments")({ target: { value: {} } });
+      if (!editingRequestId) showSavedLineItems(response);
+      setEditingRequest(null);
+      resetForm();
       await getAddOnServiceRequests(callId);
     } catch (error) {
       notify(
-        error?.response?.data?.message || "Failed to create add-on service request",
+        error?.response?.data?.message ||
+          (editingRequestId
+            ? "Failed to update add-on service request"
+            : "Failed to create add-on service request"),
         "error",
         "top-center"
       );
@@ -368,13 +433,45 @@ const AddOnServicesContent = ({ formValues, handleChange, cardColor, showLaunchH
     isTankerClearance,
     isLaunchHire,
     tankerDocuments,
+    isEditMode,
+    editingRequest,
     createAddOnServiceRequest,
+    updateAddOnServiceRequest,
     getAddOnServiceRequests,
-    handleChange,
     validate,
     resetValidation,
+    resetForm,
     showSavedLineItems,
   ]);
+
+  const editingRequestId = getRequestId(editingRequest);
+  const requestColumns = useMemo(
+    () => [
+      ...ADD_ON_SERVICE_REQUEST_COLUMNS,
+      {
+        key: "actions",
+        header: "Action",
+        render: (row) => {
+          const rowId = getRequestId(row);
+          const isActive = rowId != null && String(rowId) === String(editingRequestId);
+          return (
+            <button
+              type="button"
+              className="crew-pass-requests-table__doc-btn"
+              onClick={() => handleEditRequest(row)}
+              disabled={!rowId || isSaving}
+              aria-label="Edit request"
+              title="Edit"
+              style={isActive ? { background: "#e0e7ff", color: "#1d4ed8" } : undefined}
+            >
+              <FiEdit2 size={14} />
+            </button>
+          );
+        },
+      },
+    ],
+    [editingRequestId, handleEditRequest, isSaving]
+  );
 
   const requestEmailAttachments = normalizeAttachmentList(
     formValues.addOnServicesRequestEmailDocuments || []
@@ -391,8 +488,12 @@ const AddOnServicesContent = ({ formValues, handleChange, cardColor, showLaunchH
               <div className={`crew-pass-request-details-card husb-accent-${ADD_ON_SERVICE_ACCENT}`}>
                 <PremiumCardHeader
                   icon="addOnServices"
-                  title="Request Details"
-                  subtitle="Submit an add-on service request for this call"
+                  title={isEditMode ? "Edit Request" : "Request Details"}
+                  subtitle={
+                    isEditMode
+                      ? `Update ${editingRequest?.service_name || "the selected"} add-on service request`
+                      : "Submit an add-on service request for this call"
+                  }
                   headerClassName="crew-pass-request-details-card__header"
                   titleClassName="crew-pass-request-details-card__title"
                 />
@@ -467,7 +568,7 @@ const AddOnServicesContent = ({ formValues, handleChange, cardColor, showLaunchH
                     </FormGroup>
                   )}
 
-                  <FormGroup icon="mail" label="Request Email *" accent={ADD_ON_SERVICE_ACCENT} error={fieldErrors.requestEmail}>
+                  <FormGroup icon="mail" label={isEditMode && hasExistingRequestEmail ? "Request Email" : "Request Email *"} accent={ADD_ON_SERVICE_ACCENT} error={fieldErrors.requestEmail}>
                     <FormField>
                       <div className="transport-upload-box">
                         <AttachmentsList
@@ -613,9 +714,28 @@ const AddOnServicesContent = ({ formValues, handleChange, cardColor, showLaunchH
                     </div>
                   </FormGroup>
                 </div>
-                <div className="form-save-button-wrapper cgpass-save-footer">
+                <div className="form-save-button-wrapper cgpass-save-footer" style={{ gap: 10 }}>
+                  {isEditMode && (
+                    <button
+                      type="button"
+                      onClick={handleCancelEdit}
+                      disabled={isSaving}
+                      style={{
+                        background: "var(--surface-primary)",
+                        border: "1px solid var(--border-primary)",
+                        color: "var(--text-primary)",
+                        padding: "9px 20px",
+                        borderRadius: 999,
+                        fontSize: 13,
+                        fontWeight: 600,
+                        cursor: "pointer",
+                      }}
+                    >
+                      Cancel
+                    </button>
+                  )}
                   <button type="button" className="form-save-button" onClick={handleSave} disabled={isSaving}>
-                    {isSaving ? "Saving..." : "Save"}
+                    {isSaving ? "Saving..." : isEditMode ? "Update" : "Save"}
                   </button>
                 </div>
               </div>
@@ -626,7 +746,7 @@ const AddOnServicesContent = ({ formValues, handleChange, cardColor, showLaunchH
                 title="Add-on Service Requests"
                 requests={addOnServiceRequestRows}
                 loading={isLoadingList}
-                columns={ADD_ON_SERVICE_REQUEST_COLUMNS}
+                columns={requestColumns}
                 serviceType="ADD_ON"
                 emptyMessage="No service requests found"
                 accent={ADD_ON_SERVICE_ACCENT}
