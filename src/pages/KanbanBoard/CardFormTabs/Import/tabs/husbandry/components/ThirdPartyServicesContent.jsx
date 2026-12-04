@@ -13,6 +13,8 @@ import thirdPartyService from "@/services/thirdPartyService";
 import useThirdPartyServiceRequestReducer from "@/store/ThirdPartyServiceRequestReducer";
 import { buildPickupDateTime } from "@/store/TransportContent";
 import { MAIN_TABS, SERVICE_ACCENT, LAUNCH_HIRE_LOCATION_OPTIONS } from "./Husbandry.constants";
+import { splitApiDateTimeParts } from "@/shared/helpers/dateTimeFieldUtils";
+import { FiEdit2 } from "react-icons/fi";
 
 const THIRD_PARTY_ACCENT = SERVICE_ACCENT[MAIN_TABS.THIRD_PARTY_SERVICES];
 
@@ -27,6 +29,8 @@ const THIRD_PARTY_REQUEST_COLUMNS = [
   { key: "requested_date", header: "Requested", accessor: (r) => r?.created_date, type: "date" },
   { key: "document", header: "Document", accessor: (r) => r?.document_url, type: "document" },
 ];
+
+const getRequestId = (row) => row?.third_party_service_request_id ?? row?.id ?? null;
 
 const unwrapApiList = (axiosData) => {
   const payload = axiosData?.data ?? axiosData;
@@ -46,9 +50,15 @@ const ThirdPartyServicesContent = ({ formValues, handleChange, cardColor, showLa
   const [serviceVendors, setServiceVendors] = useState([]);
   const [loadingServiceVendors, setLoadingServiceVendors] = useState(false);
 
+  const [editingRequest, setEditingRequest] = useState(null);
+  const [loadingEditRequest, setLoadingEditRequest] = useState(false);
+  const isEditMode = Boolean(editingRequest);
+  // When editing, the request already has a request email on the server — a new one is optional.
+  const hasExistingRequestEmail = Boolean(editingRequest?.request_email_url);
+
   const callId = formValues.call_id || formValues.callId || formValues.card_call_id;
   const { errors: fieldErrors, validate, resetValidation } = useRequestEmailCrewValidation(formValues, {
-    requestEmailField: "thirdPartyServicesRequestEmailDocuments",
+    requestEmailField: isEditMode && hasExistingRequestEmail ? undefined : "thirdPartyServicesRequestEmailDocuments",
   });
   const { showSavedLineItems, lineItemsModal } = useServiceLineItemsModal(callId);
   const isLaunchHire = showLaunchHire && formValues.thirdPartyServicesLaunchHire !== false;
@@ -58,6 +68,7 @@ const ThirdPartyServicesContent = ({ formValues, handleChange, cardColor, showLa
     isSaving,
     getThirdPartyServiceRequests,
     createThirdPartyServiceRequest,
+    updateThirdPartyServiceRequest,
   } = useThirdPartyServiceRequestReducer();
 
   useEffect(() => {
@@ -282,6 +293,67 @@ const ThirdPartyServicesContent = ({ formValues, handleChange, cardColor, showLa
     return fromApi.filter((o) => o.value);
   }, [thirdPartyServiceCatalog]);
 
+  const setField = useCallback(
+    (field, value) => handleChange(field)({ target: { value } }),
+    [handleChange]
+  );
+
+  const resetForm = useCallback(() => {
+    setField("thirdPartyServiceType", "");
+    setField("thirdPartyServiceVendorId", "");
+    setField("thirdPartyServicesChargeCode", "");
+    setField("thirdPartyServicesVendorCode", "");
+    setField("thirdPartyServicesDescription", "");
+    setField("thirdPartyServicesRequestEmailDocuments", []);
+    setField("thirdPartyServicesDocuments", []);
+    setField("thirdPartyServicesLaunchHire", true);
+    setField("thirdPartyServicesLaunchHireLocation", "");
+    setField("thirdPartyServicesLaunchHireBookingDate", "");
+    setField("thirdPartyServicesLaunchHireBookingTime", "");
+  }, [setField]);
+
+  const handleEditRequest = useCallback(
+    async (row) => {
+      const requestId = getRequestId(row);
+      if (!requestId) return;
+      setLoadingEditRequest(true);
+      let detail = row;
+      try {
+        const { data } = await thirdPartyService.getThirdPartyServiceRequestDetail(requestId);
+        const payload = data?.data ?? data;
+        if (payload && typeof payload === "object" && !Array.isArray(payload)) {
+          detail = { ...row, ...payload };
+        }
+      } catch {
+        // Fall back to the list row if the detail call fails.
+      } finally {
+        setLoadingEditRequest(false);
+      }
+
+      const { date, time } = splitApiDateTimeParts(detail?.booking_datetime || "", "");
+      resetValidation();
+      setEditingRequest(detail);
+      setField("thirdPartyServiceType", detail?.third_party_service_id != null ? String(detail.third_party_service_id) : "");
+      setField("thirdPartyServiceVendorId", detail?.third_party_vendor_id != null ? String(detail.third_party_vendor_id) : "");
+      setField("thirdPartyServicesChargeCode", detail?.charge_code || "");
+      setField("thirdPartyServicesVendorCode", detail?.vendor_code || "");
+      setField("thirdPartyServicesDescription", detail?.remarks || "");
+      setField("thirdPartyServicesRequestEmailDocuments", []);
+      setField("thirdPartyServicesDocuments", []);
+      setField("thirdPartyServicesLaunchHire", String(detail?.launch_hire ?? "1") === "1");
+      setField("thirdPartyServicesLaunchHireLocation", detail?.location || "");
+      setField("thirdPartyServicesLaunchHireBookingDate", date || "");
+      setField("thirdPartyServicesLaunchHireBookingTime", time || "");
+    },
+    [setField, resetValidation]
+  );
+
+  const handleCancelEdit = useCallback(() => {
+    setEditingRequest(null);
+    resetValidation();
+    resetForm();
+  }, [resetForm, resetValidation]);
+
   const handleSave = useCallback(async () => {
     if (!callId) {
       notify("Call is required to save a third-party service request.", "error", "top-center");
@@ -309,7 +381,9 @@ const ThirdPartyServicesContent = ({ formValues, handleChange, cardColor, showLa
       }
     }
 
+    const editingRequestId = isEditMode ? getRequestId(editingRequest) : null;
     const payload = {
+      ...(editingRequestId ? { third_party_service_request_id: Number(editingRequestId) } : {}),
       call_id: Number(callId),
       third_party_service_id: Number(formValues.thirdPartyServiceType),
       third_party_vendor_id: formValues.thirdPartyServiceVendorId
@@ -341,34 +415,64 @@ const ThirdPartyServicesContent = ({ formValues, handleChange, cardColor, showLa
     });
 
     try {
-      const response = await createThirdPartyServiceRequest(formData);
+      const response = editingRequestId
+        ? await updateThirdPartyServiceRequest(formData)
+        : await createThirdPartyServiceRequest(formData);
       notify(
-        getApiMessage(response, "Third-party service request created successfully"),
+        getApiMessage(
+          response,
+          editingRequestId
+            ? "Third-party service request updated successfully"
+            : "Third-party service request created successfully"
+        ),
         "success",
         "top-center"
       );
       resetValidation();
-      showSavedLineItems(response);
-      handleChange("thirdPartyServiceType")({ target: { value: "" } });
-      handleChange("thirdPartyServiceVendorId")({ target: { value: "" } });
-      handleChange("thirdPartyServicesChargeCode")({ target: { value: "" } });
-      handleChange("thirdPartyServicesVendorCode")({ target: { value: "" } });
-      handleChange("thirdPartyServicesDescription")({ target: { value: "" } });
-      handleChange("thirdPartyServicesRequestEmailDocuments")({ target: { value: [] } });
-      handleChange("thirdPartyServicesDocuments")({ target: { value: [] } });
-      handleChange("thirdPartyServicesLaunchHire")({ target: { value: true } });
-      handleChange("thirdPartyServicesLaunchHireLocation")({ target: { value: "" } });
-      handleChange("thirdPartyServicesLaunchHireBookingDate")({ target: { value: "" } });
-      handleChange("thirdPartyServicesLaunchHireBookingTime")({ target: { value: "" } });
+      if (!editingRequestId) showSavedLineItems(response);
+      setEditingRequest(null);
+      resetForm();
       await getThirdPartyServiceRequests(callId);
     } catch (error) {
       notify(
-        error?.response?.data?.message || "Failed to create third-party service request",
+        error?.response?.data?.message ||
+          (editingRequestId
+            ? "Failed to update third-party service request"
+            : "Failed to create third-party service request"),
         "error",
         "top-center"
       );
     }
-  }, [callId, formValues, isLaunchHire, createThirdPartyServiceRequest, getThirdPartyServiceRequests, handleChange, validate, resetValidation, showSavedLineItems]);
+  }, [callId, formValues, isLaunchHire, isEditMode, editingRequest, createThirdPartyServiceRequest, updateThirdPartyServiceRequest, getThirdPartyServiceRequests, validate, resetValidation, resetForm, showSavedLineItems]);
+
+  const editingRequestId = getRequestId(editingRequest);
+  const requestColumns = useMemo(
+    () => [
+      ...THIRD_PARTY_REQUEST_COLUMNS,
+      {
+        key: "actions",
+        header: "Action",
+        render: (row) => {
+          const rowId = getRequestId(row);
+          const isActive = rowId != null && String(rowId) === String(editingRequestId);
+          return (
+            <button
+              type="button"
+              className="crew-pass-requests-table__doc-btn"
+              onClick={() => handleEditRequest(row)}
+              disabled={!rowId || loadingEditRequest || isSaving}
+              aria-label="Edit request"
+              title="Edit"
+              style={isActive ? { background: "#e0e7ff", color: "#1d4ed8" } : undefined}
+            >
+              <FiEdit2 size={14} />
+            </button>
+          );
+        },
+      },
+    ],
+    [editingRequestId, handleEditRequest, loadingEditRequest, isSaving]
+  );
 
   const requestEmailAttachments = normalizeAttachmentList(
     formValues.thirdPartyServicesRequestEmailDocuments || []
@@ -385,13 +489,17 @@ const ThirdPartyServicesContent = ({ formValues, handleChange, cardColor, showLa
               <div className={`crew-pass-request-details-card husb-accent-${THIRD_PARTY_ACCENT}`}>
                 <PremiumCardHeader
                   icon="thirdPartyServices"
-                  title="Request Details"
-                  subtitle="Submit a third-party service request for this call"
+                  title={isEditMode ? "Edit Request" : "Request Details"}
+                  subtitle={
+                    isEditMode
+                      ? `Update ${editingRequest?.service_name || "the selected"} third-party service request`
+                      : "Submit a third-party service request for this call"
+                  }
                   headerClassName="crew-pass-request-details-card__header"
                   titleClassName="crew-pass-request-details-card__title"
                 />
                 <div className="crew-pass-request-details-card__body crew-pass-form-fields crew-pass-thin-scrollbar">
-                  <FormGroup icon="mail" label="Request Email *" accent={THIRD_PARTY_ACCENT} error={fieldErrors.requestEmail}>
+                  <FormGroup icon="mail" label={isEditMode && hasExistingRequestEmail ? "Request Email" : "Request Email *"} accent={THIRD_PARTY_ACCENT} error={fieldErrors.requestEmail}>
                     <FormField>
                       <div className="transport-upload-box">
                         <AttachmentsList
@@ -544,9 +652,33 @@ const ThirdPartyServicesContent = ({ formValues, handleChange, cardColor, showLa
                     </div>
                   </FormGroup>
                 </div>
-                <div className="form-save-button-wrapper cgpass-save-footer">
-                  <button type="button" className="form-save-button" onClick={handleSave} disabled={isSaving}>
-                    {isSaving ? "Saving..." : "Save"}
+                <div className="form-save-button-wrapper cgpass-save-footer" style={{ gap: 10 }}>
+                  {isEditMode && (
+                    <button
+                      type="button"
+                      onClick={handleCancelEdit}
+                      disabled={isSaving}
+                      style={{
+                        background: "var(--surface-primary)",
+                        border: "1px solid var(--border-primary)",
+                        color: "var(--text-primary)",
+                        padding: "9px 20px",
+                        borderRadius: 999,
+                        fontSize: 13,
+                        fontWeight: 600,
+                        cursor: "pointer",
+                      }}
+                    >
+                      Cancel
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="form-save-button"
+                    onClick={handleSave}
+                    disabled={isSaving || loadingEditRequest}
+                  >
+                    {isSaving ? "Saving..." : isEditMode ? "Update" : "Save"}
                   </button>
                 </div>
               </div>
@@ -557,7 +689,7 @@ const ThirdPartyServicesContent = ({ formValues, handleChange, cardColor, showLa
                 title="Third-Party Service Requests"
                 requests={thirdPartyServiceRequestRows}
                 loading={isLoadingList}
-                columns={THIRD_PARTY_REQUEST_COLUMNS}
+                columns={requestColumns}
                 serviceType="THIRD_PARTY"
                 emptyMessage="No service requests found"
               />

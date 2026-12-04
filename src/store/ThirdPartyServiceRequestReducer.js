@@ -38,6 +38,18 @@ const useThirdPartyServiceRequestReducer = create((set) => ({
             throw err;
         }
     },
+
+    updateThirdPartyServiceRequest: async (formData) => {
+        set({ isSaving: true });
+        try {
+            const response = await thirdPartyService.updateThirdPartyServiceRequest(formData);
+            set({ isSaving: false });
+            return response;
+        } catch (err) {
+            set({ isSaving: false });
+            throw err;
+        }
+    },
 }));
 
 export default useThirdPartyServiceRequestReducer;

@@ -9,6 +9,8 @@ const getThirdPartyServiceVendors = (serviceId) =>
 
 const createThirdPartyServiceRequest = (formData) =>
   Gateway.post('/third_party_service/create_third_party_service_request', formData);
+const updateThirdPartyServiceRequest = (formData) =>
+  Gateway.post('/third_party_service/update_third_party_service_request', formData);
 const getThirdPartyServiceRequests = (callId) =>
   Gateway.get(`/third_party_service/get_third_party_service_requests/${encodeURIComponent(String(callId))}`);
 const getThirdPartyServiceRequestDetail = (requestId) =>
@@ -21,6 +23,7 @@ export default {
   deleteThirdPartyService,
   getThirdPartyServiceVendors,
   createThirdPartyServiceRequest,
+  updateThirdPartyServiceRequest,
   getThirdPartyServiceRequests,
   getThirdPartyServiceRequestDetail,
 };
