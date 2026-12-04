@@ -73,7 +73,7 @@ const Hospital = () => {
             sort: true,
         },
         {
-            name: "Contact No",
+            name: "Phone Number",
             selector: "contact_number",
             width: "200",
             thclass: "tb-head",
@@ -81,12 +81,12 @@ const Hospital = () => {
             sort: true,
         },
         {
-            name: "Email",
-            selector: "email",
+            name: "Vendor Code",
+            selector: "vendor_code",
             width: "260",
             thclass: "tb-head",
             contentClass: "table-content",
-            sort: true,
+            sort: false,
         },
         {
             name: "Location",

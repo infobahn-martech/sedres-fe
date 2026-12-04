@@ -302,7 +302,7 @@ export function HotelModal({ showModal, closeModal, onSuccess }) {
 
     return (
         <CustomModal
-            className="user-modal-sm hotel-modal"
+            className="user-modal-sm compact-form-modal"
             dialgName="modal-dialog modal-dialog-centered"
             show={!!showModal}
             closeModal={() => closeModal(null)}

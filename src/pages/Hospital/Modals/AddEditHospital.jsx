@@ -32,6 +32,7 @@ export function HospitalModal({ showModal, closeModal, onSuccess }) {
                   contact_person: showModal?.contact_person ?? "",
                   contact_number: showModal?.contact_number ?? "",
                   email: showModal?.email ?? "",
+                  vendor_code: showModal?.vendor_code ?? "",
               }
             : {
                   hospital_name: "",
@@ -39,6 +40,7 @@ export function HospitalModal({ showModal, closeModal, onSuccess }) {
                   contact_person: "",
                   contact_number: "",
                   email: "",
+                  vendor_code: "",
               },
     });
 
@@ -54,6 +56,7 @@ export function HospitalModal({ showModal, closeModal, onSuccess }) {
                 contact_person: detail.contact_person ?? "",
                 contact_number: detail.contact_number ?? "",
                 email: detail.email ?? "",
+                vendor_code: detail.vendor_code ?? "",
             });
         })();
         return () => {
@@ -68,6 +71,7 @@ export function HospitalModal({ showModal, closeModal, onSuccess }) {
             contact_person: data.contact_person.trim(),
             contact_number: (data.contact_number || "").trim(),
             email: data.email.trim(),
+            vendor_code: (data.vendor_code || "").trim(),
         };
 
         if (isEdit) {
@@ -101,7 +105,7 @@ export function HospitalModal({ showModal, closeModal, onSuccess }) {
                 <form id="hospitalForm" onSubmit={handleSubmit(onSubmit)}>
                     <div className="mb-lg-3 mb-sm-0">
                         <div className="permInputs row">
-                            <div className="col-lg-6 col-sm-12">
+                            <div className="col-12">
                                 <div className="form-field">
                                     <div className="form-floating desig-inp">
                                         <input
@@ -127,8 +131,12 @@ export function HospitalModal({ showModal, closeModal, onSuccess }) {
                                     )}
                                 </div>
                             </div>
+                        </div>
+                    </div>
 
-                            <div className="col-lg-6 col-sm-12">
+                    <div className="mb-lg-3 mb-sm-0">
+                        <div className="permInputs row">
+                            <div className="col-12">
                                 <div className="form-field">
                                     <div className="form-floating desig-inp">
                                         <input
@@ -234,10 +242,31 @@ export function HospitalModal({ showModal, closeModal, onSuccess }) {
                             <div className="col-12">
                                 <div className="form-field">
                                     <div className="form-floating desig-inp">
-                                        <textarea
+                                        <input
+                                            type="text"
+                                            className={`form-control ${errors.vendor_code ? "is-invalid" : ""}`}
+                                            placeholder="Vendor Code"
+                                            {...register("vendor_code")}
+                                        />
+                                        <label>Vendor Code</label>
+                                    </div>
+                                    {errors.vendor_code && (
+                                        <span className="field-error">{errors.vendor_code.message}</span>
+                                    )}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="mb-lg-3 mb-sm-0">
+                        <div className="permInputs row">
+                            <div className="col-12">
+                                <div className="form-field">
+                                    <div className="form-floating desig-inp">
+                                        <input
+                                            type="text"
                                             className={`form-control ${errors.location ? "is-invalid" : ""}`}
                                             placeholder="Location"
-                                            style={{ minHeight: "80px" }}
                                             {...register("location", {
                                                 required: "Location is required",
                                                 minLength: {
@@ -286,7 +315,7 @@ export function HospitalModal({ showModal, closeModal, onSuccess }) {
 
     return (
         <CustomModal
-            className="user-modal-sm"
+            className="user-modal-sm compact-form-modal"
             dialgName="modal-dialog modal-dialog-centered"
             show={!!showModal}
             closeModal={() => closeModal(null)}
