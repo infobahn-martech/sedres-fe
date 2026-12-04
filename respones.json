@@ -1,90 +1,57 @@
+Local
 {
     "status": "success",
-    "data": [
-        {
-            "addon_service_request_id": "8",
-            "call_id": "626",
-            "wo_id": "85",
-            "addon_service_id": "4",
-            "service_name": "Tanker Clearance",
-            "sales_order_item_id": null,
-            "remarks": "dsfsdfsdf",
-            "handling_required": null,
-            "pallets_handled": null,
-            "handling_amount": null,
-            "status": "Pending",
-            "completed_date": null,
-            "created_by": "83",
-            "created_date": "2026-12-04 12:48:41",
-            "updated_by": "83",
-            "updated_date": "2026-12-04 12:49:48",
-            "request_email": "626_pdf-sample_0_(1)3.pdf",
-            "launch_hire_booking_id": null,
-            "launch_hire_booking_datetime": null,
-            "launch_hire_location": null,
-            "launch_hire_status": null,
-            "launch_hire_taxi_boat_id": null,
-            "launch_hire_taxiboat_captain_id": null,
-            "documents": [
-                {
-                    "attachment_id": "3",
-                    "addon_service_request_id": "8",
-                    "document_name": "Marine Terminal Invoice",
-                    "file_name": "8_0_pdf-sample_0_(1).pdf",
-                    "remarks": null,
-                    "uploaded_by": "83",
-                    "uploaded_at": "2026-12-04 12:48:41",
-                    "file_url": "https:\/\/onlinebareed.com\/sedres\/uploads\/Addon Service Documents\/8_0_pdf-sample_0_(1).pdf"
-                },
-                {
-                    "attachment_id": "4",
-                    "addon_service_request_id": "8",
-                    "document_name": "Inward Clearance copy",
-                    "file_name": "8_20261204124948_0_pdf-sample_0_(1).pdf",
-                    "remarks": null,
-                    "uploaded_by": "83",
-                    "uploaded_at": "2026-12-04 12:49:48",
-                    "file_url": "https:\/\/onlinebareed.com\/sedres\/uploads\/Addon Service Documents\/8_20261204124948_0_pdf-sample_0_(1).pdf"
-                },
-                {
-                    "attachment_id": "5",
-                    "addon_service_request_id": "8",
-                    "document_name": "Marine Terminal Invoice",
-                    "file_name": "8_20261204124948_1_pdf-sample_0_(1).pdf",
-                    "remarks": null,
-                    "uploaded_by": "83",
-                    "uploaded_at": "2026-12-04 12:49:48",
-                    "file_url": "https:\/\/onlinebareed.com\/sedres\/uploads\/Addon Service Documents\/8_20261204124948_1_pdf-sample_0_(1).pdf"
-                }
-            ],
-            "request_email_url": "https:\/\/onlinebareed.com\/sedres\/uploads\/Request Email\/626_pdf-sample_0_(1)3.pdf"
-        },
-        {
-            "addon_service_request_id": "7",
-            "call_id": "626",
-            "wo_id": "84",
-            "addon_service_id": "4",
-            "service_name": "Tanker Clearance",
-            "sales_order_item_id": null,
-            "remarks": "sadas",
-            "handling_required": null,
-            "pallets_handled": null,
-            "handling_amount": null,
-            "status": "Pending",
-            "completed_date": null,
-            "created_by": "83",
-            "created_date": "2026-12-04 12:35:56",
-            "updated_by": null,
-            "updated_date": null,
-            "request_email": "626_pdf-sample_0_(1)2.pdf",
-            "launch_hire_booking_id": null,
-            "launch_hire_booking_datetime": null,
-            "launch_hire_location": null,
-            "launch_hire_status": null,
-            "launch_hire_taxi_boat_id": null,
-            "launch_hire_taxiboat_captain_id": null,
-            "documents": [],
-            "request_email_url": "https:\/\/onlinebareed.com\/sedres\/uploads\/Request Email\/626_pdf-sample_0_(1)2.pdf"
-        }
-    ]
+    "message": "Vessel fetched successfully",
+    "data": {
+        "vessel_id": "84",
+        "imo_number": "9503110",
+        "call_sign": "T2EA6",
+        "vessel_name": "BRITOIL DIGNITY",
+        "agent": "",
+        "owner": "BRITOIL OFFSHORE SERVICES PTE LTD",
+        "captain_name": "",
+        "type_of_vessel": "Taxi Tug",
+        "flag": "Tuvalu",
+        "no_of_crew": 28,
+        "grt": "3208",
+        "nrt": "",
+        "length": "81.00",
+        "width": "16.80",
+        "draft": null,
+        "type_of_load": "",
+        "arriving_from": "",
+        "dey": "",
+        "leaving_for": "",
+        "date_of_sailing": "",
+        "purpose_of_dep": ""
+    }
+}
+
+Live
+{
+    "status": "success",
+    "message": "Vessel fetched successfully",
+    "data": {
+        "vessel_id": "84",
+        "imo_number": "9503110",
+        "call_sign": "T2EA6",
+        "vessel_name": "BRITOIL DIGNITY",
+        "agent": "",
+        "owner": "BRITOIL OFFSHORE SERVICES PTE LTD",
+        "captain_name": "",
+        "type_of_vessel": "Taxi Tug",
+        "flag": "Tuvalu",
+        "no_of_crew": 28,
+        "grt": "3208",
+        "nrt": "",
+        "length": "81.00",
+        "width": "16.80",
+        "draft": null,
+        "type_of_load": "",
+        "arriving_from": "",
+        "dey": "",
+        "leaving_for": "",
+        "date_of_sailing": "",
+        "purpose_of_dep": ""
+    }
 }

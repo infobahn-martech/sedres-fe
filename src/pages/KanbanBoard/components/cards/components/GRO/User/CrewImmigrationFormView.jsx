@@ -251,15 +251,18 @@ function CrewImmigrationTemplateSection({
     return uniqueSorted(texts);
   }, [enToAr, fieldKeys, lastEdited, englishBase, crewSourceRows, crewKeys]);
 
-  // Arabic -> English: fields whose Arabic column was typed last.
+  // Arabic -> English: fields whose Arabic column was typed last. In English -> Arabic mode too, when
+  // the field has no English source (e.g. a saved letter's Arabic-only value), so English isn't blank.
+  const translatesArabicOf = (key) =>
+    lastEdited[key] === "ar" &&
+    hasArabicLetters(arabicOverrides[key]) &&
+    (arToEn || (enToAr && !String(englishBase[key] ?? "").trim()));
+
   const textsToEnglish = useMemo(() => {
-    if (!arToEn) return [];
-    return uniqueSorted(
-      fieldKeys
-        .filter((key) => lastEdited[key] === "ar" && hasArabicLetters(arabicOverrides[key]))
-        .map((key) => arabicOverrides[key])
-    );
-  }, [arToEn, fieldKeys, lastEdited, arabicOverrides]);
+    if (!arToEn && !enToAr) return [];
+    return uniqueSorted(fieldKeys.filter(translatesArabicOf).map((key) => arabicOverrides[key]));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [arToEn, enToAr, fieldKeys, lastEdited, arabicOverrides, englishBase]);
 
   const translateToArabic = useTranslations(textsToArabic, "toArabic");
   const translateToEnglish = useTranslations(textsToEnglish, "toEnglish");
@@ -270,10 +273,10 @@ function CrewImmigrationTemplateSection({
     const typedArabic = arabicOverrides[key];
     const arabicDriven = lastEdited[key] === "ar";
 
-    if (arabicDriven && arToEn && String(typedArabic ?? "").trim()) {
-      englishValues[key] = hasArabicLetters(typedArabic)
-        ? translateToEnglish(typedArabic) || englishBase[key]
-        : String(typedArabic).trim();
+    if (translatesArabicOf(key)) {
+      englishValues[key] = translateToEnglish(typedArabic) || englishBase[key];
+    } else if (arabicDriven && arToEn && String(typedArabic ?? "").trim()) {
+      englishValues[key] = String(typedArabic).trim();
     } else {
       englishValues[key] = englishBase[key];
     }
