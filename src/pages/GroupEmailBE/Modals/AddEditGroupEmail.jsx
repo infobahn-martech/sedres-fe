@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useForm, useFieldArray, Controller } from "react-hook-form";
 import PremiumSelect from "../../../components/form/PremiumSelect";
-import { FiPlus, FiX } from "react-icons/fi";
+import { FiMail, FiPlus, FiTrash2 } from "react-icons/fi";
 import CustomModal from "../../../components/CustomModal";
 import useGroupEmailBEReducer from "../../../store/GroupEmailBEReducer";
 import useBillingEntityReducer from "../../../store/BillingEntityReducer";
@@ -187,71 +187,79 @@ export function GroupEmailBEModal({ showModal, closeModal, onSuccess }) {
                     </div>
 
                     {/* EMAIL LIST */}
-                    <div className="mt-3">
-                        <div className="d-flex flex-column gap-2 group-email-list">
-                            {fields.map((field, index) => (
-                                <div className="d-flex align-items-start gap-2" key={field.id}>
-                                    <input
-                                        type="hidden"
-                                        {...register(`emails.${index}.email_id`)}
-                                    />
-                                    <div className="form-field flex-grow-1">
-                                        <div className="phone-wrapper">
-                                            <input
-                                                type="email"
-                                                className={`form-control email-input-no-validation ${errors.emails?.[index]?.value ? "is-invalid" : ""
-                                                    }`}
-                                                placeholder=""
-                                                {...register(`emails.${index}.value`, {
-                                                    required: "Email is required",
-                                                    pattern: {
-                                                        value: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
-                                                        message: "Enter a valid email address",
-                                                    },
-                                                })}
-                                            />
-                                            <span className="email-fake-placeholder">
-                                                Email <span className="text-danger">*</span>
-                                            </span>
+                    <div className="group-email-section">
+                        <div className="group-email-section__header">
+                            <span className="group-email-section__label">
+                                Email Addresses <span className="text-danger">*</span>
+                            </span>
+                            <span className="group-email-section__count">
+                                {fields.length} {fields.length === 1 ? "email" : "emails"}
+                            </span>
+                        </div>
+
+                        <div className="group-email-list">
+                            {fields.map((field, index) => {
+                                const fieldError = errors.emails?.[index]?.value;
+                                return (
+                                    <div className="group-email-row" key={field.id}>
+                                        <input
+                                            type="hidden"
+                                            {...register(`emails.${index}.email_id`)}
+                                        />
+                                        <div className="group-email-row__field">
+                                            <div
+                                                className={`group-email-input${fieldError ? " group-email-input--error" : ""}`}
+                                            >
+                                                <FiMail
+                                                    size={15}
+                                                    className="group-email-input__icon"
+                                                    aria-hidden="true"
+                                                />
+                                                <input
+                                                    type="email"
+                                                    className="form-control email-input-no-validation"
+                                                    placeholder="name@company.com"
+                                                    aria-label={`Email ${index + 1}`}
+                                                    aria-invalid={Boolean(fieldError)}
+                                                    {...register(`emails.${index}.value`, {
+                                                        required: "Email is required",
+                                                        pattern: {
+                                                            value: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
+                                                            message: "Enter a valid email address",
+                                                        },
+                                                    })}
+                                                />
+                                            </div>
+                                            {fieldError && (
+                                                <span className="field-error group-email-row__error">
+                                                    {fieldError.message}
+                                                </span>
+                                            )}
                                         </div>
-                                        {errors.emails?.[index]?.value && (
-                                            <span className="field-error">
-                                                {errors.emails[index].value.message}
-                                            </span>
-                                        )}
-                                    </div>
-                                    <div className="d-flex align-items-center gap-1 email-row-actions flex-shrink-0">
                                         {fields.length > 1 && (
                                             <button
                                                 type="button"
-                                                className="btn btn-sm btn-outline-danger"
+                                                className="group-email-row__remove"
                                                 onClick={() => remove(index)}
-                                                title="Remove Email"
-                                                aria-label="Remove email row"
+                                                title="Remove email"
+                                                aria-label={`Remove email ${index + 1}`}
                                             >
-                                                <FiX size={18} />
-                                            </button>
-                                        )}
-                                        {index === fields.length - 1 && (
-                                            <button
-                                                type="button"
-                                                className="btn btn-sm btn-outline-primary"
-                                                onClick={() =>
-                                                    append({
-                                                        value: "",
-                                                        email_id: "",
-                                                    })
-                                                }
-                                                title="Add Email"
-                                                aria-label="Add email row"
-                                            >
-                                                <FiPlus size={18} />
+                                                <FiTrash2 size={15} />
                                             </button>
                                         )}
                                     </div>
-                                </div>
-                            ))}
+                                );
+                            })}
                         </div>
+
+                        <button
+                            type="button"
+                            className="group-email-add-btn"
+                            onClick={() => append({ value: "", email_id: "" })}
+                        >
+                            <FiPlus size={15} aria-hidden="true" />
+                            Add another email
+                        </button>
                     </div>
                 </form>
             </div>

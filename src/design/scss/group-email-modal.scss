@@ -1,6 +1,6 @@
 .group-email-modal-dialog {
     // Heading sits too far from the Billing Entity field by default
-    // (Bootstrap's 1rem header padding) — pull it in for this modal only.
+    // (Bootstrap's 1rem header padding) â€” pull it in for this modal only.
     .modal-header {
         padding-bottom: 14px;
     }
@@ -35,14 +35,14 @@
     .mb-lg-3 {
         margin-bottom: 1.5rem !important;
 
-        // Remove the Bootstrap mt-2 top margin on the field's own wrapper —
+        // Remove the Bootstrap mt-2 top margin on the field's own wrapper â€”
         // the modal body/header spacing above already gives clearance
         &.mt-2 {
             margin-top: 0 !important;
         }
     }
 
-    // phone-wrapper notched label — give top clearance so the label
+    // phone-wrapper notched label â€” give top clearance so the label
     // floats visibly above the box border
     .phone-wrapper {
         position: relative;
@@ -74,7 +74,7 @@
                 color: var(--text-muted);
             }
 
-            // Keep the border static — no Bootstrap focus/hover/invalid
+            // Keep the border static â€” no Bootstrap focus/hover/invalid
             // color or glow change, in any state
             &:hover,
             &:focus,
@@ -86,55 +86,161 @@
         }
     }
 
-    // Email section gap from billing entity
-    .mt-3 {
-        margin-top: 1.5rem !important;
+    // Local tokens â€” the app's --brand/--danger are only defined for the
+    // dark theme, so light-theme defaults (matching the Save button) live here.
+    --ge-accent: #00368c;
+    --ge-danger: #dc3545;
+
+    [data-theme="dark"] & {
+        --ge-accent: var(--brand-bright);
+        --ge-danger: var(--danger);
     }
 
-    // Each email row: input + add/remove buttons side-by-side
+    // Email section: labelled header + rows that span the full modal width
+    // (same width as the Billing Entity field above), with "Add another
+    // email" below the list instead of a cramped "+" beside the last row.
+    .group-email-section {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    .group-email-section__header {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+    }
+
+    .group-email-section__label {
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--text-primary);
+    }
+
+    .group-email-section__count {
+        font-size: 11px;
+        font-weight: 500;
+        color: var(--text-muted);
+    }
+
     .group-email-list {
-        .d-flex.align-items-start.gap-2 {
-            margin-bottom: 0;
-        }
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+    }
 
-        // Row email field: no label — the placeholder carries the field
-        // name, same treatment as the Coordinates modal's row inputs
-        .phone-wrapper {
-            margin-top: 0;
-            margin-bottom: 0;
-            flex: 1 1 auto;
-            min-width: 0;
-        }
+    .group-email-row {
+        display: flex;
+        align-items: flex-start;
+        gap: 8px;
+    }
 
-        // Fake placeholder ("Email" + a real red "*" span) since a native
-        // placeholder attribute can't be partially colored. Hidden once the
-        // field has a value (native :placeholder-shown toggle).
-        // top is a fixed offset (half of the 48px input height), not 50%
-        // of the wrapper — the wrapper also contains this row's inline
-        // validation error text below the input, which would otherwise
-        // grow the wrapper and pull a percentage-based center down toward
-        // the input's bottom edge once an error shows.
-        .email-fake-placeholder {
-            position: absolute;
-            top: 24px;
-            left: 14px;
-            transform: translateY(-50%);
+    .group-email-row__field {
+        flex: 1 1 auto;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+    }
+
+    .group-email-row__error {
+        padding-left: 2px;
+    }
+
+    .group-email-input {
+        position: relative;
+
+        .form-control {
             font-size: 13px;
             font-weight: 400;
-            color: var(--text-primary);
-            line-height: 1;
-            pointer-events: none;
-            white-space: nowrap;
-        }
-
-        .phone-wrapper > .form-control:not(:placeholder-shown) ~ .email-fake-placeholder {
-            display: none;
-        }
-
-        // Buttons sit beside the input, centered within its height
-        .email-row-actions {
+            height: 48px;
             min-height: 48px;
-            align-items: center;
+            padding: 10px 14px 10px 38px;
+            border-radius: 8px;
+            border: 1px solid var(--border-primary);
+            box-sizing: border-box;
+
+            &::placeholder {
+                font-weight: 400;
+                color: var(--text-muted);
+            }
+
+            // Keep the border static, matching the Billing Entity field â€”
+            // no Bootstrap focus/hover/invalid colour or glow change.
+            &:hover,
+            &:focus {
+                border-color: var(--border-primary);
+                box-shadow: none;
+            }
+        }
+    }
+
+    .group-email-input__icon {
+        position: absolute;
+        top: 50%;
+        left: 14px;
+        transform: translateY(-50%);
+        color: var(--text-muted);
+        pointer-events: none;
+        transition: color 0.15s ease;
+    }
+
+    .group-email-input:focus-within .group-email-input__icon {
+        color: var(--ge-accent);
+    }
+
+    .group-email-input--error .group-email-input__icon,
+    .group-email-input--error:focus-within .group-email-input__icon {
+        color: var(--ge-danger);
+    }
+
+    // Square icon button, same height as the input beside it
+    .group-email-row__remove {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        width: 48px;
+        height: 48px;
+        padding: 0;
+        border: 1px solid var(--border-primary);
+        border-radius: 8px;
+        background: transparent;
+        color: var(--text-muted);
+        cursor: pointer;
+        transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+
+        &:hover,
+        &:focus-visible {
+            color: var(--ge-danger);
+            border-color: color-mix(in srgb, var(--ge-danger) 45%, transparent);
+            background: color-mix(in srgb, var(--ge-danger) 8%, transparent);
+            outline: none;
+        }
+    }
+
+    .group-email-add-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        width: 100%;
+        height: 40px;
+        border: 1px dashed color-mix(in srgb, var(--ge-accent) 40%, var(--border-primary));
+        border-radius: 8px;
+        background: transparent;
+        color: var(--ge-accent);
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: background-color 0.15s ease, border-color 0.15s ease;
+
+        &:hover,
+        &:focus-visible {
+            border-style: solid;
+            border-color: var(--ge-accent);
+            background: color-mix(in srgb, var(--ge-accent) 6%, transparent);
+            outline: none;
         }
     }
 }
