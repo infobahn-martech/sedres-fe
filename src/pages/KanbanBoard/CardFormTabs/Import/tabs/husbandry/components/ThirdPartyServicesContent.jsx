@@ -24,7 +24,7 @@ const DOCUMENTS_ACCEPT_ATTR = ".pdf,.doc,.docx,.jpg,.jpeg,.png";
 
 const THIRD_PARTY_REQUEST_COLUMNS = [
   { key: "service_name", header: "Service Type", accessor: (r) => r?.service_name },
-  { key: "remarks", header: "Remarks", accessor: (r) => r?.remarks },
+  { key: "remarks", header: "Remarks", accessor: (r) => r?.remarks, type: "text-preview" },
   { key: "status", header: "Status", accessor: (r) => r?.status, type: "status" },
   { key: "requested_date", header: "Requested", accessor: (r) => r?.created_date, type: "date" },
   { key: "document", header: "Document", accessor: (r) => r?.document_url, type: "document" },
@@ -445,18 +445,21 @@ const ThirdPartyServicesContent = ({ formValues, handleChange, cardColor, showLa
       {
         key: "actions",
         header: "Action",
+        type: "actions",
         render: (row) => {
           const rowId = getRequestId(row);
           const isActive = rowId != null && String(rowId) === String(editingRequestId);
           return (
             <button
               type="button"
-              className="crew-pass-requests-table__doc-btn"
+              className={`crew-pass-requests-table__action-btn${
+                isActive ? " crew-pass-requests-table__action-btn--active" : ""
+              }`}
               onClick={() => handleEditRequest(row)}
               disabled={!rowId || loadingEditRequest || isSaving}
-              aria-label="Edit request"
-              title="Edit"
-              style={isActive ? { background: "#e0e7ff", color: "#1d4ed8" } : undefined}
+              aria-label={isActive ? "Editing request" : "Edit request"}
+              aria-pressed={isActive}
+              title={isActive ? "Editing" : "Edit"}
             >
               <FiEdit2 size={14} />
             </button>
@@ -672,6 +675,8 @@ const ThirdPartyServicesContent = ({ formValues, handleChange, cardColor, showLa
                 requests={thirdPartyServiceRequestRows}
                 loading={isLoadingList}
                 columns={requestColumns}
+                activeRowId={editingRequestId}
+                getRowId={getRequestId}
                 serviceType="THIRD_PARTY"
                 emptyMessage="No service requests found"
               />

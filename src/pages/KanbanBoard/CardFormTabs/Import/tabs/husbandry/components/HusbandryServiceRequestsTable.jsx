@@ -38,6 +38,20 @@ const statusToneClass = (status) => {
   return "crew-pass-requests-table__badge--default";
 };
 
+// Remarks come from the rich-text editor, so strip markup for a one-line preview.
+const toPlainText = (value) => {
+  if (value === undefined || value === null) return "";
+  const raw = String(value);
+  if (!/[<&]/.test(raw) || typeof DOMParser === "undefined") return raw.trim();
+  return (new DOMParser().parseFromString(raw, "text/html").body.textContent || "").trim();
+};
+
+const CELL_CLASS_BY_TYPE = {
+  document: "crew-pass-requests-table__doc-cell",
+  actions: "crew-pass-requests-table__actions-cell",
+};
+const getCellClass = (column) => CELL_CLASS_BY_TYPE[column.type];
+
 const pickDocumentUrl = (row) =>
   row?.document_url ?? row?.documentUrl ?? row?.document_URL ?? "";
 
@@ -74,6 +88,15 @@ const renderCell = (column, row, rowIndex) => {
     );
   }
   if (column.type === "date") return formatRequestedDate(value);
+  if (column.type === "text-preview") {
+    const text = toPlainText(value);
+    if (!text) return <span className="crew-pass-requests-table__empty-cell">—</span>;
+    return (
+      <span className="crew-pass-requests-table__text-preview" title={text}>
+        {text}
+      </span>
+    );
+  }
   if (column.type === "document") {
     const docUrl = pickDocumentUrl(row);
     if (!docUrl) {
@@ -105,6 +128,8 @@ const HusbandryServiceRequestsTable = ({
   pageSize,
   accent,
   groupKey,
+  activeRowId,
+  getRowId,
 }) => {
   const safeList = useMemo(
     () => (Array.isArray(requests) ? requests : EMPTY_LIST),
@@ -210,10 +235,7 @@ const HusbandryServiceRequestsTable = ({
                 <thead>
                   <tr>
                     {columns.map((col) => (
-                      <th
-                        key={col.key}
-                        className={col.type === "document" ? "crew-pass-requests-table__doc-cell" : undefined}
-                      >
+                      <th key={col.key} className={getCellClass(col)}>
                         {col.header}
                       </th>
                     ))}
@@ -226,18 +248,21 @@ const HusbandryServiceRequestsTable = ({
                     if (!groups) {
                       const row = entry;
                       const rowKey =
-                        row?.id ?? row?.request_id ?? `${row?.wo_number ?? "row"}-${rowIndexBase}`;
+                        getRowId?.(row) ??
+                        row?.id ??
+                        row?.request_id ??
+                        `${row?.wo_number ?? "row"}-${rowIndexBase}`;
+                      const isActiveRow =
+                        activeRowId != null &&
+                        getRowId != null &&
+                        String(getRowId(row)) === String(activeRowId);
                       return (
-                        <tr key={rowKey}>
+                        <tr
+                          key={rowKey}
+                          className={isActiveRow ? "crew-pass-requests-table__row--active" : undefined}
+                        >
                           {columns.map((col) => (
-                            <td
-                              key={col.key}
-                              className={
-                                col.type === "document"
-                                  ? "crew-pass-requests-table__doc-cell"
-                                  : undefined
-                              }
-                            >
+                            <td key={col.key} className={getCellClass(col)}>
                               {renderCell(col, row, rowIndexBase)}
                             </td>
                           ))}
@@ -423,7 +448,7 @@ HusbandryServiceRequestsTable.propTypes = {
       accessor: PropTypes.func,
       fromAccessor: PropTypes.func,
       toAccessor: PropTypes.func,
-      type: PropTypes.oneOf(["status", "date", "document", "workorder", "crew", "route"]),
+      type: PropTypes.oneOf(["status", "date", "document", "workorder", "crew", "route", "actions", "text-preview"]),
       render: PropTypes.func,
       perCrew: PropTypes.bool,
     })
@@ -433,6 +458,8 @@ HusbandryServiceRequestsTable.propTypes = {
   pageSize: PropTypes.number,
   accent: PropTypes.oneOf(["blue", "teal", "purple", "amber", "rose", "slate", "green", "pink"]),
   groupKey: PropTypes.string,
+  activeRowId: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+  getRowId: PropTypes.func,
 };
 
 
@@ -445,6 +472,8 @@ HusbandryServiceRequestsTable.defaultProps = {
   pageSize: DEFAULT_PAGE_SIZE,
   accent: "blue",
   groupKey: null,
+  activeRowId: null,
+  getRowId: null,
 };
 
 export default HusbandryServiceRequestsTable;
