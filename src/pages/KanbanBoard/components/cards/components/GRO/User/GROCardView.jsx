@@ -1,7 +1,7 @@
 import { useState, useCallback, useEffect, useRef, useMemo, forwardRef, useImperativeHandle } from "react";
 import { createPortal } from "react-dom";
 import PropTypes from "prop-types";
-import { FiClock, FiFolder, FiUsers, FiAnchor, FiRepeat, FiFileText } from "react-icons/fi";
+import { FiClock, FiFolder, FiUsers, FiAnchor, FiRepeat, FiFileText, FiMessageSquare } from "react-icons/fi";
 import { notify } from "@/components/Toaster";
 import SearchableSelect, { deriveSearchPlaceholder } from "@/components/form/SearchableSelect";
 import userService from "@/services/userService";
@@ -40,6 +40,7 @@ import {
 } from "./groDynamicTaskFields";
 import CrewImmigrationPanel from "./CrewImmigrationPanel";
 import GroTaskDocumentsPanel from "./GroTaskDocumentsPanel";
+import GroTaskCommentsPanel from "./GroTaskCommentsPanel";
 import CrewChangePassPanel from "./CrewChangePassPanel";
 import PassCrewPanel from "./PassCrewPanel";
 import CgPassFormView from "./CgPassFormView";
@@ -1021,6 +1022,11 @@ const GROCardView = forwardRef(function GROCardView(
     setActiveTab(GRO_ACTIVE_TABS.cgPassForm);
   }, []);
 
+  const selectCommentsTab = useCallback(() => {
+    setShowInwardClearance(false);
+    setActiveTab(GRO_ACTIVE_TABS.comments);
+  }, []);
+
   const retryPassRequests = useCallback(() => {
     setPassRequestsState({ callId: null, cg: undefined, zawil: undefined });
     setPassRequestsError(null);
@@ -1855,6 +1861,7 @@ const GROCardView = forwardRef(function GROCardView(
   // Task cards drop the section header row; the Documents / <task> switch and the task's
   // actions live in the panel's brand band instead, so every task card reads the same.
   const isDocumentsTabActive = activeTab === GRO_ACTIVE_TABS.documents;
+  const isCommentsTabActive = activeTab === GRO_ACTIVE_TABS.comments;
   const taskTab = isCrewImmigrationStage
     ? { key: GRO_ACTIVE_TABS.crewImmigration, icon: FiUsers, onSelect: selectCrewImmigrationTab, hint: crewImmigrationSummary }
     : isVesselInwardRegistrationStage
@@ -1942,6 +1949,17 @@ const GROCardView = forwardRef(function GROCardView(
         {!isGroLoading ? <span className="gro-crew-imm-nav-count">{documents.length}</span> : null}
       </button>
       {isTaskTabLeading ? null : taskTabButton}
+      {/* Comments are open to every task card, independent of document verification. */}
+      <button
+        type="button"
+        role="tab"
+        aria-selected={isCommentsTabActive}
+        className={`gro-crew-imm-nav-btn${isCommentsTabActive ? " gro-crew-imm-nav-btn--active" : ""}`}
+        onClick={selectCommentsTab}
+      >
+        <FiMessageSquare aria-hidden />
+        Comments
+      </button>
     </div>
   );
 
@@ -2296,7 +2314,9 @@ const GROCardView = forwardRef(function GROCardView(
         </div>
         ) : null}
 
-        {hidePassTabs && activeTab === GRO_ACTIVE_TABS.crewImmigration ? (
+        {hidePassTabs && activeTab === GRO_ACTIVE_TABS.comments ? (
+          <GroTaskCommentsPanel navigation={taskNav} cardId={cardId} />
+        ) : hidePassTabs && activeTab === GRO_ACTIVE_TABS.crewImmigration ? (
           <CrewImmigrationPanel
             rows={crewImmigrationRows}
             batchOptions={crewImmigrationBatchOptions}

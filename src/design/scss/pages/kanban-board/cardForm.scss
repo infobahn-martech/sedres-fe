@@ -1547,6 +1547,197 @@
   min-height: 480px;
 }
 
+/* Comments tab: one large rich-text composer on the left, the comment history on the right. */
+.gro-card-view .gro-crew-imm-panel--comments {
+  min-height: 480px;
+}
+
+.gro-card-view .gro-comments {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 400px;
+  margin: -16px -18px -18px;
+  border-radius: 0 0 18px 18px;
+  overflow: hidden;
+}
+
+.gro-card-view .gro-comments-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  padding: 16px;
+  border-right: 1px solid var(--border-primary);
+}
+
+.gro-card-view .gro-comments-quill {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+
+  .quill {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    width: 100%;
+  }
+
+  .ql-toolbar.ql-snow {
+    border-radius: 10px 10px 0 0;
+    border-color: var(--border-primary);
+  }
+
+  .ql-container.ql-snow {
+    flex: 1 1 auto;
+    min-height: 340px;
+    border-radius: 0 0 10px 10px;
+    border-color: var(--border-primary);
+    font-size: 14px;
+  }
+
+  .ql-editor {
+    min-height: 100%;
+  }
+}
+
+.gro-card-view .gro-comments-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.gro-card-view .gro-comments-history {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--surface-secondary);
+}
+
+.gro-card-view .gro-comments-history-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border-primary);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.gro-card-view .gro-comments-count {
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--color-primary) 12%, transparent);
+  color: var(--color-primary);
+  font-size: 12px;
+  text-align: center;
+}
+
+.gro-card-view .gro-comments-history-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 12px;
+}
+
+.gro-card-view .gro-comments-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gro-card-view .gro-comments-item {
+  padding: 10px 12px;
+  border: 1px solid var(--border-primary);
+  border-radius: 10px;
+  background: var(--surface-primary);
+
+  &.is-editing {
+    border-color: var(--color-primary);
+  }
+}
+
+.gro-card-view .gro-comments-item-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.gro-card-view .gro-comments-avatar {
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--color-primary) 14%, transparent);
+  color: var(--color-primary);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.gro-card-view .gro-comments-item-meta {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.gro-card-view .gro-comments-author {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gro-card-view .gro-comments-date {
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.gro-card-view .gro-comments-item-actions {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.gro-card-view .gro-comments-body {
+  padding: 8px 0 0;
+  min-height: 0;
+  font-size: 13px;
+  color: var(--text-primary);
+  word-break: break-word;
+}
+
+.gro-card-view .gro-comments-retry {
+  border: none;
+  background: none;
+  padding: 0;
+  color: var(--color-primary);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+@media (max-width: 991px) {
+  .gro-card-view .gro-comments {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(0, 1fr) minmax(180px, 40%);
+  }
+
+  .gro-card-view .gro-comments-editor {
+    border-right: none;
+    border-bottom: 1px solid var(--border-primary);
+  }
+}
+
 .gro-card-view .gro-docs-lib {
   flex: 1 1 auto;
   min-height: 0;
