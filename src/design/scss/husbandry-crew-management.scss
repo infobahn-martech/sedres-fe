@@ -5412,10 +5412,12 @@
    Neutral header, white rows with hairline separators, dividers after
    Crew Name / before Action, centered status columns with "—" for
    empty cells, coloured Sign On / Sign Off pills, kebab action menu.
-   Scoped to .crew-summary-table so the other .crew-table users are
-   untouched.
+   Scoped to .crew-summary-table (Crew Management) and
+   .crew-immigration-listing-table (Crew Immigration) so the other
+   .crew-table users are untouched.
    ========================================================== */
-.crew-mgmt-summary-section .crew-table-container .table.crew-table.crew-summary-table {
+.crew-mgmt-summary-section .crew-table-container .table.crew-table.crew-summary-table,
+.crew-mgmt-summary-section .crew-table-container .table.crew-table.crew-immigration-listing-table {
   thead th {
     background: $table-header-bg !important;
     color: var(--text-primary) !important;
@@ -5457,10 +5459,17 @@
     border-left: 1px solid var(--border-primary);
   }
 
-  // Passport / Iqama → Action: centered header + content.
-  th:nth-child(n + 4),
-  td:nth-child(n + 4) {
+  // Document/status columns → Action: centered header + content.
+  // Crew Summary: Passport / Iqama onwards; Crew Listing: Passport / Iqama onwards.
+  &.crew-summary-table th:nth-child(n + 4),
+  &.crew-summary-table td:nth-child(n + 4),
+  &.crew-immigration-listing-table th:nth-child(n + 6),
+  &.crew-immigration-listing-table td:nth-child(n + 6) {
     text-align: center;
+  }
+
+  .crew-table-cell--doc-action {
+    justify-content: center;
   }
 
   .crew-service-cell,
@@ -5646,7 +5655,8 @@
   }
 }
 
-.crew-summary-table .crew-action-btn.crew-summary-btn {
+.crew-summary-table .crew-action-btn.crew-summary-btn,
+.crew-immigration-listing-table .crew-action-btn.crew-summary-btn {
   width: 28px;
   height: 28px;
   border-radius: 6px;
