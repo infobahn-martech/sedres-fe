@@ -13,6 +13,9 @@ import {
 import {
   BOARD_COLUMN_GAP_PX,
   WORKFLOW_ROW_MIN_HEIGHT,
+  SWIMLANE_LABEL_COLUMN_WIDTH,
+  MATRIX_ROW_MIN_HEIGHT,
+  MATRIX_COLLAPSED_ROW_HEIGHT,
   getBoardGridTemplateColumns,
   getColumnTrack,
 } from "../../utils/boardGridHelpers";
@@ -26,10 +29,13 @@ import useZamilMarinePoRequestStore from "@/store/zamilMarinePoRequestStore";
 import useZamilMarinePoUploadStore from "@/store/zamilMarinePoUploadStore";
 import useLamprellUaePoApprovalStore from "@/store/lamprellUaePoApprovalStore";
 import useAlertReducer from "@/store/AlertReducer";
+import { useHiddenLaneIds } from "@/store/kanbanLaneVisibilityStore";
+import usePermissions from "@/shared/hooks/usePermissions";
+import { PERMISSION_MODULES } from "@/shared/constants/permissions";
 import { isApprovalReceivedColumnTitle, isApprovalRequestedColumnTitle, isLntSwimlane, isSubseaSwimlane, isBgpSwimlane, isLamprellSaudiSwimlane, isBgpReadyToSubmit, isAwaitingProofCard, isMcDermottWorkflow, isZamilWorkflow, isSubseaWorkflow, isColumnBeforeArchive, isLamprellUaePoReceivedColumn, isLntWorkflow, isLntReceivedFromOps, isLntSubmittedToDa, isLntInvoiceIssued, isLntReadyToSubmit, isDaSupervisorWorkflow, isMultiCardDispatchProofColumn, isUploadedToPortalColumnTitle, isDaDefaultWorkflow, isLamprellAlgihazWorkflowTitle, isDaLaneBatchSwimlane } from "../../utils/columnTitles";
 import { needsExportApprovalCheck } from "../../utils/cardHelpers";
 import useAllSoItemsVerified from "../../hooks/useAllSoItemsVerified";
-import { sanitizeSwimlaneColorCode, pickForegroundOnSwimlaneBackground } from "../../../EditWorkflows/workflow.utils";
+import { sanitizeSwimlaneColorCode } from "../../../EditWorkflows/workflow.utils";
 import "@/design/scss/pages/kanban-board/swimlaneBoard.scss";
 
 const EMPTY_COLLAPSED_SET = new Set();
@@ -327,6 +333,19 @@ export default function WorkflowColumns({
       else next.add(laneId);
       return next;
     });
+  const expandLane = (laneId) =>
+    setExpandedLaneIds((prev) => (prev.has(laneId) ? prev : new Set(prev).add(laneId)));
+
+  /* Manage Clients: hidden rows (presentation only, independent of expanded/collapsed). */
+  const { hiddenLaneIds } = useHiddenLaneIds(boardId, workflow.id);
+  const hiddenLaneSet = useMemo(() => new Set(hiddenLaneIds), [hiddenLaneIds]);
+  const visibleLaneCount = swimlaneOrder.filter(
+    (laneId) => workflow.swimlanes?.[laneId] && !hiddenLaneSet.has(String(workflow.swimlanes[laneId].id))
+  ).length;
+
+  /* Client / cell card counts follow the same permission that lets the cells render cards. */
+  const { hasModule } = usePermissions();
+  const canViewCards = hasModule(PERMISSION_MODULES.KANBAN_CARD);
 
   /* Lane titles mirror the board name bar's on-screen box, so they stay centered under the board
      name however the board is scrolled (whichever ancestor does the scrolling). */
@@ -454,35 +473,6 @@ export default function WorkflowColumns({
     };
   }, [layoutView]);
 
-  useEffect(() => {
-    const container = scrollContainerRef.current;
-    const board = boardRef.current;
-    const header = container?.closest(".kanban-accordion")?.querySelector(".kanban-accordion-header");
-    if (!container || !board || !header || !shouldShowSwimlaneTitle) return undefined;
-
-    let frame = 0;
-    const align = () => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => {
-        const headerRect = header.getBoundingClientRect();
-        const boardRect = board.getBoundingClientRect();
-        board.style.setProperty("--lane-title-w", `${headerRect.width}px`);
-        board.style.setProperty("--lane-title-x", `${headerRect.left - boardRect.left}px`);
-      });
-    };
-
-    align();
-    const observer = new ResizeObserver(align);
-    observer.observe(header);
-    observer.observe(container);
-    window.addEventListener("scroll", align, true);
-    return () => {
-      cancelAnimationFrame(frame);
-      observer.disconnect();
-      window.removeEventListener("scroll", align, true);
-    };
-  }, [shouldShowSwimlaneTitle, layoutView]);
-
   /* Cards of the batch board's first lane, with any card a batch has moved drawn in its new
      column instead. */
   const columnByCardId = useBatchMoveStore((state) => state.columnByCardId);
@@ -552,6 +542,12 @@ export default function WorkflowColumns({
     relocated.forEach(({ card, target }) => byColumn[target]?.push(card));
     return byColumn;
   }, [workflow, swimlaneOrder, columnByCardId]);
+
+  /* Cards of one lane's cell, as drawn on the board (batch moves applied). */
+  const getLaneColumnCards = (laneId, colKey) =>
+    batchLaneCardsByColumn && laneId === swimlaneOrder[0]
+      ? batchLaneCardsByColumn[colKey]
+      : getSwimlaneColumnCards(workflow, laneId, colKey);
 
   /* Cards of a column across every lane, as drawn on the board (batch moves applied). */
   const getColumnCards = (colKey) =>
@@ -629,16 +625,22 @@ export default function WorkflowColumns({
     [workflow.columns, workflow.columnOrder]
   );
 
+  /* Multi-swimlane workflows render as a Client × Stage matrix: a sticky label column is prepended
+     to the same stage tracks, on the header row and on every lane row, so they stay aligned. */
+  const isMatrixLayout = shouldShowSwimlaneTitle;
+
   const boardRowGridStyle = useMemo(
     () => ({
       display: "grid",
-      gridTemplateColumns: boardGridTemplateColumns,
+      gridTemplateColumns: isMatrixLayout
+        ? `${SWIMLANE_LABEL_COLUMN_WIDTH}px ${boardGridTemplateColumns}`
+        : boardGridTemplateColumns,
       gap: `${BOARD_COLUMN_GAP_PX}px`,
       width: "max-content",
       minWidth: "100%",
       alignItems: "stretch",
     }),
-    [boardGridTemplateColumns]
+    [boardGridTemplateColumns, isMatrixLayout]
   );
 
   return (
@@ -651,10 +653,11 @@ export default function WorkflowColumns({
       <DragDropContext onDragEnd={KANBAN_DND_DISABLED ? () => {} : onDragEnd}>
         <div
           ref={boardRef}
-          className={`kanban-board kanban-board--swimlanes kanban-board--level-${cardViewLevel} ${cardViewLevel >= 2 ? "kanban-board--dense" : ""} ${!shouldShowSwimlaneTitle ? "kanban-board--single-swimlane" : ""}`}
+          className={`kanban-board kanban-board--swimlanes kanban-board--level-${cardViewLevel} ${cardViewLevel >= 2 ? "kanban-board--dense" : ""} ${!shouldShowSwimlaneTitle ? "kanban-board--single-swimlane" : ""} ${isMatrixLayout ? "kanban-board--matrix" : ""}`}
         >
           {/* --- Column headers (workflow stages): same grid tracks as swimlane rows below --- */}
           <div ref={headerRowRef} className="kanban-board__header-row" style={boardRowGridStyle}>
+            {isMatrixLayout && <div className="kanban-board__corner-cell" aria-hidden="true" />}
             {headerGroups.map((group) => {
               const firstColumn = workflow.columns[group.colKeys[0]];
               const isGrouped = group.colKeys.length > 1;
@@ -967,15 +970,29 @@ export default function WorkflowColumns({
             })}
           </div>
 
+          {isMatrixLayout && visibleLaneCount === 0 && (
+            <div className="kanban-matrix-all-hidden">
+              All clients are hidden. Use Manage Clients in the header to show them again.
+            </div>
+          )}
+
           {/* --- Swimlane rows: each lane is a full-width band; one droppable cell per column --- */}
           {swimlaneOrder.map((laneId) => {
             const lane = workflow.swimlanes?.[laneId];
             if (!lane) return null;
+            /* Hidden from Manage Clients: the row is not drawn; its cards are untouched. */
+            if (isMatrixLayout && hiddenLaneSet.has(String(lane.id))) return null;
 
             /* Only real (non-default) swimlane colors get the colored title band — see workflow-swimlane-label-cell / board-minimap-lane-label for the same convention */
             const laneColorHex = sanitizeSwimlaneColorCode(lane.color);
             const hasLaneColor = Boolean(laneColorHex) && laneColorHex !== "#ffffff";
             const isLaneCollapsed = shouldShowSwimlaneTitle && !expandedLaneIds.has(laneId);
+
+            /* Cards per cell exactly as drawn (same source as the cells below), for the counts. */
+            const laneCardsByColumn = Object.fromEntries(
+              workflow.columnOrder.map((colKey) => [colKey, getLaneColumnCards(laneId, colKey) ?? []])
+            );
+            const laneCardCount = Object.values(laneCardsByColumn).reduce((sum, cards) => sum + cards.length, 0);
 
             return (
               <section
@@ -990,37 +1007,72 @@ export default function WorkflowColumns({
                     : undefined
                 }
               >
-                {shouldShowSwimlaneTitle && (
-                  /* Zero-width track: the title never widens the board (avoids a resize feedback loop) */
-                  <div className="kanban-swimlane__title-track">
-                  <button
-                    type="button"
-                    className={`kanban-swimlane__title ${hasLaneColor ? "kanban-swimlane__title--colored" : ""}`}
-                    onClick={() => toggleLane(laneId)}
-                    aria-expanded={!isLaneCollapsed}
-                    style={
-                      hasLaneColor
-                        ? {
-                            "--lane-color": laneColorHex,
-                            "--lane-fg": pickForegroundOnSwimlaneBackground(laneColorHex),
-                          }
-                        : undefined
-                    }
-                  >
-                    <span className="kanban-swimlane__title-text">{lane.title}</span>
-                    <FiChevronDown className="kanban-swimlane__title-icon" aria-hidden="true" />
-                  </button>
-                  </div>
-                )}
                 {/* Same gridTemplateColumns as header row — keeps headers and cells aligned */}
                 <div className="kanban-swimlane__columns" style={boardRowGridStyle}>
+                  {isMatrixLayout && (
+                    /* Sticky client column: the lane title doubles as the expand/collapse toggle. */
+                    <div className="kanban-swimlane__label-cell">
+                      <button
+                        type="button"
+                        className={`kanban-swimlane__title ${hasLaneColor ? "kanban-swimlane__title--colored" : ""}`}
+                        onClick={() => toggleLane(laneId)}
+                        aria-expanded={!isLaneCollapsed}
+                        title={
+                          canViewCards
+                            ? `${lane.title} · ${laneCardCount} card${laneCardCount === 1 ? "" : "s"}`
+                            : lane.title
+                        }
+                        style={hasLaneColor ? { "--lane-color": laneColorHex } : undefined}
+                      >
+                        <span className="kanban-swimlane__title-text">{lane.title}</span>
+                        <span className="kanban-swimlane__title-meta">
+                          {canViewCards && (
+                            <span
+                              className={`kanban-swimlane__count ${laneCardCount === 0 ? "kanban-swimlane__count--zero" : ""}`}
+                            >
+                              {laneCardCount}
+                            </span>
+                          )}
+                          <FiChevronDown className="kanban-swimlane__title-icon" aria-hidden="true" />
+                        </span>
+                      </button>
+                    </div>
+                  )}
                   {workflow.columnOrder.map((colKey) => {
                     const column = workflow.columns[colKey];
-                    const cards =
-                      batchLaneCardsByColumn && laneId === swimlaneOrder[0]
-                        ? batchLaneCardsByColumn[colKey]
-                        : getSwimlaneColumnCards(workflow, laneId, colKey);
+                    const cards = laneCardsByColumn[colKey];
                     const isCollapsed = collapsedColumnIds.has(column.id);
+
+                    /* Collapsed client row: compact cells with a count per populated cell (cards are
+                       not rendered); clicking a populated cell expands the row. */
+                    if (isMatrixLayout && isLaneCollapsed) {
+                      const cellCount = canViewCards ? cards.length : 0;
+                      const expandLabel = `${cellCount} card${cellCount === 1 ? "" : "s"} in ${column.title} — expand ${lane.title}`;
+                      return (
+                        <div
+                          key={`${laneId}-${column.id}`}
+                          className={`kanban-matrix-collapsed-cell ${cellCount > 0 ? "kanban-matrix-collapsed-cell--populated" : ""}`}
+                          style={{ minHeight: `${MATRIX_COLLAPSED_ROW_HEIGHT}px`, "--stage-color": column.color }}
+                          {...(cellCount > 0
+                            ? {
+                                role: "button",
+                                tabIndex: 0,
+                                title: expandLabel,
+                                "aria-label": expandLabel,
+                                onClick: () => expandLane(laneId),
+                                onKeyDown: (event) => {
+                                  if (event.key === "Enter" || event.key === " ") {
+                                    event.preventDefault();
+                                    expandLane(laneId);
+                                  }
+                                },
+                              }
+                            : {})}
+                        >
+                          {cellCount > 0 && <span className="kanban-matrix-count">{cellCount}</span>}
+                        </div>
+                      );
+                    }
 
                     return (
                       <SwimlaneColumnCell
@@ -1033,7 +1085,7 @@ export default function WorkflowColumns({
                         cardsById={cardsById}
                         isCollapsed={isCollapsed}
                         onContextMenu={onContextMenu}
-                        columnHeight={maxHeight}
+                        columnHeight={isMatrixLayout ? MATRIX_ROW_MIN_HEIGHT : maxHeight}
                         onHeightChange={onHeightChange}
                         isDarkMode={isDarkMode}
                         layoutView={layoutView}
