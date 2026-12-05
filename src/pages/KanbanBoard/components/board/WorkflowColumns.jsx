@@ -669,6 +669,7 @@ export default function WorkflowColumns({
               <div className="kanban-board__corner-cell">
                 <LaneVisibilityCorner
                   visibleCount={visibleLaneCount}
+                  totalCount={boardLanes.length}
                   hiddenLanes={hiddenLanes}
                   onShowLane={showLane}
                   onShowAll={showAllLanes}

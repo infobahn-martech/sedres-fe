@@ -5,83 +5,111 @@
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 4px;
-  padding: 6px 8px 6px 12px;
+  gap: 6px;
+  padding: 8px 10px 8px 12px;
   font-family: "Manrope", sans-serif;
 }
 
 .lane-corner__heading {
   display: flex;
   align-items: center;
-  gap: 6px;
+  justify-content: space-between;
+  gap: 8px;
 }
 
 .lane-corner__title {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
-  letter-spacing: 0.4px;
-  text-transform: uppercase;
-  color: var(--text-secondary);
+  color: var(--text-primary);
 }
 
 .lane-corner__count {
-  min-width: 20px;
-  height: 18px;
-  padding: 0 6px;
-  box-sizing: border-box;
   display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 9px;
-  font-size: 11px;
-  font-weight: 700;
+  align-items: baseline;
+  font-size: 12px;
   line-height: 1;
-  color: var(--text-secondary);
-  background: var(--bg-tertiary);
+  color: var(--text-primary);
+
+  strong {
+    font-weight: 700;
+  }
 }
 
-.lane-corner__actions {
+.lane-corner__count-total {
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+/* Split control: [eye-off  N hidden  ▾ | ↺] — one bordered unit, full corner width. */
+.lane-corner__split {
   display: flex;
-  align-items: center;
-  gap: 4px;
+  align-items: stretch;
+  height: 26px;
+  border: 1px solid var(--border-primary);
+  border-radius: 7px;
+  background: var(--bg-secondary);
+  overflow: hidden;
 }
 
 .lane-corner__hidden,
 .lane-corner__reset {
-  height: 22px;
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: 4px;
-  border: 1px solid color-mix(in srgb, var(--color-primary) 30%, transparent);
-  border-radius: 11px;
-  background: color-mix(in srgb, var(--color-primary) 8%, transparent);
-  color: var(--color-primary);
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 1;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: inherit;
   cursor: pointer;
-  transition: background-color 0.15s ease;
+  transition: background-color 0.15s ease, color 0.15s ease;
 
-  &:hover,
-  &.lane-corner__hidden--open {
-    background: color-mix(in srgb, var(--color-primary) 16%, transparent);
+  &:hover {
+    background: var(--surface-hover);
+    color: var(--color-primary);
   }
 
   &:focus-visible {
     outline: 2px solid var(--color-primary);
-    outline-offset: 1px;
+    outline-offset: -2px;
   }
 }
 
 .lane-corner__hidden {
+  flex: 1;
+  min-width: 0;
+  gap: 6px;
   padding: 0 8px;
+  font-size: 12px;
+  font-weight: 600;
   white-space: nowrap;
 }
 
+.lane-corner__hidden--open {
+  background: var(--surface-hover);
+  color: var(--color-primary);
+
+  .lane-corner__hidden-caret {
+    transform: rotate(180deg);
+  }
+}
+
+.lane-corner__hidden-text {
+  flex: 1;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lane-corner__hidden-caret {
+  flex-shrink: 0;
+  transition: transform 0.15s ease;
+}
+
 .lane-corner__reset {
-  width: 22px;
+  flex-shrink: 0;
+  justify-content: center;
+  width: 28px;
   padding: 0;
+  border-left: 1px solid var(--border-primary);
 }
 
 .lane-corner__popover {
@@ -182,29 +210,62 @@
   }
 }
 
+/* Legacy board dark mode (class on the workflow accordion; the popover is portalled outside it). */
 .kanban-dark-mode {
-  .lane-corner__title {
-    color: #d4d4d8;
+  .lane-corner__title,
+  .lane-corner__count {
+    color: #fafafa;
   }
 
-  .lane-corner__count {
-    color: #d4d4d8;
+  .lane-corner__split {
     background: #27272a;
+    border-color: #3f3f46;
+  }
+
+  .lane-corner__hidden,
+  .lane-corner__reset {
+    color: #d4d4d8;
+
+    &:hover {
+      background: #3f3f46;
+    }
+  }
+
+  .lane-corner__reset {
+    border-left-color: #3f3f46;
   }
 }
 
 [data-theme="dark"] {
   .lane-corner__title,
   .lane-corner__count {
-    color: var(--text-secondary);
+    color: var(--text-heading);
   }
 
-  .lane-corner__count {
+  .lane-corner__split {
     background: var(--bg-inset);
+    border-color: var(--border-strong);
   }
 
   .lane-corner__hidden,
-  .lane-corner__reset,
+  .lane-corner__reset {
+    color: var(--text-control, var(--text-secondary));
+
+    &:hover {
+      background: var(--bg-tile-hover);
+      color: var(--brand-bright, var(--color-primary));
+    }
+  }
+
+  .lane-corner__hidden--open {
+    background: var(--bg-tile-hover);
+    color: var(--brand-bright, var(--color-primary));
+  }
+
+  .lane-corner__reset {
+    border-left-color: var(--border-strong);
+  }
+
   .lane-corner__show {
     color: var(--brand-bright, var(--color-primary));
   }
