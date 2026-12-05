@@ -358,7 +358,12 @@ const GROCardView = forwardRef(function GROCardView(
   const vesselNameSummary = firstNonEmptyGroDisplay(callDetail?.vessel_name, card?.vesselName);
   const requestedOperatorSummary = resolveGroRequestedOperatorDisplay(callDetail);
   // ETA / ATA / ETD… from the call's own time objects, shown in the header.
-  const callTimeFacts = useMemo(() => buildGroCallTimeFacts(callDetail?.time_objects), [callDetail]);
+  // ETA is only relevant to Vessel Inward Registration and Crew Immigration; other task cards hide it.
+  const showEtaFact = isVesselInwardRegistrationStage || isCrewImmigrationStage;
+  const callTimeFacts = useMemo(() => {
+    const facts = buildGroCallTimeFacts(callDetail?.time_objects);
+    return showEtaFact ? facts : facts.filter((fact) => String(fact.label).trim().toUpperCase() !== "ETA");
+  }, [callDetail, showEtaFact]);
   const assignedUserReadOnlySummary = resolveGroAssignedUserDisplayName(
     callDetail,
     assignedUserId || resolveGroAssignedUserIdFromDetail(callDetail),
