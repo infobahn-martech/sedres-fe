@@ -119,68 +119,322 @@
   gap: 6px;
 }
 
-/* width: 0 keeps the title out of the board's max-content width; min-width stretches it
-   back to the board width. */
-.kanban-swimlane__title-track {
-  width: 0;
-  min-width: 100%;
+/* -------------------------------
+   Matrix board (Client × Stage) — workflows with more than one swimlane.
+   The first grid track (SWIMLANE_LABEL_COLUMN_WIDTH) holds the client label on every lane row
+   and an empty corner on the header row; both stick to the left edge while the board scrolls
+   horizontally. The header row itself is pinned vertically by WorkflowColumns.jsx.
+-------------------------------- */
+.kanban-board--matrix {
+  gap: 6px;
 }
 
-/* Styled like the board name bar (.kanban-accordion-header). --lane-title-w / --lane-title-x
-   (set in WorkflowColumns.jsx) place it exactly under that bar, so the title stays centered
-   with the board name while the board scrolls horizontally. */
-.kanban-swimlane__title {
-  position: relative;
-  z-index: 2;
-  width: var(--lane-title-w, 100%);
-  transform: translateX(var(--lane-title-x, 0px));
-  box-sizing: border-box;
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 8px;
-  font-size: 16px;
-  font-weight: 600;
-  font-family: "Manrope", sans-serif;
-  color: var(--text-primary);
-  padding: 10px 16px;
-  background: rgba(234, 241, 251, 0.5);
-  border: 1px solid var(--kanban-wallpaper-border, var(--border-primary));
-  border-radius: 4px;
-  cursor: pointer;
-  user-select: none;
-  transition: background-color 0.15s ease, color 0.15s ease;
+/* The corner cell stretches to the header row's height, so the bottom-most stage header bars
+   (single headers, and the child headers of a grouped parent) drop their bottom margin and the
+   row carries that spacing instead — corner and headers then share the same bottom edge. A
+   grouped parent's own margin (gap above its child headers) is kept. */
+.kanban-board--matrix .kanban-board__header-row {
+  padding-bottom: 4px;
 
-  &:hover {
-    filter: brightness(0.97);
+  .kanban-board__header-slot > .column-header:last-child,
+  .kanban-board__header-subrow .column-header {
+    margin-bottom: 0;
   }
 }
 
+.kanban-board__corner-cell,
+.kanban-swimlane__label-cell {
+  position: sticky;
+  left: 0;
+  min-width: 0;
+}
+
+/* Opaque so stage headers scrolling left pass underneath it. */
+.kanban-board__corner-cell {
+  z-index: 2;
+  background: var(--surface-primary, #fff);
+  border: 1px solid var(--kanban-wallpaper-border, var(--border-primary));
+  border-radius: 8px;
+}
+
+/* Above the cells/cards of its own row (cards scroll under it). */
+.kanban-swimlane__label-cell {
+  z-index: 3;
+  display: flex;
+}
+
+/* Hide-row action: appears over the card count while the client label is hovered / focused
+   (right: title padding + chevron + gap, so it lines up with the count it replaces). */
+.kanban-swimlane__hide {
+  position: absolute;
+  top: 8px;
+  right: 27px;
+  width: 22px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: var(--surface-hover, #f2f4f7);
+  color: var(--text-secondary);
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s ease;
+
+  &:hover {
+    color: var(--color-primary);
+    background: color-mix(in srgb, var(--color-primary) 12%, var(--surface-primary, #fff));
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 1px;
+  }
+}
+
+.kanban-swimlane--collapsed .kanban-swimlane__hide {
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.kanban-swimlane__label-cell:hover,
+.kanban-swimlane__label-cell:focus-within {
+  .kanban-swimlane__hide {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .kanban-swimlane__count {
+    visibility: hidden;
+  }
+}
+
+/* Touch screens have no hover: keep the action visible beside the count. */
+@media (hover: none) {
+  .kanban-swimlane__hide {
+    opacity: 1;
+    pointer-events: auto;
+    background: transparent;
+  }
+
+  /* Room for the action between the count and the chevron. */
+  .kanban-swimlane__count {
+    margin-right: 24px;
+  }
+
+  .kanban-swimlane__label-cell:hover .kanban-swimlane__count,
+  .kanban-swimlane__label-cell:focus-within .kanban-swimlane__count {
+    visibility: visible;
+  }
+}
+
+.kanban-dark-mode .kanban-swimlane__hide {
+  background: #27272a;
+  color: #d4d4d8;
+}
+
+[data-theme="dark"] .kanban-swimlane__hide {
+  background: var(--bg-tile-hover);
+  color: var(--text-secondary);
+
+  &:hover {
+    color: var(--brand-bright, var(--color-primary));
+  }
+}
+
+/* Lane title = expand/collapse toggle; fills the label cell, which stretches to the row height. */
+.kanban-swimlane__title {
+  box-sizing: border-box;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.3;
+  font-family: "Manrope", sans-serif;
+  text-align: left;
+  color: var(--text-primary);
+  padding: 10px 10px 10px 12px;
+  background: var(--surface-primary, #fff);
+  border: 1px solid var(--kanban-wallpaper-border, var(--border-primary));
+  border-radius: 8px;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 0.15s ease;
+
+  &:hover {
+    background: var(--surface-hover, #f2f4f7);
+  }
+}
+
+/* Swimlane colour (Edit workflow) shows as a left accent on the client label. */
 .kanban-swimlane__title--colored {
-  background: var(--lane-color);
-  color: var(--lane-fg);
   border-left: 4px solid var(--lane-color);
 }
 
 .kanban-swimlane__title-text {
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  word-break: normal;
+  overflow-wrap: normal;
+}
+
+/* Total card count + chevron, kept together on the right of the client name. */
+.kanban-swimlane__title-meta {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.kanban-swimlane__count {
+  min-width: 20px;
+  height: 18px;
+  padding: 0 6px;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--color-primary);
+  background: color-mix(in srgb, var(--color-primary) 10%, transparent);
+}
+
+.kanban-swimlane__count--zero {
+  color: var(--text-muted);
+  background: var(--bg-tertiary);
 }
 
 .kanban-swimlane__title-icon {
   flex-shrink: 0;
-  font-size: 16px;
+  font-size: 15px;
   transition: transform 0.2s ease;
 }
 
+/* Collapsed lane: compact row; cards are not rendered, populated cells show a count instead. */
 .kanban-swimlane--collapsed {
   .kanban-swimlane__title-icon {
     transform: rotate(-90deg);
   }
 
-  .kanban-swimlane__columns {
-    display: none !important;
+  .kanban-swimlane__title {
+    align-items: center;
+  }
+}
+
+/* Matrix cells: subtle dashed border while a cell has no cards. Only the border style changes,
+   so the cell size never does. */
+.kanban-board--swimlanes.kanban-board--matrix .column--swimlane-cell:has(> .card-list:empty) {
+  border-style: dashed;
+}
+
+/* Collapsed-row cell: same box as an empty matrix cell; a populated one carries a stage-coloured count. */
+.kanban-matrix-collapsed-cell {
+  box-sizing: border-box;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px dashed var(--kanban-wallpaper-border, var(--border-primary));
+  border-radius: 8px;
+}
+
+.kanban-matrix-collapsed-cell--populated {
+  border-style: solid;
+  border-color: color-mix(in srgb, var(--stage-color, var(--color-primary)) 45%, transparent);
+  background: color-mix(in srgb, var(--stage-color, var(--color-primary)) 6%, transparent);
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+
+  &:hover {
+    background: color-mix(in srgb, var(--stage-color, var(--color-primary)) 14%, transparent);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--stage-color, var(--color-primary));
+    outline-offset: -2px;
+  }
+}
+
+.kanban-matrix-count {
+  min-width: 24px;
+  height: 22px;
+  padding: 0 8px;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 11px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  font-family: "Manrope", sans-serif;
+  color: var(--text-primary);
+  background: var(--surface-primary, #fff);
+  border: 1px solid var(--stage-color, var(--color-primary));
+}
+
+.kanban-matrix-all-hidden {
+  position: sticky;
+  left: 0;
+  width: max-content;
+  max-width: 100%;
+  padding: 16px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.kanban-matrix-all-hidden__action {
+  border: none;
+  background: transparent;
+  padding: 0;
+  color: var(--color-primary);
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.kanban-dark-mode .kanban-matrix-count {
+  color: #fafafa;
+  background: #18181b;
+}
+
+[data-theme="dark"] {
+  .kanban-matrix-collapsed-cell {
+    border-color: var(--kanban-wallpaper-border, var(--border));
+  }
+
+  .kanban-matrix-collapsed-cell--populated {
+    border-color: color-mix(in srgb, var(--stage-color, var(--brand-bright)) 55%, transparent);
+    background: color-mix(in srgb, var(--stage-color, var(--brand-bright)) 10%, transparent);
+
+    &:hover {
+      background: color-mix(in srgb, var(--stage-color, var(--brand-bright)) 18%, transparent);
+    }
+  }
+
+  .kanban-matrix-count {
+    color: var(--text-heading);
+    background: var(--bg-card);
+  }
+
+  .kanban-swimlane__count--zero {
+    background: var(--bg-inset);
   }
 }
 
@@ -294,10 +548,23 @@
   gap: 10px;
 }
 
-.kanban-dark-mode .kanban-swimlane__title {
+.kanban-dark-mode .kanban-board--matrix {
+  gap: 6px;
+}
+
+.kanban-dark-mode .kanban-swimlane__title,
+.kanban-dark-mode .kanban-board__corner-cell {
   color: #fafafa;
-  background: rgba(24, 24, 27, 0.5);
+  background: #18181b;
   border-color: var(--kanban-wallpaper-border);
+}
+
+.kanban-dark-mode .kanban-swimlane__title:hover {
+  background: #1f1f23;
+}
+
+.kanban-dark-mode .kanban-swimlane__title--colored {
+  border-left-color: var(--lane-color);
 }
 
 /* Transparent so the (dimmed) board wallpaper shows through, as in light mode. */
@@ -313,20 +580,22 @@
 /* -------------------------------
    Dark theme (navy palette, partials/_theme.scss)
 -------------------------------- */
-// Matches the dark board name bar; a lane colour shows as a left accent + faint tint
-// instead of a full (often light) fill.
+// Sticky client labels / corner stay opaque (cards scroll under them); a lane colour keeps its left accent.
+[data-theme="dark"] .kanban-board__corner-cell {
+  background: var(--bg-card);
+  border-color: var(--kanban-wallpaper-border, var(--border));
+}
+
 [data-theme="dark"] .kanban-swimlane__title {
   color: var(--text-heading);
-  background: color-mix(in srgb, var(--bg-card) 50%, transparent);
+  background: var(--bg-card);
   border-color: var(--kanban-wallpaper-border, var(--border));
-  filter: none;
 
   &:hover {
-    background: color-mix(in srgb, var(--bg-tile-hover) 65%, transparent);
+    background: color-mix(in srgb, var(--bg-tile-hover) 65%, var(--bg-card));
   }
 
   &.kanban-swimlane__title--colored {
-    background: color-mix(in srgb, color-mix(in srgb, var(--lane-color) 12%, var(--bg-card)) 55%, transparent);
     border-left-color: var(--lane-color);
   }
 }

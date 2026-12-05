@@ -89,7 +89,7 @@ const FileIcon = () => (
 // CrewManagementDashboard so the Crew Listing table matches its look.
 const DocStatusIcon = ({ available, label }) => {
   if (!available) {
-    return <div className="crew-table-cell crew-table-cell--doc-action" aria-hidden="true" />;
+    return <div className="crew-table-cell crew-table-cell--doc-action crew-service-cell--empty" aria-hidden="true">—</div>;
   }
   return (
     <div className="crew-table-cell crew-table-cell--doc-action">
@@ -1065,8 +1065,8 @@ const CrewImmigrationDashboard = ({ card, formValues, cardColor }) => {
                   <thead>
                     <tr>
                       <th className="crew-checkbox-cell-header"><span className="crew-skeleton crew-skeleton--box" /></th>
-                      <th><span className="crew-th">Crew name</span></th>
-                      <th><span className="crew-th">Date of birth</span></th>
+                      <th><span className="crew-th">Crew Name</span></th>
+                      <th><span className="crew-th">Date of Birth</span></th>
                       <th><span className="crew-th">Nationality</span></th>
                       <th><span className="crew-th">Rank</span></th>
                       <th><span className="crew-th">Passport / Iqama</span></th>
@@ -1132,8 +1132,8 @@ const CrewImmigrationDashboard = ({ card, formValues, cardColor }) => {
                           onChange={handleListingSelectAll}
                         />
                       </th>
-                      <th><span className="crew-th">Crew name</span></th>
-                      <th><span className="crew-th">Date of birth</span></th>
+                      <th><span className="crew-th">Crew Name</span></th>
+                      <th><span className="crew-th">Date of Birth</span></th>
                       <th><span className="crew-th">Nationality</span></th>
                       <th><span className="crew-th">Rank</span></th>
                       <th><span className="crew-th">Passport / Iqama</span></th>
@@ -1219,7 +1219,7 @@ const CrewImmigrationDashboard = ({ card, formValues, cardColor }) => {
                                 <>
                                   <button
                                     type="button"
-                                    className="crew-action-btn crew-action-btn--save"
+                                    className="crew-action-btn crew-summary-btn crew-action-btn--save"
                                     aria-label="Save changes"
                                     title="Save"
                                     disabled={isSavingEdit}
@@ -1233,7 +1233,7 @@ const CrewImmigrationDashboard = ({ card, formValues, cardColor }) => {
                                   </button>
                                   <button
                                     type="button"
-                                    className="crew-action-btn crew-action-btn--cancel"
+                                    className="crew-action-btn crew-summary-btn crew-action-btn--cancel"
                                     aria-label="Cancel editing"
                                     title="Cancel"
                                     disabled={isSavingEdit}
@@ -1247,7 +1247,7 @@ const CrewImmigrationDashboard = ({ card, formValues, cardColor }) => {
                                   {canEditCrew && (
                                     <button
                                       type="button"
-                                      className="crew-action-btn crew-action-btn--edit"
+                                      className="crew-action-btn crew-summary-btn crew-action-btn--edit"
                                       aria-label="Edit crew"
                                       title="Edit"
                                       disabled={deletingRowId === row.id}
@@ -1259,7 +1259,7 @@ const CrewImmigrationDashboard = ({ card, formValues, cardColor }) => {
                                   {canDeleteCrew && (
                                     <button
                                       type="button"
-                                      className="crew-action-btn crew-action-btn--delete"
+                                      className="crew-action-btn crew-summary-btn crew-action-btn--delete"
                                       aria-label="Delete crew"
                                       title="Delete"
                                       disabled={deletingRowId === row.id}

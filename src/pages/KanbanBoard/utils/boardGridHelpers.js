@@ -60,6 +60,15 @@ export const MINIMAL_GRID_TEMPLATE = `repeat(auto-fill, ${MINIMAL_TILE_WIDTH}px)
  *  even when a workflow's content is shorter than this (content can still grow it taller). */
 export const WORKFLOW_ROW_MIN_HEIGHT = 240;
 
+/** Matrix board (workflows with more than one swimlane): fixed width of the sticky client/swimlane
+ *  label column on the left of every row. */
+export const SWIMLANE_LABEL_COLUMN_WIDTH = 170;
+
+/** Matrix board row min-heights: each client row grows with its own cards (all cells in the row
+ *  stretch to the tallest), so these are only the floor for an empty / collapsed row. */
+export const MATRIX_ROW_MIN_HEIGHT = 120;
+export const MATRIX_COLLAPSED_ROW_HEIGHT = 48;
+
 /**
  * @param {object | null | undefined} column
  * @returns {number}
