@@ -9,6 +9,7 @@ import {
   FiClock,
   FiFileText,
   FiLock,
+  FiRefreshCw,
   FiUpload,
 } from "react-icons/fi";
 import CrewUploadDropzones from "./CrewUploadDropzones";
@@ -82,12 +83,13 @@ const MovementTile = ({ option, upload, canUpload, locked, onUpload }) => {
       </>
     );
   } else {
-    fileLine = <span className="crew-hub-tile__file-text">Drop an Excel or CSV file, or use Upload</span>;
+    fileLine = <span className="crew-hub-tile__file-text">Drop an Excel or CSV file here</span>;
   }
 
-  let uploadLabel = hasList ? "Add file" : "Upload";
-  if (isUploading) uploadLabel = "Uploading";
-  else if (isFailed) uploadLabel = "Retry";
+  let uploadTitle = `${hasList ? "Add" : "Upload"} ${option.label} crew list (Excel / CSV)`;
+  if (isUploading) uploadTitle = "Uploading…";
+  else if (locked) uploadTitle = "Another upload is in progress";
+  else if (isFailed) uploadTitle = "Retry upload";
 
   return (
     <div
@@ -134,14 +136,15 @@ const MovementTile = ({ option, upload, canUpload, locked, onUpload }) => {
         {canUpload ? (
           <button
             type="button"
-            className="crew-hub-tile__btn crew-hub-tile__btn--primary"
+            className={`crew-hub-tile__upload${isFailed ? " is-failed" : ""}${isUploading ? " is-uploading" : ""}`}
             onClick={openPicker}
             disabled={disabled}
-            title={locked ? "Another upload is in progress" : `Upload ${option.label} crew list (Excel / CSV)`}
-            aria-label={`Upload ${option.label} crew list`}
+            title={uploadTitle}
+            aria-label={uploadTitle}
           >
-            {isUploading ? <span className="crew-dropzone__spinner" aria-hidden="true" /> : <FiUpload size={13} aria-hidden="true" />}
-            {uploadLabel}
+            {isUploading && <span className="crew-dropzone__spinner" aria-hidden="true" />}
+            {!isUploading && isFailed && <FiRefreshCw size={17} aria-hidden="true" />}
+            {!isUploading && !isFailed && <FiUpload size={17} aria-hidden="true" />}
           </button>
         ) : (
           <span className="crew-hub-tile__locked" title="You don't have permission to upload crew lists">
