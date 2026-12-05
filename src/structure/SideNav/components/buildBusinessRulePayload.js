@@ -326,6 +326,14 @@ const buildThenActions = (formState, ctx) => {
   // field_value, since the example only documents a single scalar value.
   const updateActionTypeId = findActionTypeId(triggerActions, 'update');
   updateActions.forEach((action) => {
+    // A form field has no field_key: one row with its custom_field_id and the value.
+    if (action.customFieldId != null) {
+      thenActions.push(withThenActionId({
+        action_type_id: updateActionTypeId ?? action.actionTypeId ?? null,
+        properties: [{ custom_field_id: action.customFieldId, property_value: action.value ?? '' }],
+      }, action));
+      return;
+    }
     const fieldValue = Array.isArray(action.values)
       ? action.values.map((v) => v.userId ?? v.stickerId).filter(Boolean).join(', ')
       : Array.isArray(action.tagIds)
@@ -412,7 +420,9 @@ const buildThenActions = (formState, ctx) => {
   copyValuesActions.filter((action) => action.fields.length > 0).forEach((action) => {
     thenActions.push({
       action_type_id: copyValuesActionTypeId,
-      properties: action.fields.map((f) => ({ property_key: 'field_key', property_value: f.fieldLabel, property_value_type: 'string' })),
+      properties: action.fields.map((f) => (f.customFieldId != null
+        ? { custom_field_id: f.customFieldId }
+        : { property_key: 'copy_field', property_value: f.fieldKey, property_value_type: 'string' })),
     });
   });
 

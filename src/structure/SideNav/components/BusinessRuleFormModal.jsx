@@ -29,7 +29,7 @@ import BoardFilterPicker from './BoardFilterPicker';
 import FormTemplateFilter from './FormTemplateFilter';
 import DisabledFieldsToggle from './DisabledFieldsToggle';
 import useCustomFieldsByTrigger from './useCustomFieldsByTrigger';
-import { getConditionOperators, isSubqueryField, fieldTakesValue, getOperatorId, operatorTakesValue, operatorNeedsTimeUnit, isYesNoOptions, getDateFieldEmptyLabel, getDateFieldEmptyOperatorKey, getOperatorKey, normalizeConnector, splitNoValueOperatorLabel } from './businessRuleFieldUtils';
+import { getConditionOperators, isSubqueryField, fieldTakesValue, getOperatorId, operatorTakesValue, operatorNeedsTimeUnit, isYesNoOptions, getDateFieldEmptyLabel, getDateFieldEmptyOperatorKey, getOperatorKey, normalizeConnector } from './businessRuleFieldUtils';
 import DynamicIcon from './DynamicIcon';
 import useBusinessRuleReducer from '../../../store/BusinessRuleReducer';
 import useAlertReducer from '../../../store/AlertReducer';
@@ -56,7 +56,7 @@ QuillTableBetter.register();
 // The "Execute at" recurring-schedule action has exactly one section, one dropdown: the
 // clock time. There's no backend timezone catalog and no per-rule timezone picker — this
 // app's own business runs out of Dubai, so the timezone half of the card is a fixed label.
-const EXECUTE_AT_TIMEZONE = 'Asia/Dubai';
+const EXECUTE_AT_TIMEZONE = 'Asia/Riyadh';
 
 // Same gap on the "Execute at" clock time itself — there's no backend list to page
 // through, so the picker offers the same on-the-hour options a native time input's
@@ -605,7 +605,7 @@ function PropertyPill({ pillKey, label, selected, dotColor, disabled, onClick })
   );
 }
 
-function CardPropertyMatchModal({ show, onClose, onSelect, existingFieldLabels, triggerTypeId, showTimeUnit = true, showCustomFields = true, restrictFieldIds = null, pickColumnForField = null, defaultBoardId = '', list = '' }) {
+function CardPropertyMatchModal({ show, onClose, onSelect, existingFieldLabels, existingCustomFieldIds = null, triggerTypeId, showTimeUnit = true, showCustomFields = true, restrictFieldIds = null, pickColumnForField = null, defaultBoardId = '', list = '' }) {
   const [selectedRegularFields, setSelectedRegularFields] = useState([]);
   const [selectedTimeUnits, setSelectedTimeUnits] = useState([]);
   const [selectedCustomFields, setSelectedCustomFields] = useState([]);
@@ -654,6 +654,11 @@ function CardPropertyMatchModal({ show, onClose, onSelect, existingFieldLabels, 
 
   const isFieldUsed = (field) =>
     (existingFieldLabels ?? []).includes(getFieldLabel(field).trim().toLowerCase());
+
+  // The same form field label exists once per template, so form fields are compared by id.
+  const isCustomFieldUsed = (field) => (existingCustomFieldIds
+    ? existingCustomFieldIds.some((id) => String(id) === String(field.custom_field_id))
+    : isFieldUsed(field));
 
   const filteredCustomFields = displayCustomFields;
 
@@ -919,10 +924,10 @@ function CardPropertyMatchModal({ show, onClose, onSelect, existingFieldLabels, 
                           <PropertyPill
                             key={key}
                             pillKey={key}
-                            label={getFieldLabel(field)}
+                            label={field.template_name ? `${getFieldLabel(field)} (${field.template_name})` : getFieldLabel(field)}
                             selected={selectedCustomFields.some((item) => item.key === key)}
                             dotColor={getPropertyDotColor(idx)}
-                            disabled={isFieldUsed(field)}
+                            disabled={isCustomFieldUsed(field)}
                             onClick={() => handleToggleCustomField(field, key)}
                           />
                         );
@@ -5695,6 +5700,24 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
 
       if (sectionId === 'update') {
         actions.forEach((action) => {
+          // A form field is saved as one row with custom_field_id and no field_key.
+          const customFieldRow = (action.properties ?? []).find((pr) => pr.custom_field_id != null);
+          if (customFieldRow) {
+            const customLabel = customFieldRow.property_label ?? `Custom field #${customFieldRow.custom_field_id}`;
+            nextUpdateActions.push({
+              id: `update-${action.then_action_id}`,
+              thenActionId: action.then_action_id ?? null,
+              actionTypeId: action.action_type_id ?? group.action_type_id ?? null,
+              category: 'custom',
+              key: `custom-${customFieldRow.custom_field_id}`,
+              label: `Set ${customLabel}`,
+              field: customLabel,
+              rawLabel: customLabel,
+              customFieldId: customFieldRow.custom_field_id,
+              value: customFieldRow.property_value ?? '',
+            });
+            return;
+          }
           const fieldKey = propVal(action, 'field_key');
           const fieldValue = propVal(action, 'field_value');
           const savedValueLabel = (action.properties ?? []).find((pr) => pr.property_key === 'field_value')?.property_value_label ?? null;
@@ -6236,15 +6259,16 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
     });
   }, [show, isEditMode, triggerConfig, rule?.id]);
 
+  // Only a new rule starts on a board: a saved rule without a Board filter works on every board.
   useEffect(() => {
-    if (!show || boardConditionDefaultAppliedRef.current) return;
+    if (!show || isEditMode || boardConditionDefaultAppliedRef.current) return;
     const firstBoard = (workspaces ?? []).flatMap((w) => w.boards ?? [])[0];
     if (!firstBoard) return;
     boardConditionDefaultAppliedRef.current = true;
     setBoardConditionRows((prev) =>
       prev.length === 1 && !prev[0].boardId ? [{ ...prev[0], boardId: firstBoard.board_id }] : prev
     );
-  }, [show, workspaces]);
+  }, [show, isEditMode, workspaces]);
 
   // copy_values_to_parent/copy_values_to_child aren't optional, many-instance actions the way
   // create/link/notify/invoke are — a trigger that carries one of these only ever carries
@@ -6297,6 +6321,20 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
     });
   }, [fieldDetailsByKey, conditions]);
 
+  // An edit save before the rule, its trigger config and its filters' field details have loaded
+  // would send filters without operators and no actions, wiping them on the rule.
+  const isFormLoading = isEditMode && (
+    isEditDataLoading
+    || isLoadingTriggerConfig
+    || !triggerConfig
+    || conditions.some((cond) => {
+      const details = fieldDetailsByKey[`${cond.fieldType}-${cond.fieldId}`];
+      return cond.fieldType && cond.fieldId != null && (details === undefined
+        || (!cond.operatorId && getConditionOperators(details, cond.desiredOperatorLabel).length > 0));
+    })
+    || (isWhenDeadlineTrigger && whenDeadlineField && fieldDetailsByKey[whenDeadlineField.key] === undefined)
+  );
+
   if (isEditMode && show && isEditDataLoading) {
     return (
       <Modal
@@ -6328,6 +6366,7 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
   if (!rule) return null;
 
   const handleSave = () => {
+    if (isFormLoading) return;
     const formState = {
       triggerRuleId: rule.id,
       name: name.trim(),
@@ -6832,7 +6871,15 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
     const fieldId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     const label = meta.category_key === 'custom' ? getFieldLabel(item) : (item.label ?? getFieldLabel(item));
     setCopyValuesActions((prev) => prev.map((a) => (a.id === activeCopyValuesActionId
-      ? { ...a, fields: [...a.fields, { id: fieldId, fieldLabel: label }] }
+      ? {
+        ...a,
+        fields: [...a.fields, {
+          id: fieldId,
+          fieldLabel: label,
+          // copy_field is the field_key of the action's field list; a form field goes by its id.
+          ...(meta.category_key === 'custom' ? { customFieldId: item.custom_field_id } : { fieldKey: item.key }),
+        }],
+      }
       : a)));
   };
 
@@ -6893,7 +6940,7 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
       const rawLabel = getFieldLabel(item);
       setUpdateActions((prev) => [
         ...prev,
-        { id, category: 'custom', key: `custom-${item.custom_field_id}`, label: `Set ${rawLabel}`, rawLabel, field: rawLabel },
+        { id, category: 'custom', key: `custom-${item.custom_field_id}`, label: `Set ${rawLabel}`, rawLabel, field: rawLabel, customFieldId: item.custom_field_id },
       ]);
     } else if (USER_REFERENCE_UPDATE_KEYS.includes(item.key)) {
       setUpdateActions((prev) => {
@@ -7882,7 +7929,11 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
                   const showOperator = operators.length > 0 && Number(details?.has_operator) !== 0;
                   const selectedOperator = operators.find((op) => getOperatorId(op) === cond.operatorId);
                   const showValueInput = fieldTakesValue(details) && operatorTakesValue(selectedOperator);
-                  const { head: operatorHead, tail: operatorTail } = splitNoValueOperatorLabel(selectedOperator);
+                  const operatorHead = selectedOperator?.operator_label;
+                  // A no-value operator ("are not present", "is empty") repeats its last word on the line below, like a value.
+                  const operatorTail = ['are_present', 'are_not_present', 'is_empty', 'is_not_empty'].includes(getOperatorKey(selectedOperator))
+                    ? operatorHead.split(' ').pop()
+                    : '';
                   // A state field with no value box (e.g. Blocked: is / is not) reads "Blocked is v / Blocked".
                   const impliedStateLabel = details && selectedOperator && !fieldTakesValue(details) && operatorTakesValue(selectedOperator)
                     ? cond.fieldLabel
@@ -7957,7 +8008,7 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
                                         className="br-condition-operator-option"
                                         onClick={() => handleSelectConditionOperator(cond.id, op)}
                                       >
-                                        {splitNoValueOperatorLabel(op).head}
+                                        {op.operator_label}
                                       </button>
                                     ))
                                   )}
@@ -10012,7 +10063,7 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
                       <th>Business Rule Name</th>
                       <th>Business Rule ID</th>
                       <th>Executed on Card ID</th>
-                      <th>Executed at (Asia/Dubai)</th>
+                      <th>{`Executed at (${EXECUTE_AT_TIMEZONE})`}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -10067,7 +10118,7 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
                       <th>Event Type</th>
                       <th>Details</th>
                       <th>Author</th>
-                      <th>Time (Asia/Dubai)</th>
+                      <th>{`Time (${EXECUTE_AT_TIMEZONE})`}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -10099,7 +10150,7 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
               type="button"
               className="business-rule-form-save-btn"
               onClick={handleSave}
-              disabled={isSaving}
+              disabled={isSaving || isFormLoading}
             >
               {isSaving ? 'Saving...' : 'Save'}
             </button>
@@ -10120,6 +10171,9 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
           .filter((c) => c.id !== editingConditionIdRef.current)
           .map((c) => c.fieldLabel.trim().toLowerCase()),
       ]}
+      existingCustomFieldIds={conditions
+        .filter((c) => c.id !== editingConditionIdRef.current && c.fieldType === 'custom')
+        .map((c) => c.fieldId)}
       triggerTypeId={rule.id}
       showTimeUnit={false}
     />
@@ -10139,6 +10193,7 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
       onClose={() => setShowWhenFieldPicker(false)}
       onSelect={isWhenDeadlineTrigger ? handleSelectWhenDeadlineField : handleSelectWhenField}
       existingFieldLabels={isWhenDeadlineTrigger ? [] : whenFields.map((f) => f.fieldLabel.trim().toLowerCase())}
+      existingCustomFieldIds={isWhenDeadlineTrigger ? [] : whenFields.filter((f) => f.fieldType === 'custom').map((f) => f.fieldId)}
       triggerTypeId={rule.id}
       showTimeUnit={false}
       restrictFieldIds={whenFieldRestriction}
@@ -10296,6 +10351,7 @@ PropertyPill.propTypes = {
 CardPropertyMatchModal.propTypes = {
   show: PropTypes.bool.isRequired,
   existingFieldLabels: PropTypes.arrayOf(PropTypes.string),
+  existingCustomFieldIds: PropTypes.arrayOf(PropTypes.oneOfType([PropTypes.string, PropTypes.number])),
   onClose: PropTypes.func.isRequired,
   onSelect: PropTypes.func.isRequired,
   triggerTypeId: PropTypes.number,

@@ -7,7 +7,7 @@ import SearchableSelect from '../../../components/form/SearchableSelect';
 import InlineTextDropdown from './InlineTextDropdown';
 import BusinessRuleFieldValue from './BusinessRuleFieldValue';
 import { isCustomGenericField } from './genericThenAction';
-import { fieldTakesValue, getDateFieldEmptyLabel, getDatePeriods, getOperatorKey, isYesNoOptions, operatorTakesValue, normalizeConnector, splitMultiValue, splitNoValueOperatorLabel, NOT_SET_LABEL } from './businessRuleFieldUtils';
+import { fieldTakesValue, getDateFieldEmptyLabel, getDatePeriods, getOperatorKey, isYesNoOptions, operatorTakesValue, normalizeConnector, splitMultiValue, NOT_SET_LABEL } from './businessRuleFieldUtils';
 import BoardMinimapModal from './BoardMinimapModal';
 import BoardFilterPicker from './BoardFilterPicker';
 import { findLoadedColumnName, isPositionColumnField } from './positionColumnFields';
@@ -136,12 +136,11 @@ function RelativeFilterBox({ label = '', rows, renderPropertyPicker, defaultBoar
         const columnNames = pickedColumns
           .map((column) => column.name || findLoadedColumnName(boardWorkflowsByBoard, column.id) || `Column ${column.id}`)
           .join(', ');
-        // cardLayout ("Parent card is moved"): every row is a card, "are present" splits into "are" / "present".
+        // cardLayout ("Parent card is moved"): every row is a card.
         const isColumnCard = cardLayout || (isColumnRow && pickedColumns.length > 0);
-        const operatorParts = (op) => (cardLayout ? splitNoValueOperatorLabel(op) : { head: op?.operator_label, tail: '' });
         // The fixed line under the title: "present", or the field's own name for a state field ("Blocked is / Blocked").
         const isStateField = cardLayout && details && operator && !fieldTakesValue(details) && operatorTakesValue(operator);
-        const operatorTail = operatorParts(operator).tail || (isStateField ? rowLabel : '');
+        const operatorTail = isStateField ? rowLabel : '';
         const removeRow = () => onChange(rows.filter((r) => r.id !== row.id));
         // subquery: rows of one field mean "any of them", so the OR pill adds another row of the field.
         const toggleConnector = () => (subquery
@@ -206,7 +205,7 @@ function RelativeFilterBox({ label = '', rows, renderPropertyPicker, defaultBoar
                 {operators.length > 0 && isColumnCard && (
                   <InlineTextDropdown
                     value={row.operatorKey}
-                    options={operators.map((op) => ({ value: getOperatorKey(op), label: operatorParts(op).head }))}
+                    options={operators.map((op) => ({ value: getOperatorKey(op), label: op?.operator_label }))}
                     placeholder="Operator"
                     triggerClassName="br-condition-operator-trigger"
                     onChange={(operatorKey) => setRow(row.id, { operatorKey, value: '', timeUnitId: '' })}
