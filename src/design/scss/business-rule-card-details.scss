@@ -447,84 +447,16 @@ $card-section: #eaecee;
     background: var(--surface-primary);
   }
 
-  .br-card-details-email-message {
-    width: 100%;
-    min-height: 320px;
-    padding: 12px 14px;
-    resize: none;
-    border: 1px solid var(--border-primary);
-    border-radius: 10px;
-    font-size: 13px;
-  }
-}
+  // Read-only: a create-card rule stores no email, so the real panel is shown for layout only.
+  // The panel itself stays scrollable; only its controls are inert.
+  .br-card-details-email-preview {
+    height: 100%;
 
-// "+" of the form: a small round button at the top right of the form, its field list drops under it.
-.br-card-details .br-card-details-add-btn {
-  position: absolute;
-  top: -4px;
-  right: 0;
-  z-index: 1;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  border: 1px solid var(--border-primary);
-  border-radius: 50%;
-  background: var(--surface-primary);
-  color: $txtColor;
-}
-
-.br-card-details .br-card-details-add {
-  position: relative;
-  flex-shrink: 0;
-
-  .br-card-details-add-backdrop {
-    position: fixed;
-    inset: 0;
-    z-index: 4;
-    border: none;
-    background: transparent;
-    cursor: default;
-  }
-
-  .br-card-details-add-panel {
-    position: absolute;
-    top: calc(100% + 4px);
-    right: 0;
-    z-index: 5;
-    display: flex;
-    flex-direction: column;
-    width: 300px;
-    max-height: 300px;
-    overflow-y: auto;
-    padding: 10px 0;
-    border-radius: 24px;
-    background: var(--surface-primary);
-    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.2);
-
-    input {
-      border: none;
-      outline: none;
-      padding: 6px 22px;
-      font-size: 13px;
-    }
-
-    > button {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-shrink: 0;
-      border: none;
-      background: transparent;
-      padding: 8px 22px;
-      font-size: 13px;
-      text-align: left;
-      color: $txtColor;
-
-      &:hover {
-        background: var(--bg-secondary);
-      }
+    input,
+    button,
+    .ql-toolbar,
+    .ql-container {
+      pointer-events: none;
     }
   }
 }
@@ -537,41 +469,6 @@ $card-section: #eaecee;
   color: inherit;
   text-align: left;
   cursor: text;
-}
-
-// Smaller list text; the dot keeps one size however long the label wraps.
-.br-card-details .br-card-details-add .br-card-details-add-panel {
-  input,
-  > button {
-    font-size: 12px;
-  }
-
-  > button {
-    line-height: 1.35;
-
-    svg {
-      width: 14px;
-      height: 14px;
-      flex-shrink: 0;
-    }
-  }
-}
-
-// Filter stays on top of the list as a boxed search field.
-.br-card-details .br-card-details-add .br-card-details-add-panel {
-  padding-top: 0;
-
-  input {
-    position: sticky;
-    top: 0;
-    z-index: 1;
-    flex-shrink: 0;
-    margin: 0 0 4px;
-    padding: 12px 22px;
-    border-bottom: 1px solid var(--border-primary);
-    background: var(--surface-primary);
-    color: $txtColor;
-  }
 }
 
 // One dropdown arrow: the "▼" of the Add Card selects (.cf-multi-select-arrow) on every rule dropdown too.
@@ -620,4 +517,87 @@ $card-section: #eaecee;
     color: var(--text-secondary);
     pointer-events: none;
   }
+}
+
+// Owner: the avatar circle of Add Card sits beside the control.
+.br-card-details .br-card-details-owner-row {
+  align-items: center;
+
+  .br-generic-action {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+// Rule dropdowns get the same lavender fill as the Add Card selects.
+.br-card-details .br-card-details-field {
+  .br-condition-value-text,
+  .br-nonworking-trigger,
+  .br-color-condition-trigger {
+    background: linear-gradient(135deg, #f8f9fd 0%, #eef0f9 100%);
+    color: var(--text-primary);
+  }
+}
+
+// Disabled text placeholders: no white box inside the lavender input wrapper
+// (operations.scss forces a white fill on every disabled .cf-input input).
+.br-card-details .br-card-details-field .cf-input input:disabled {
+  background: transparent !important;
+  color: var(--text-primary) !important;
+  opacity: 1;
+}
+
+.br-card-details .br-card-details-field .cf-input:has(input:disabled) {
+  background: linear-gradient(135deg, #f8f9fd 0%, #eef0f9 100%);
+  opacity: 1;
+}
+
+// No email preview (create child): the form takes the whole width.
+.br-card-details .cf-section.general-info-section.general-info-section--add-mode .general-add-3col-layout.br-card-details-layout--form-only {
+  // CardForm.css sets the 2-column grid with !important.
+  grid-template-columns: minmax(0, 1fr) !important;
+}
+
+// No email preview: the fields are split over four boxes side by side.
+.br-card-details .br-card-details-columns {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  align-items: stretch;
+}
+
+.br-card-details .br-card-details-column {
+  padding: 16px;
+  border: 1px solid var(--border-primary);
+  border-radius: 12px;
+  background: var(--surface-primary);
+}
+
+// Steps as on the card: done steps green with a check, the current one glows, upcoming ones grey.
+.br-card-details .br-card-details-stepper {
+  .step-item.completed .step-circle {
+    background: #16a34a;
+    border-color: #16a34a;
+  }
+
+  .step-line.completed-line {
+    background: #16a34a;
+  }
+
+  .step-item .step-label {
+    color: #94a3b8;
+  }
+
+  .step-item.completed .step-label {
+    color: #15803d;
+  }
+
+  .step-item.is-current .step-label {
+    color: #16a34a;
+  }
+}
+
+// No underline on a hovered step label.
+.br-card-details .br-card-details-stepper .step-item.clickable:hover .step-label {
+  text-decoration: none;
 }
