@@ -6,10 +6,7 @@ import { CREW_MANAGEMENT_SUBTABS } from "./Husbandry.constants";
 import { HusbIcon } from "./Husbandry.components";
 import { getApiMessage } from "./apiMessage";
 import CrewServiceSelectPage from "./CrewServiceSelectPage";
-import CrewListUploadBox from "./CrewListUploadBox";
-import CrewUploadDropzones from "./CrewUploadDropzones";
-import CrewUploadedListsPanel from "./CrewUploadedListsPanel";
-import CrewTodayHistoryPanel from "./CrewTodayHistoryPanel";
+import CrewUploadHub from "./CrewUploadHub";
 import CrewUploadPreviewModal from "./CrewUploadPreviewModal";
 import LaunchHireInlineForm from "./LaunchHireInlineForm";
 import useCrewReducer from "@/store/CrewReducer";
@@ -92,15 +89,6 @@ const MOVEMENT_TYPE_OPTIONS = [
   { value: "Sign On", label: "Sign On", hint: "Joining the vessel" },
   { value: "Sign Off", label: "Sign Off", hint: "Leaving the vessel" },
 ];
-
-// The crew list upload UI no longer exposes Sign On/Sign Off as a choice
-// (uploads are always tagged "Sign On" internally, see `movementType`
-// below), so its own labels/badges stay generic rather than naming it.
-const CREW_LIST_LABEL = "Crew List";
-const CREW_LIST_DISPLAY_OPTIONS = MOVEMENT_TYPE_OPTIONS.map((option) => ({
-  ...option,
-  label: CREW_LIST_LABEL,
-}));
 
 const getCrewOptionId = (crew, index) =>
   String(crew?.crew_change_id ?? crew?.crew_id ?? crew?.id ?? index);
@@ -258,8 +246,8 @@ const CrewManagementDashboard = ({ card, formValues, handleChange, cardColor, on
     Array.isArray(formValues?.crewList) ? formValues.crewList : []
   );
   const [uploadSteps, setUploadSteps] = useState(INITIAL_UPLOAD_STEPS);
-  // Crew list uploads from this dashboard are always tagged "Sign On" — the
-  // Sign On/Sign Off picker was removed so upload happens directly.
+  // Default movement type for handleCrewListFiles — the hero now exposes a
+  // dedicated Sign On and Sign Off upload card, each passing its own type.
   const movementType = MOVEMENT_TYPE_OPTIONS[0].value;
   // Per-movement-type upload state — { Sign On: {...} | null, Sign Off: {...} | null }.
   // Each entry: { name, size, movementType, status, crewCount, crewIds }.
@@ -584,6 +572,7 @@ const CrewManagementDashboard = ({ card, formValues, handleChange, cardColor, on
         status: "completed",
         crewCount: idsForThisType.length,
         crewIds: idsForThisType,
+        uploadedAt: new Date().toISOString(),
       },
     }));
     setSummarySelectedIds([]);
@@ -594,7 +583,7 @@ const CrewManagementDashboard = ({ card, formValues, handleChange, cardColor, on
       {
         id: `${Date.now()}-${files[files.length - 1].name}`,
         name: files[files.length - 1].name,
-        movementTypeLabel: CREW_LIST_LABEL,
+        movementTypeLabel: targetType,
         crewCount: idsForThisType.length,
         uploadedAt: new Date().toISOString(),
       },
@@ -826,7 +815,9 @@ const CrewManagementDashboard = ({ card, formValues, handleChange, cardColor, on
   }, [summaryCrewList, toCrewSummaryRow]);
 
   const previewCrewRows = previewMovementType
-    ? crewSummaryRows.filter((row) => row.movementTypeValue === previewMovementType)
+    ? crewSummaryRows.filter(
+        (row) => row.movementTypeValue === previewMovementType.toLowerCase().trim().replace(/\s+/g, "_")
+      )
     : [];
   const previewMovementTypeLabel = MOVEMENT_TYPE_OPTIONS.find((opt) => opt.value === previewMovementType)?.label || "";
 
@@ -1137,60 +1128,26 @@ const CrewManagementDashboard = ({ card, formValues, handleChange, cardColor, on
     );
   }
 
-  const crewListStatus = crewUploads[movementType]?.status || "pending";
-
   return (
     <div className="husbandry-service-selection crew-management-dashboard" style={{ "--card-color": cardColor }}>
       <div className="husbandry-service-selection-content">
         <div className="husbandry-service-hero">
-          <div className="crew-mgmt-hero-row">
-            <div className="crew-mgmt-hero-left">
-              <div className="crew-mgmt-hero-text">
-                {onBackToServiceSelection && (
-                  <button
-                    type="button"
-                    className="husbandry-back-link-small"
-                    onClick={onBackToServiceSelection}
-                    style={{ "--card-color": cardColor }}
-                  >
-                    <FiChevronLeft size={12} aria-hidden="true" />
-                    <span>What services do you need?</span>
-                  </button>
-                )}
-                <h2 className="husbandry-service-selection-title">Crew Management</h2>
-              </div>
-
-              <div className="crew-mgmt-hero-middle">
-                <div className="crew-mgmt-crewlist-block">
-                  {canUploadCrewList && (
-                    <CrewListUploadBox
-                      movementType={movementType}
-                      movementTypeLabel={CREW_LIST_LABEL}
-                      status={crewListStatus}
-                      onSelectFile={handleCrewListFiles}
-                    />
-                  )}
-                  <CrewUploadDropzones
-                    steps={uploadSteps}
-                    onSelectPassportFiles={handlePassportFiles}
-                    onSelectIqamaFiles={handleIqamaFiles}
-                    onSelectVisaFiles={handleVisaFiles}
-                    visibleKeys={Object.keys(canUploadDocKind).filter((kind) => canUploadDocKind[kind])}
-                  />
-                </div>
-              </div>
-            </div>
-
-            <div className="crew-uploaded-panels-row">
-              <CrewUploadedListsPanel
-                movementTypeOptions={CREW_LIST_DISPLAY_OPTIONS}
-                crewUploads={crewUploads}
-                cardColor={cardColor}
-                onPreview={handlePreviewClick}
-              />
-              <CrewTodayHistoryPanel entries={todaysUploadHistory} cardColor={cardColor} />
-            </div>
-          </div>
+          <CrewUploadHub
+            movementOptions={MOVEMENT_TYPE_OPTIONS}
+            crewUploads={crewUploads}
+            totalCrew={uploadedCrewList.length}
+            canUploadCrewList={canUploadCrewList}
+            onUploadCrewList={handleCrewListFiles}
+            onPreview={handlePreviewClick}
+            docSteps={uploadSteps}
+            docVisibleKeys={Object.keys(canUploadDocKind).filter((kind) => canUploadDocKind[kind])}
+            onSelectPassportFiles={handlePassportFiles}
+            onSelectIqamaFiles={handleIqamaFiles}
+            onSelectVisaFiles={handleVisaFiles}
+            historyEntries={todaysUploadHistory}
+            onBack={onBackToServiceSelection}
+            cardColor={cardColor}
+          />
 
           {summarySelectedIds.length > 0 && (
             <div className="crew-mgmt-service-grid">
