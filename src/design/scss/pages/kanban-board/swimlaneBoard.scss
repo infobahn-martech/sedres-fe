@@ -129,6 +129,19 @@
   gap: 6px;
 }
 
+/* The corner cell stretches to the header row's height, so the bottom-most stage header bars
+   (single headers, and the child headers of a grouped parent) drop their bottom margin and the
+   row carries that spacing instead — corner and headers then share the same bottom edge. A
+   grouped parent's own margin (gap above its child headers) is kept. */
+.kanban-board--matrix .kanban-board__header-row {
+  padding-bottom: 4px;
+
+  .kanban-board__header-slot > .column-header:last-child,
+  .kanban-board__header-subrow .column-header {
+    margin-bottom: 0;
+  }
+}
+
 .kanban-board__corner-cell,
 .kanban-swimlane__label-cell {
   position: sticky;
