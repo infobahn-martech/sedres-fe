@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, lazy, Suspense } from "react";
 import { createPortal } from "react-dom";
 import { useLocation, useNavigate } from "react-router-dom";
 import "../../design/scss/header.scss";
-import { FiHelpCircle, FiBell, FiLayout, FiTool, FiMoon, FiSun, FiBarChart2, FiShoppingBag, FiActivity, FiTruck, FiNavigation, FiSettings, FiSliders, FiLayers, FiChevronDown, FiAlertOctagon, FiBookmark, FiTag, FiList, FiFileText, FiX } from 'react-icons/fi';
+import { FiHelpCircle, FiBell, FiLayout, FiTool, FiMoon, FiSun, FiBarChart2, FiShoppingBag, FiActivity, FiTruck, FiNavigation, FiSettings, FiSliders, FiLayers, FiChevronDown, FiAlertOctagon, FiBookmark, FiTag, FiList, FiFileText, FiGrid, FiX } from 'react-icons/fi';
 import HeaderTooltip from './HeaderTooltip';
 
 import logo from '../../assets/images/SedresLogoWhite.png';
@@ -19,6 +19,7 @@ import BlockersModal from '../SideNav/components/BlockersModal';
 import StickersModal from '../SideNav/components/StickersModal';
 import TagsModal from '../SideNav/components/TagsModal';
 import TypesModal from '../SideNav/components/TypesModal';
+import CustomFieldsModal from '../SideNav/components/CustomFieldsModal';
 const CallTypeBuilderModal = lazy(() => import('../../pages/CallType/CallTypeBuilderModal'));
 const CustomTemplateListModal = lazy(() => import('../../pages/CustomTemplate/CustomTemplateListModal'));
 import ToolsMenu, { ToolModals } from './ToolsMenu';
@@ -55,6 +56,7 @@ function Header({ onMenuToggle, mobileMenuOpen: externalMobileMenuOpen, activePo
   const [showStickersModal, setShowStickersModal] = useState(false);
   const [showTagsModal, setShowTagsModal] = useState(false);
   const [showTypesModal, setShowTypesModal] = useState(false);
+  const [showCustomFieldsModal, setShowCustomFieldsModal] = useState(false);
   const [showCallTypeBuilderModal, setShowCallTypeBuilderModal] = useState(false);
   const [showTemplatesListModal, setShowTemplatesListModal] = useState(false);
   const [activeTool, setActiveTool] = useState(null);
@@ -139,6 +141,7 @@ function Header({ onMenuToggle, mobileMenuOpen: externalMobileMenuOpen, activePo
     { label: 'Tags', modal: 'tags', icon: <FiTag /> },
     { label: 'Types', modal: 'types', icon: <FiList /> },
     // { label: 'Templates', modal: 'templates' },
+    { label: 'Custom Fields', modal: 'custom fields', icon: <FiGrid /> },
     { label: 'Custom Templates', modal: 'templates list', icon: <FiFileText /> },
   ];
 
@@ -296,6 +299,7 @@ function Header({ onMenuToggle, mobileMenuOpen: externalMobileMenuOpen, activePo
     setShowStickersModal(false);
     setShowTagsModal(false);
     setShowTypesModal(false);
+    setShowCustomFieldsModal(false);
     setShowCallTypeBuilderModal(false);
     setShowTemplatesListModal(false);
 
@@ -303,6 +307,7 @@ function Header({ onMenuToggle, mobileMenuOpen: externalMobileMenuOpen, activePo
     if (item.modal === 'stickers') setShowStickersModal(true);
     if (item.modal === 'tags') setShowTagsModal(true);
     if (item.modal === 'types') setShowTypesModal(true);
+    if (item.modal === 'custom fields') setShowCustomFieldsModal(true);
     if (item.modal === 'templates') setShowCallTypeBuilderModal(true);
     if (item.modal === 'templates list') setShowTemplatesListModal(true);
   };
@@ -723,6 +728,8 @@ function Header({ onMenuToggle, mobileMenuOpen: externalMobileMenuOpen, activePo
       {!!showTypesModal && (
         <TypesModal show={showTypesModal} onClose={() => setShowTypesModal(false)} />
       )}
+      {/* Kept mounted: custom fields live in local state until a backend API exists. */}
+      <CustomFieldsModal show={showCustomFieldsModal} onClose={() => setShowCustomFieldsModal(false)} />
       {showCallTypeBuilderModal && (
         <ModalErrorBoundary onClose={() => setShowCallTypeBuilderModal(false)}>
           <Suspense fallback={null}>

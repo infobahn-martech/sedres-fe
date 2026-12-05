@@ -86,3 +86,28 @@ body .modal.business-rule-form-modal.business-rule-form-list-modal.show {
     max-height: none;
   }
 }
+
+/* New/Edit Custom Field — compact form, one field per row, stacked over the Custom Fields list */
+// Global `.modal.show { z-index: 1300 }` would leave the list modal above this
+// backdrop — same elevation pattern as .blockers-confirm-modal (blockers-modal.scss).
+body .modal-backdrop.fade.new-custom-field-modal-backdrop,
+body .modal-backdrop.new-custom-field-modal-backdrop.show {
+  z-index: 1350 !important;
+  background-color: rgba(15, 23, 42, 0.6) !important;
+}
+
+body .modal.fade.new-custom-field-modal,
+body .modal.new-custom-field-modal.show {
+  z-index: 1351 !important;
+}
+
+.new-blocker-modal.new-custom-field-modal {
+
+  .modal-dialog {
+    max-width: min(480px, calc(100vw - 2rem));
+  }
+
+  .new-blocker-field {
+    width: 100%;
+  }
+}
