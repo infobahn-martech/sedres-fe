@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import {
   FiAlertCircle,
@@ -7,35 +7,35 @@ import {
   FiCheckCircle,
   FiChevronLeft,
   FiClock,
-  FiEye,
   FiFileText,
   FiLock,
-  FiUploadCloud,
+  FiUpload,
 } from "react-icons/fi";
 import CrewUploadDropzones from "./CrewUploadDropzones";
 
 const MOVEMENT_TONES = {
-  "Sign On": { tone: "on", Icon: FiArrowDownLeft },
-  "Sign Off": { tone: "off", Icon: FiArrowUpRight },
+  "Sign On": { tone: "on", Icon: FiArrowDownLeft, verb: "joining" },
+  "Sign Off": { tone: "off", Icon: FiArrowUpRight, verb: "leaving" },
 };
 
-const formatTime = (value) => {
+const getTone = (value) => MOVEMENT_TONES[value] || MOVEMENT_TONES["Sign On"];
+
+const formatTime = (value, { short = false } = {}) => {
   if (!value) return "";
   const date = new Date(String(value).replace(" ", "T"));
   if (Number.isNaN(date.getTime())) return String(value);
-  const isToday = date.toDateString() === new Date().toDateString();
   const time = date.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  if (short) return time;
+  const isToday = date.toDateString() === new Date().toDateString();
   return isToday ? `Today, ${time}` : `${date.toLocaleDateString(undefined, { day: "2-digit", month: "short" })}, ${time}`;
 };
 
-const pluralCrew = (count) => `${count} crew`;
-
-// One movement type's upload card — a dedicated drop target (Excel/CSV,
-// multiple files) plus the latest list uploaded for that movement type.
-const MovementUploadCard = ({ option, upload, canUpload, locked, onUpload, onPreview }) => {
+// One movement type's tile — big crew count, latest file, explicit Upload
+// button, and the whole tile doubles as a drag & drop target.
+const MovementTile = ({ option, upload, canUpload, locked, onUpload }) => {
   const [dragging, setDragging] = useState(false);
   const inputRef = useRef(null);
-  const { tone, Icon } = MOVEMENT_TONES[option.value] || MOVEMENT_TONES["Sign On"];
+  const { tone, Icon, verb } = getTone(option.value);
 
   const status = upload?.status || "pending";
   const isUploading = status === "uploading";
@@ -44,13 +44,13 @@ const MovementUploadCard = ({ option, upload, canUpload, locked, onUpload, onPre
   const crewCount = upload?.crewCount ?? 0;
   const disabled = !canUpload || locked || isUploading;
 
-  const openPicker = () => {
-    if (!disabled) inputRef.current?.click();
-  };
-
   const stop = (e) => {
     e.preventDefault();
     e.stopPropagation();
+  };
+
+  const openPicker = () => {
+    if (!disabled) inputRef.current?.click();
   };
 
   const handleDrop = (e) => {
@@ -61,32 +61,37 @@ const MovementUploadCard = ({ option, upload, canUpload, locked, onUpload, onPre
     if (files.length > 0) onUpload(files, option.value);
   };
 
-  let dropTitle = "Drop Excel / CSV here or browse";
-  let dropHint = "Multiple files supported";
-  let DropIcon = FiUploadCloud;
-  if (!canUpload) {
-    dropTitle = "Upload not permitted";
-    dropHint = "You can view uploaded lists only";
-    DropIcon = FiLock;
-  } else if (isUploading) {
-    dropTitle = "Uploading & extracting crew…";
-    dropHint = "This may take a few seconds";
+  let fileLine;
+  if (isUploading) {
+    fileLine = <span className="crew-hub-tile__file-text">Extracting crew from {upload?.name || "file"}…</span>;
   } else if (isFailed) {
-    dropTitle = "Upload failed — click to retry";
-    dropHint = "Check the file format and try again";
-    DropIcon = FiAlertCircle;
-  } else if (locked) {
-    dropTitle = "Another upload is in progress";
-    dropHint = "Please wait";
-    DropIcon = FiClock;
-  } else if (dragging) {
-    dropTitle = "Release to upload";
-    dropHint = `Files will be added to ${option.label}`;
+    fileLine = (
+      <span className="crew-hub-tile__file-text is-failed">
+        <FiAlertCircle size={12} aria-hidden="true" /> Upload failed — try again
+      </span>
+    );
+  } else if (upload?.name) {
+    fileLine = (
+      <>
+        <FiFileText size={12} className="crew-hub-tile__file-icon" aria-hidden="true" />
+        <span className="crew-hub-tile__file-name" title={upload.name}>{upload.name}</span>
+        <span className="crew-hub-tile__file-time">
+          <FiCheckCircle size={11} aria-hidden="true" />
+          {upload.uploadedAt ? formatTime(upload.uploadedAt) : "Uploaded"}
+        </span>
+      </>
+    );
+  } else {
+    fileLine = <span className="crew-hub-tile__file-text">Drop an Excel or CSV file, or use Upload</span>;
   }
+
+  let uploadLabel = hasList ? "Add file" : "Upload";
+  if (isUploading) uploadLabel = "Uploading";
+  else if (isFailed) uploadLabel = "Retry";
 
   return (
     <div
-      className={`crew-upload-hub-card crew-upload-hub-card--${tone}${dragging ? " is-dragging" : ""}`}
+      className={`crew-hub-tile crew-hub-tile--${tone}${dragging ? " is-dragging" : ""}${isUploading ? " is-uploading" : ""}${isFailed ? " is-failed" : ""}`}
       onDragEnter={(e) => {
         stop(e);
         if (!disabled) setDragging(true);
@@ -98,95 +103,65 @@ const MovementUploadCard = ({ option, upload, canUpload, locked, onUpload, onPre
       }}
       onDrop={handleDrop}
     >
-      <div className="crew-upload-hub-card__head">
-        <span className="crew-upload-hub-card__badge" aria-hidden="true">
-          <Icon size={16} />
-        </span>
-        <div className="crew-upload-hub-card__heading">
-          <span className="crew-upload-hub-card__title">Upload {option.label} Crew</span>
-          <span className="crew-upload-hub-card__hint">{option.hint}</span>
-        </div>
-        {hasList && <span className="crew-upload-hub-card__count">{pluralCrew(crewCount)}</span>}
-      </div>
-
-      <div
-        className={`crew-upload-hub-card__drop crew-upload-hub-card__drop--${status}${disabled ? " is-disabled" : ""}`}
-        role="button"
-        tabIndex={disabled ? -1 : 0}
-        aria-disabled={disabled}
-        aria-label={`Upload ${option.label} crew list`}
-        onClick={openPicker}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            openPicker();
-          }
+      <input
+        ref={inputRef}
+        type="file"
+        multiple
+        accept=".xlsx,.xls,.csv"
+        className="crew-dropzone__input"
+        disabled={disabled}
+        onChange={(e) => {
+          const files = Array.from(e.target.files || []);
+          e.target.value = "";
+          if (files.length > 0) onUpload(files, option.value);
         }}
-      >
-        <input
-          ref={inputRef}
-          type="file"
-          multiple
-          accept=".xlsx,.xls,.csv"
-          className="crew-dropzone__input"
-          disabled={disabled}
-          onChange={(e) => {
-            const files = Array.from(e.target.files || []);
-            e.target.value = "";
-            if (files.length > 0) onUpload(files, option.value);
-          }}
-        />
-        <span className="crew-upload-hub-card__drop-icon" aria-hidden="true">
-          {isUploading ? <span className="crew-dropzone__spinner" /> : <DropIcon size={18} />}
+      />
+
+      <span className="crew-hub-tile__badge" aria-hidden="true">
+        <Icon size={18} />
+      </span>
+
+      <div className="crew-hub-tile__body">
+        <span className="crew-hub-tile__label">{option.label} Crew</span>
+        <span className="crew-hub-tile__stat">
+          <strong>{hasList ? crewCount : "—"}</strong>
+          <span>{hasList ? `crew ${verb} the vessel` : "no list uploaded"}</span>
         </span>
-        <span className="crew-upload-hub-card__drop-text">
-          <span className="crew-upload-hub-card__drop-title">{dropTitle}</span>
-          <span className="crew-upload-hub-card__drop-hint">{dropHint}</span>
-        </span>
-        {isUploading && <span className="crew-upload-hub-card__progress" aria-hidden="true" />}
+        <span className="crew-hub-tile__file">{fileLine}</span>
       </div>
 
-      <div className="crew-upload-hub-card__file">
-        {upload?.name && !isUploading ? (
-          <>
-            <span className={`crew-upload-hub-card__file-icon${isFailed ? " is-failed" : ""}`} aria-hidden="true">
-              {isFailed ? <FiAlertCircle size={14} /> : <FiFileText size={14} />}
-            </span>
-            <span className="crew-upload-hub-card__file-body">
-              <span className="crew-upload-hub-card__file-name" title={upload.name}>{upload.name}</span>
-              <span className="crew-upload-hub-card__file-meta">
-                {isFailed ? (
-                  <span className="is-failed">Last upload failed</span>
-                ) : (
-                  <>
-                    <FiCheckCircle size={11} className="is-success" aria-hidden="true" />
-                    <span>{upload.uploadedAt ? formatTime(upload.uploadedAt) : "Uploaded"}</span>
-                  </>
-                )}
-              </span>
-            </span>
-            {hasList && crewCount > 0 && (
-              <button
-                type="button"
-                className="crew-upload-hub-card__view"
-                onClick={() => onPreview(option.value)}
-              >
-                <FiEye size={13} aria-hidden="true" />
-                View
-              </button>
-            )}
-          </>
+      <div className="crew-hub-tile__actions">
+        {canUpload ? (
+          <button
+            type="button"
+            className="crew-hub-tile__btn crew-hub-tile__btn--primary"
+            onClick={openPicker}
+            disabled={disabled}
+            title={locked ? "Another upload is in progress" : `Upload ${option.label} crew list (Excel / CSV)`}
+            aria-label={`Upload ${option.label} crew list`}
+          >
+            {isUploading ? <span className="crew-dropzone__spinner" aria-hidden="true" /> : <FiUpload size={13} aria-hidden="true" />}
+            {uploadLabel}
+          </button>
         ) : (
-          <span className="crew-upload-hub-card__file-empty">
-            {isUploading ? `Processing ${upload?.name || "file"}…` : `No ${option.label.toLowerCase()} list uploaded yet`}
+          <span className="crew-hub-tile__locked" title="You don't have permission to upload crew lists">
+            <FiLock size={12} aria-hidden="true" /> View only
           </span>
         )}
       </div>
+
+      {dragging && (
+        <div className="crew-hub-tile__overlay" aria-hidden="true">
+          <FiUpload size={18} />
+          <span>Drop to add {option.label} crew</span>
+        </div>
+      )}
+      {isUploading && <span className="crew-hub-tile__progress" aria-hidden="true" />}
     </div>
   );
 };
 
-MovementUploadCard.propTypes = {
+MovementTile.propTypes = {
   option: PropTypes.shape({ value: PropTypes.string, label: PropTypes.string, hint: PropTypes.string }).isRequired,
   upload: PropTypes.shape({
     name: PropTypes.string,
@@ -197,19 +172,85 @@ MovementUploadCard.propTypes = {
   canUpload: PropTypes.bool,
   locked: PropTypes.bool,
   onUpload: PropTypes.func.isRequired,
-  onPreview: PropTypes.func.isRequired,
 };
 
-// Crew Management hero — separate Sign On / Sign Off crew list uploads
-// (both use the same import handler), supporting documents, and a
-// session-only feed of today's uploads.
+// Header popover listing this session's crew list uploads for today.
+const ActivityPopover = ({ entries }) => {
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef(null);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const handlePointer = (e) => {
+      if (!wrapRef.current?.contains(e.target)) setOpen(false);
+    };
+    const handleKey = (e) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("mousedown", handlePointer);
+    document.addEventListener("keydown", handleKey);
+    return () => {
+      document.removeEventListener("mousedown", handlePointer);
+      document.removeEventListener("keydown", handleKey);
+    };
+  }, [open]);
+
+  return (
+    <div className="crew-hub-activity" ref={wrapRef}>
+      <button
+        type="button"
+        className={`crew-hub-activity__trigger${open ? " is-open" : ""}`}
+        onClick={() => setOpen((prev) => !prev)}
+        aria-expanded={open}
+        aria-haspopup="dialog"
+      >
+        <FiClock size={13} aria-hidden="true" />
+        Today&apos;s activity
+        {entries.length > 0 && <span className="crew-hub-activity__count">{entries.length}</span>}
+      </button>
+      {open && (
+        <div className="crew-hub-activity__panel" role="dialog" aria-label="Today's uploads">
+          <div className="crew-hub-activity__head">Today&apos;s uploads</div>
+          {entries.length === 0 ? (
+            <div className="crew-hub-activity__empty">
+              <FiClock size={18} aria-hidden="true" />
+              <span>No uploads yet today</span>
+              <small>Crew lists you upload today will appear here.</small>
+            </div>
+          ) : (
+            <ul className="crew-hub-activity__list">
+              {entries.map((entry) => (
+                <li key={entry.id} className="crew-hub-activity__item">
+                  <span className={`crew-hub-activity__dot crew-hub-activity__dot--${getTone(entry.movementTypeLabel).tone}`} aria-hidden="true" />
+                  <span className="crew-hub-activity__body">
+                    <span className="crew-hub-activity__name" title={entry.name}>{entry.name}</span>
+                    <span className="crew-hub-activity__meta">
+                      {entry.movementTypeLabel} · {entry.crewCount} crew
+                    </span>
+                  </span>
+                  <span className="crew-hub-activity__time">{formatTime(entry.uploadedAt, { short: true })}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </div>
+  );
+};
+
+ActivityPopover.propTypes = {
+  entries: PropTypes.arrayOf(PropTypes.object).isRequired,
+};
+
+// Crew Management hero — a two-step flow: (1) Sign On / Sign Off crew list
+// uploads (both use the same import handler), then (2) supporting documents.
 const CrewUploadHub = ({
   movementOptions,
   crewUploads,
   totalCrew,
   canUploadCrewList,
   onUploadCrewList,
-  onPreview,
   docSteps,
   docVisibleKeys,
   onSelectPassportFiles,
@@ -220,108 +261,68 @@ const CrewUploadHub = ({
   cardColor,
 }) => {
   const anyUploading = movementOptions.some((option) => crewUploads[option.value]?.status === "uploading");
-  const docsLocked = docSteps.crewList?.status !== "completed";
+  // Documents can be uploaded at any time — not gated on a crew list
+  // upload in this session — so the shared dropzones get an unlocked step.
+  const unlockedDocSteps = { ...docSteps, crewList: { ...docSteps.crewList, status: "completed" } };
+  const hasDocs = docVisibleKeys.length > 0;
 
   return (
-    <section className="crew-upload-hub" style={{ "--card-color": cardColor }}>
-      <header className="crew-upload-hub__header">
-        <div className="crew-upload-hub__titles">
+    <section className="crew-hub" style={{ "--card-color": cardColor }}>
+      <header className="crew-hub__header">
+        <div className="crew-hub__titles">
           {onBack && (
-            <button type="button" className="husbandry-back-link-small crew-upload-hub__back" onClick={onBack}>
+            <button type="button" className="husbandry-back-link-small crew-hub__back" onClick={onBack}>
               <FiChevronLeft size={12} aria-hidden="true" />
               <span>What services do you need?</span>
             </button>
           )}
-          <h2 className="husbandry-service-selection-title crew-upload-hub__title">Crew Management</h2>
+          <div className="crew-hub__title-row">
+            <h2 className="husbandry-service-selection-title crew-hub__title">Crew Management</h2>
+            <span className="crew-hub__total">
+              <strong>{totalCrew}</strong> crew on this call
+            </span>
+          </div>
         </div>
-        <div className="crew-upload-hub__stats" aria-label="Crew totals">
-          {movementOptions.map((option) => {
-            const { tone } = MOVEMENT_TONES[option.value] || MOVEMENT_TONES["Sign On"];
-            return (
-              <span key={option.value} className={`crew-upload-hub__stat crew-upload-hub__stat--${tone}`}>
-                <span className="crew-upload-hub__stat-dot" aria-hidden="true" />
-                {option.label}
-                <strong>{crewUploads[option.value]?.crewCount ?? 0}</strong>
-              </span>
-            );
-          })}
-          <span className="crew-upload-hub__stat crew-upload-hub__stat--total">
-            Total
-            <strong>{totalCrew}</strong>
-          </span>
-        </div>
+        <ActivityPopover entries={historyEntries} />
       </header>
 
-      <div className="crew-upload-hub__grid">
-        {movementOptions.map((option) => (
-          <MovementUploadCard
-            key={option.value}
-            option={option}
-            upload={crewUploads[option.value]}
-            canUpload={canUploadCrewList}
-            locked={anyUploading && crewUploads[option.value]?.status !== "uploading"}
-            onUpload={onUploadCrewList}
-            onPreview={onPreview}
-          />
-        ))}
-
-        <aside className="crew-upload-hub__side">
-          {docVisibleKeys.length > 0 && (
-            <div className="crew-upload-hub__panel">
-              <div className="crew-upload-hub__panel-head">
-                <span className="crew-upload-hub__panel-title">Crew Documents</span>
-                <span className={`crew-upload-hub__panel-hint${docsLocked ? " is-locked" : ""}`}>
-                  {docsLocked ? (
-                    <>
-                      <FiLock size={10} aria-hidden="true" /> Upload a crew list first
-                    </>
-                  ) : (
-                    "PDF, JPG or PNG"
-                  )}
-                </span>
-              </div>
-              <CrewUploadDropzones
-                steps={docSteps}
-                onSelectPassportFiles={onSelectPassportFiles}
-                onSelectIqamaFiles={onSelectIqamaFiles}
-                onSelectVisaFiles={onSelectVisaFiles}
-                visibleKeys={docVisibleKeys}
-              />
-            </div>
-          )}
-
-          <div className="crew-upload-hub__panel crew-upload-hub__panel--activity">
-            <div className="crew-upload-hub__panel-head">
-              <span className="crew-upload-hub__panel-title">Today&apos;s Activity</span>
-              {historyEntries.length > 0 && (
-                <span className="crew-upload-hub__panel-hint">{historyEntries.length} upload{historyEntries.length === 1 ? "" : "s"}</span>
-              )}
-            </div>
-            {historyEntries.length === 0 ? (
-              <div className="crew-upload-hub__activity-empty">
-                <FiClock size={13} aria-hidden="true" />
-                <span>No uploads yet today</span>
-              </div>
-            ) : (
-              <ul className="crew-upload-hub__activity">
-                {historyEntries.map((entry) => {
-                  const { tone } = MOVEMENT_TONES[entry.movementTypeLabel] || MOVEMENT_TONES["Sign On"];
-                  return (
-                    <li key={entry.id} className="crew-upload-hub__activity-item">
-                      <span className={`crew-upload-hub__activity-tag crew-upload-hub__activity-tag--${tone}`}>
-                        {entry.movementTypeLabel}
-                      </span>
-                      <span className="crew-upload-hub__activity-name" title={entry.name}>{entry.name}</span>
-                      <span className="crew-upload-hub__activity-meta">
-                        {pluralCrew(entry.crewCount)} · {formatTime(entry.uploadedAt).replace("Today, ", "")}
-                      </span>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
+      <div className={`crew-hub__flow${hasDocs ? "" : " crew-hub__flow--no-docs"}`}>
+        <div className="crew-hub__step">
+          <div className="crew-hub__step-head">
+            <span className="crew-hub__step-num">1</span>
+            <span className="crew-hub__step-title">Crew lists</span>
+            <span className="crew-hub__step-hint">Excel or CSV · multiple files supported</span>
           </div>
-        </aside>
+          <div className="crew-hub__tiles">
+            {movementOptions.map((option) => (
+              <MovementTile
+                key={option.value}
+                option={option}
+                upload={crewUploads[option.value]}
+                canUpload={canUploadCrewList}
+                locked={anyUploading && crewUploads[option.value]?.status !== "uploading"}
+                onUpload={onUploadCrewList}
+              />
+            ))}
+          </div>
+        </div>
+
+        {hasDocs && (
+          <div className="crew-hub__step crew-hub__step--docs">
+            <div className="crew-hub__step-head">
+              <span className="crew-hub__step-num">2</span>
+              <span className="crew-hub__step-title">Documents</span>
+              <span className="crew-hub__step-hint">PDF, JPG or PNG</span>
+            </div>
+            <CrewUploadDropzones
+              steps={unlockedDocSteps}
+              onSelectPassportFiles={onSelectPassportFiles}
+              onSelectIqamaFiles={onSelectIqamaFiles}
+              onSelectVisaFiles={onSelectVisaFiles}
+              visibleKeys={docVisibleKeys}
+            />
+          </div>
+        )}
       </div>
     </section>
   );
@@ -337,7 +338,6 @@ CrewUploadHub.propTypes = {
   totalCrew: PropTypes.number,
   canUploadCrewList: PropTypes.bool,
   onUploadCrewList: PropTypes.func.isRequired,
-  onPreview: PropTypes.func.isRequired,
   docSteps: PropTypes.shape({
     crewList: stepPropType,
     passport: stepPropType,

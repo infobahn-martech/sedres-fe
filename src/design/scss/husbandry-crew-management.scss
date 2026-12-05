@@ -4751,36 +4751,53 @@
 }
 
 /* ==========================================================
-   CREW UPLOAD HUB (Crew Management hero)
-   Header (title + live totals) | Sign On card | Sign Off card |
-   side column (Crew Documents + Today's Activity). All rules are
-   scoped to .crew-upload-hub so the shared CrewUploadDropzones keep
-   their original look in Crew Immigration / Template Preview.
+   CREW HUB (Crew Management hero)
+   Two-step flow card: (1) Sign On / Sign Off crew list tiles,
+   (2) supporting documents. All rules are scoped to .crew-hub so
+   the shared CrewUploadDropzones keep their original look in Crew
+   Immigration / Template Preview.
    ========================================================== */
-.crew-upload-hub {
+
+// Lets the "Today's activity" popover escape the hero card's clipping;
+// the decorative glow (which relied on that clipping) is dropped here.
+.husbandry-service-hero:has(> .crew-hub) {
+  overflow: visible;
+
+  &::before {
+    display: none;
+  }
+
+  &::after {
+    border-radius: inherit;
+  }
+}
+
+.crew-hub {
   --hub-on: #16a34a;
   --hub-on-soft: rgba(22, 163, 74, 0.1);
   --hub-off: #d97706;
   --hub-off-soft: rgba(217, 119, 6, 0.1);
   --hub-accent: var(--card-color, #00368c);
+  position: relative;
+  z-index: 2;
   display: flex;
   flex-direction: column;
   gap: 10px;
   min-width: 0;
 
+  /* ---------- Header ---------- */
   &__header {
     display: flex;
     align-items: flex-end;
     justify-content: space-between;
     gap: 16px;
-    flex-wrap: wrap;
   }
 
   &__titles {
     min-width: 0;
   }
 
-  .husbandry-back-link-small.crew-upload-hub__back {
+  .husbandry-back-link-small.crew-hub__back {
     width: auto;
     padding: 2px 0;
     margin: 0 0 2px;
@@ -4791,254 +4808,159 @@
     }
   }
 
-  .husbandry-service-selection-title.crew-upload-hub__title {
+  &__title-row {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .husbandry-service-selection-title.crew-hub__title {
     font-size: 22px;
     line-height: 1.15;
     margin: 0;
   }
 
-  &__stats {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    flex-wrap: wrap;
-  }
-
-  &__stat {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    height: 28px;
-    padding: 0 10px;
-    border-radius: 999px;
-    border: 1px solid var(--border-primary);
-    background: var(--surface-primary);
-    font-size: 11.5px;
-    font-weight: 600;
-    color: var(--text-secondary);
-    box-shadow: var(--shadow-sm);
+  &__total {
+    font-size: 12px;
+    color: var(--text-muted);
 
     strong {
-      font-size: 12.5px;
-      font-weight: 700;
       color: var(--text-primary);
+      font-weight: 700;
       font-variant-numeric: tabular-nums;
     }
-
-    &--total {
-      background: var(--hub-accent);
-      border-color: var(--hub-accent);
-      color: rgba(255, 255, 255, 0.85);
-
-      strong {
-        color: #fff;
-      }
-    }
   }
 
-  &__stat-dot {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: var(--hub-on);
-
-    .crew-upload-hub__stat--off & {
-      background: var(--hub-off);
-    }
-  }
-
-  &__grid {
+  /* ---------- Flow (step 1 | step 2) ---------- */
+  &__flow {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(280px, 0.95fr);
-    gap: 12px;
-    align-items: stretch;
-  }
-
-  /* ---------- Side column ---------- */
-  &__side {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    min-width: 0;
-  }
-
-  &__panel {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    padding: 8px 10px;
-    border-radius: 12px;
+    grid-template-columns: minmax(0, 2.4fr) minmax(260px, 1fr);
     border: 1px solid var(--border-primary);
+    border-radius: 14px;
     background: var(--surface-primary);
     box-shadow: var(--shadow-sm);
-    min-width: 0;
 
-    &--activity {
-      flex: 1 1 auto;
+    &--no-docs {
+      grid-template-columns: minmax(0, 1fr);
     }
   }
 
-  &__panel-head {
+  &__step {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px 12px 12px;
+    min-width: 0;
+
+    &--docs {
+      border-left: 1px solid var(--border-primary);
+      background: var(--surface-secondary);
+      border-radius: 0 14px 14px 0;
+    }
+  }
+
+  &__step-head {
     display: flex;
     align-items: center;
-    justify-content: space-between;
     gap: 8px;
+    min-width: 0;
   }
 
-  &__panel-title {
-    font-size: 11px;
+  &__step-num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    font-size: 10.5px;
     font-weight: 700;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    color: var(--text-secondary);
+    color: #fff;
+    background: var(--hub-accent);
+
+    .crew-hub__step.is-locked & {
+      color: var(--text-muted);
+      background: var(--border-primary);
+    }
   }
 
-  &__panel-hint {
+  &__step-title {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    color: var(--text-primary);
+  }
+
+  &__step-hint {
     display: inline-flex;
     align-items: center;
     gap: 4px;
+    margin-left: auto;
     font-size: 10.5px;
-    font-weight: 500;
     color: var(--text-muted);
+    white-space: nowrap;
 
-    &.is-locked {
+    .crew-hub__step.is-locked & {
       color: var(--hub-off);
     }
   }
 
-  // Document chips — horizontal pills instead of the stacked dropzone tiles.
-  .crew-upload-dropzones {
+  &__tiles {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
-    gap: 6px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  /* ---------- Documents (restyled shared dropzones) ---------- */
+  .crew-upload-dropzones {
+    gap: 8px;
+    flex: 1 1 auto;
   }
 
   .crew-dropzone {
-    flex-direction: row;
-    justify-content: flex-start;
-    gap: 6px;
-    min-height: 34px;
-    max-height: 34px;
-    padding: 0 8px;
-    border-radius: 9px;
+    min-height: 72px;
+    max-height: none;
+    height: 100%;
+    border-radius: 10px;
     border-width: 1px;
-    background: var(--surface-secondary);
+    background: var(--surface-primary);
   }
 
   .crew-dropzone:not(.crew-dropzone--disabled):hover {
     border-style: solid;
-    background: var(--surface-primary);
     box-shadow: 0 0 0 3px rgba(0, 54, 140, 0.08);
   }
 
   .crew-dropzone--disabled,
   .crew-dropzone--disabled:hover {
-    opacity: 0.6;
-    background: var(--surface-secondary);
+    opacity: 0.55;
+    background: var(--surface-primary);
   }
 
   .crew-dropzone__icon {
-    width: 22px;
-    height: 22px;
-    flex-shrink: 0;
-    background: var(--surface-primary);
-
-    svg {
-      width: 14px;
-      height: 14px;
-    }
-  }
-
-  .crew-dropzone__title {
-    font-size: 11.5px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  /* ---------- Activity feed ---------- */
-  &__activity-empty {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 11.5px;
-    color: var(--text-muted);
-    padding: 4px 0;
-  }
-
-  &__activity {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    max-height: 64px;
-    overflow-y: auto;
-  }
-
-  &__activity-item {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 8px;
-    font-size: 11.5px;
-  }
-
-  &__activity-tag {
-    padding: 1px 7px;
-    border-radius: 999px;
-    font-size: 10px;
-    font-weight: 700;
-    color: var(--hub-on);
-    background: var(--hub-on-soft);
-
-    &--off {
-      color: var(--hub-off);
-      background: var(--hub-off-soft);
-    }
-  }
-
-  &__activity-name {
-    color: var(--text-primary);
-    font-weight: 500;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  &__activity-meta {
-    color: var(--text-muted);
-    font-size: 10.5px;
-    white-space: nowrap;
+    background: var(--surface-secondary);
   }
 }
 
-/* ---------- Movement upload card ---------- */
-.crew-upload-hub-card {
+/* ---------- Movement tile ---------- */
+.crew-hub-tile {
   --tone: var(--hub-on);
   --tone-soft: var(--hub-on-soft);
   position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
   padding: 10px 12px;
-  border-radius: 14px;
+  border-radius: 12px;
   border: 1px solid var(--border-primary);
-  background: var(--surface-primary);
-  box-shadow: var(--shadow-sm);
+  background: linear-gradient(135deg, var(--tone-soft) 0%, transparent 55%), var(--surface-primary);
   min-width: 0;
   overflow: hidden;
-  transition: box-shadow 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
-
-  // Accent bar on the leading edge identifies the movement type at a glance.
-  &::before {
-    content: "";
-    position: absolute;
-    inset: 0 auto 0 0;
-    width: 3px;
-    background: var(--tone);
-  }
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
 
   &--off {
     --tone: var(--hub-off);
@@ -5046,152 +4968,344 @@
   }
 
   &:hover {
+    border-color: var(--tone);
     box-shadow: var(--shadow-md);
   }
 
-  &.is-dragging {
+  &.is-dragging,
+  &.is-uploading {
     border-color: var(--tone);
-    box-shadow: 0 0 0 4px var(--tone-soft), var(--shadow-md);
-    transform: translateY(-1px);
+    box-shadow: 0 0 0 3px var(--tone-soft);
   }
 
-  &__head {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    min-width: 0;
+  &.is-failed {
+    border-color: #dc2626;
   }
 
   &__badge {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 30px;
-    height: 30px;
-    flex-shrink: 0;
-    border-radius: 9px;
-    color: var(--tone);
-    background: var(--tone-soft);
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    color: #fff;
+    background: var(--tone);
+    box-shadow: 0 6px 14px -6px var(--tone);
   }
 
-  &__heading {
+  &__body {
     display: flex;
     flex-direction: column;
+    gap: 1px;
     min-width: 0;
-    flex: 1 1 auto;
   }
 
-  &__title {
-    font-size: 13px;
+  &__label {
+    font-size: 11px;
     font-weight: 700;
-    color: var(--text-primary);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--tone);
+  }
+
+  &__stat {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    min-width: 0;
+
+    strong {
+      font-size: 24px;
+      line-height: 1.1;
+      font-weight: 700;
+      color: var(--text-primary);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.5px;
+    }
+
+    span {
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+  }
+
+  &__file {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+
+  &__file-icon {
+    flex-shrink: 0;
+  }
+
+  &__file-name {
+    min-width: 0;
+    color: var(--text-secondary);
+    font-weight: 500;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
 
-  &__hint {
+  &__file-time {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    flex-shrink: 0;
+    white-space: nowrap;
+
+    svg {
+      color: var(--hub-on);
+    }
+  }
+
+  &__file-text {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+
+    &.is-failed {
+      color: #dc2626;
+      font-weight: 600;
+    }
+  }
+
+  &__actions {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+
+  &__btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    height: 28px;
+    padding: 0 12px;
+    border-radius: 8px;
+    font-size: 11.5px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+
+    &:focus-visible {
+      outline: none;
+      box-shadow: 0 0 0 3px var(--tone-soft);
+    }
+
+    &:disabled {
+      cursor: not-allowed;
+      opacity: 0.6;
+    }
+
+    &--primary {
+      border: 1px solid var(--tone);
+      background: var(--tone);
+      color: #fff;
+
+      &:hover:not(:disabled) {
+        filter: brightness(1.06);
+        box-shadow: 0 4px 10px -4px var(--tone);
+      }
+
+      .crew-dropzone__spinner {
+        border-color: rgba(255, 255, 255, 0.35);
+        border-top-color: #fff;
+      }
+    }
+
+    &--ghost {
+      border: 1px solid var(--border-primary);
+      background: var(--surface-primary);
+      color: var(--text-secondary);
+
+      &:hover {
+        border-color: var(--tone);
+        color: var(--tone);
+      }
+    }
+  }
+
+  &__locked {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
     font-size: 11px;
     color: var(--text-muted);
   }
 
-  &__count {
-    flex-shrink: 0;
-    padding: 3px 9px;
-    border-radius: 999px;
-    font-size: 11px;
-    font-weight: 700;
-    color: var(--tone);
-    background: var(--tone-soft);
-    font-variant-numeric: tabular-nums;
-  }
-
-  /* Drop target */
-  &__drop {
-    position: relative;
+  &__overlay {
+    position: absolute;
+    inset: 4px;
     display: flex;
     align-items: center;
-    gap: 10px;
-    min-height: 48px;
-    padding: 8px 12px;
-    border-radius: 10px;
-    border: 1.5px dashed var(--border-primary);
-    background: var(--surface-secondary);
-    cursor: pointer;
-    overflow: hidden;
-    outline: none;
-    transition: border-color 0.2s ease, background 0.2s ease;
-
-    &:hover:not(.is-disabled),
-    &:focus-visible {
-      border-color: var(--tone);
-      background: var(--tone-soft);
-
-      .crew-upload-hub-card__drop-icon {
-        color: #fff;
-        background: var(--tone);
-      }
-    }
-
-    &:focus-visible {
-      box-shadow: 0 0 0 3px var(--tone-soft);
-    }
-
-    &.is-disabled {
-      cursor: not-allowed;
-    }
-
-    &--failed {
-      border-color: #dc2626;
-      border-style: solid;
-      background: rgba(220, 38, 38, 0.06);
-
-      .crew-upload-hub-card__drop-icon {
-        color: #dc2626;
-        background: rgba(220, 38, 38, 0.12);
-      }
-    }
-
-    &--uploading {
-      border-style: solid;
-      border-color: var(--tone);
-      background: var(--tone-soft);
-      cursor: progress;
-    }
-
-    .crew-upload-hub-card.is-dragging & {
-      border-style: solid;
-      border-color: var(--tone);
-      background: var(--tone-soft);
-    }
+    justify-content: center;
+    gap: 8px;
+    border: 1.5px dashed var(--tone);
+    border-radius: 9px;
+    background: var(--surface-primary);
+    color: var(--tone);
+    font-size: 12.5px;
+    font-weight: 700;
+    pointer-events: none;
+    animation: crewHubFade 0.15s ease both;
   }
 
-  &__drop-icon {
+  &__progress {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    height: 3px;
+    width: 35%;
+    background: var(--tone);
+    border-radius: 3px;
+    animation: crewHubProgress 1.2s ease-in-out infinite;
+  }
+}
+
+/* ---------- Today's activity popover ---------- */
+.crew-hub-activity {
+  position: relative;
+  flex-shrink: 0;
+
+  &__trigger {
     display: inline-flex;
     align-items: center;
-    justify-content: center;
-    width: 32px;
-    height: 32px;
-    flex-shrink: 0;
-    border-radius: 50%;
-    color: var(--tone);
+    gap: 6px;
+    height: 30px;
+    padding: 0 12px;
+    border-radius: 999px;
+    border: 1px solid var(--border-primary);
     background: var(--surface-primary);
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--text-secondary);
     box-shadow: var(--shadow-sm);
-    transition: background 0.2s ease, color 0.2s ease;
+    cursor: pointer;
+    transition: border-color 0.15s ease, color 0.15s ease;
 
-    .crew-dropzone__spinner {
-      border-color: var(--tone-soft);
-      border-top-color: var(--tone);
+    &:hover,
+    &.is-open {
+      border-color: var(--card-color, #00368c);
+      color: var(--card-color, #00368c);
+    }
+
+    &:focus-visible {
+      outline: none;
+      box-shadow: 0 0 0 3px rgba(0, 54, 140, 0.15);
     }
   }
 
-  &__drop-text {
+  &__count {
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: 999px;
+    font-size: 10.5px;
+    font-weight: 700;
+    line-height: 18px;
+    text-align: center;
+    color: #fff;
+    background: var(--card-color, #00368c);
+  }
+
+  &__panel {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    z-index: 20;
+    width: 320px;
+    max-width: calc(100vw - 32px);
+    padding: 10px;
+    border-radius: 12px;
+    border: 1px solid var(--border-primary);
+    background: var(--surface-primary);
+    box-shadow: var(--shadow-lg);
+    animation: crewHubFade 0.15s ease both;
+  }
+
+  &__head {
+    padding: 0 4px 8px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-secondary);
+  }
+
+  &__empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 14px 8px;
+    color: var(--text-muted);
+    font-size: 12px;
+    text-align: center;
+
+    span {
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    small {
+      font-size: 11px;
+    }
+  }
+
+  &__list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    max-height: 240px;
+    overflow-y: auto;
+  }
+
+  &__item {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 4px;
+    border-top: 1px solid var(--border-secondary);
+
+    &:first-child {
+      border-top: 0;
+    }
+  }
+
+  &__dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #16a34a;
+
+    &--off {
+      background: #d97706;
+    }
+  }
+
+  &__body {
     display: flex;
     flex-direction: column;
     min-width: 0;
   }
 
-  &__drop-title {
+  &__name {
     font-size: 12px;
     font-weight: 600;
     color: var(--text-primary);
@@ -5200,114 +5314,15 @@
     text-overflow: ellipsis;
   }
 
-  &__drop-hint {
-    font-size: 10.5px;
+  &__meta,
+  &__time {
+    font-size: 11px;
     color: var(--text-muted);
   }
 
-  // Indeterminate progress sweep along the drop target's bottom edge.
-  &__progress {
-    position: absolute;
-    left: 0;
-    bottom: 0;
-    height: 2px;
-    width: 35%;
-    background: var(--tone);
-    border-radius: 2px;
-    animation: crewHubProgress 1.2s ease-in-out infinite;
-  }
-
-  /* Latest file row */
-  &__file {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-height: 30px;
-    min-width: 0;
-  }
-
-  &__file-icon {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 26px;
-    height: 26px;
-    flex-shrink: 0;
-    border-radius: 7px;
-    color: var(--text-secondary);
-    background: var(--surface-secondary);
-
-    &.is-failed {
-      color: #dc2626;
-      background: rgba(220, 38, 38, 0.1);
-    }
-  }
-
-  &__file-body {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-    flex: 1 1 auto;
-  }
-
-  &__file-name {
-    font-size: 11.5px;
-    font-weight: 600;
-    color: var(--text-primary);
+  &__time {
     white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  &__file-meta {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    font-size: 10.5px;
-    color: var(--text-muted);
-
-    .is-success {
-      color: var(--hub-on);
-    }
-
-    .is-failed {
-      color: #dc2626;
-      font-weight: 600;
-    }
-  }
-
-  &__file-empty {
-    font-size: 11px;
-    color: var(--text-muted);
-    font-style: italic;
-  }
-
-  &__view {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    flex-shrink: 0;
-    height: 26px;
-    padding: 0 10px;
-    border-radius: 8px;
-    border: 1px solid var(--border-primary);
-    background: var(--surface-primary);
-    font-size: 11px;
-    font-weight: 600;
-    color: var(--text-secondary);
-    cursor: pointer;
-    transition: all 0.15s ease;
-
-    &:hover {
-      color: var(--tone);
-      border-color: var(--tone);
-      background: var(--tone-soft);
-    }
-
-    &:focus-visible {
-      outline: none;
-      box-shadow: 0 0 0 3px var(--tone-soft);
-    }
+    font-variant-numeric: tabular-nums;
   }
 }
 
@@ -5321,39 +5336,53 @@
   }
 }
 
+@keyframes crewHubFade {
+  from {
+    opacity: 0;
+    transform: translateY(-2px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .crew-upload-hub-card,
-  .crew-upload-hub-card__progress {
+  .crew-hub-tile,
+  .crew-hub-tile__progress,
+  .crew-hub-tile__overlay,
+  .crew-hub-activity__panel {
     transition: none;
     animation: none;
   }
 }
 
 @media (max-width: 1280px) {
-  .crew-upload-hub__grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .crew-hub__flow {
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  .crew-upload-hub__side {
-    grid-column: 1 / -1;
-    flex-direction: row;
+  .crew-hub__step--docs {
+    border-left: 0;
+    border-top: 1px solid var(--border-primary);
+    border-radius: 0 0 14px 14px;
+  }
 
-    > .crew-upload-hub__panel {
-      flex: 1 1 0;
-    }
+  .crew-hub .crew-dropzone {
+    min-height: 44px;
+    flex-direction: row;
   }
 }
 
 @media (max-width: 768px) {
-  .crew-upload-hub__grid {
-    grid-template-columns: 1fr;
+  .crew-hub__tiles {
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  .crew-upload-hub__side {
-    flex-direction: column;
-  }
-
-  .crew-upload-hub__header {
+  .crew-hub__header {
     align-items: flex-start;
+    flex-direction: column;
+    gap: 8px;
   }
 }

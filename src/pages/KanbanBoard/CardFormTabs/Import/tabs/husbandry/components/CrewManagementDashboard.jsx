@@ -7,7 +7,6 @@ import { HusbIcon } from "./Husbandry.components";
 import { getApiMessage } from "./apiMessage";
 import CrewServiceSelectPage from "./CrewServiceSelectPage";
 import CrewUploadHub from "./CrewUploadHub";
-import CrewUploadPreviewModal from "./CrewUploadPreviewModal";
 import LaunchHireInlineForm from "./LaunchHireInlineForm";
 import useCrewReducer from "@/store/CrewReducer";
 import useCommonReducer from "@/store/CommonReducer";
@@ -256,7 +255,6 @@ const CrewManagementDashboard = ({ card, formValues, handleChange, cardColor, on
   // "Uploaded Crew Lists" panel (see CrewTodayHistoryPanel). Not persisted
   // server-side, so it resets on reload.
   const [uploadHistory, setUploadHistory] = useState([]);
-  const [previewMovementType, setPreviewMovementType] = useState(null);
 
   const [selectedServiceForCrew, setSelectedServiceForCrew] = useState(null);
   const [selectedCrewIds, setSelectedCrewIds] = useState([]);
@@ -591,9 +589,6 @@ const CrewManagementDashboard = ({ card, formValues, handleChange, cardColor, on
     notify(getApiMessage(importResponse, `Crew list uploaded — ${idsForThisType.length} crew member(s) loaded.`), "success");
   };
 
-  const handlePreviewClick = (type) => setPreviewMovementType(type);
-  const handleClosePreview = () => setPreviewMovementType(null);
-
   // Passport/Iqama dropzones — crew/upload_passport_copies + passports[] +
   // call_id, or crew/upload_iqama_copies + iqamas[] + call_id — same
   // real-endpoint pattern as the Crew Summary bulk actions. Refetches
@@ -601,7 +596,6 @@ const CrewManagementDashboard = ({ card, formValues, handleChange, cardColor, on
   // result.
   const handleCrewDocCopyUpload = (kind) => async (fileList) => {
     if (!canUploadDocKind[kind]) return;
-    if (uploadSteps.crewList.status !== "completed") return;
     const files = Array.from(fileList || []);
     if (files.length === 0) return;
 
@@ -701,7 +695,6 @@ const CrewManagementDashboard = ({ card, formValues, handleChange, cardColor, on
 
   const handleVisaFiles = async (fileList) => {
     if (!canUploadVisa) return;
-    if (uploadSteps.crewList.status !== "completed") return;
     const files = Array.from(fileList || []);
     if (files.length === 0) return;
 
@@ -813,13 +806,6 @@ const CrewManagementDashboard = ({ card, formValues, handleChange, cardColor, on
     const withIds = summaryCrewList.map((crew, index) => ({ crew, id: getCrewOptionId(crew, index) }));
     return withIds.map(({ crew, id }) => toCrewSummaryRow(crew, id));
   }, [summaryCrewList, toCrewSummaryRow]);
-
-  const previewCrewRows = previewMovementType
-    ? crewSummaryRows.filter(
-        (row) => row.movementTypeValue === previewMovementType.toLowerCase().trim().replace(/\s+/g, "_")
-      )
-    : [];
-  const previewMovementTypeLabel = MOVEMENT_TYPE_OPTIONS.find((opt) => opt.value === previewMovementType)?.label || "";
 
   // Newest first, restricted to entries uploaded on today's calendar date.
   const todaysUploadHistory = useMemo(() => {
@@ -1138,7 +1124,6 @@ const CrewManagementDashboard = ({ card, formValues, handleChange, cardColor, on
             totalCrew={uploadedCrewList.length}
             canUploadCrewList={canUploadCrewList}
             onUploadCrewList={handleCrewListFiles}
-            onPreview={handlePreviewClick}
             docSteps={uploadSteps}
             docVisibleKeys={Object.keys(canUploadDocKind).filter((kind) => canUploadDocKind[kind])}
             onSelectPassportFiles={handlePassportFiles}
@@ -1530,14 +1515,6 @@ const CrewManagementDashboard = ({ card, formValues, handleChange, cardColor, on
           ))}
         </div>
       </div>
-
-      <CrewUploadPreviewModal
-        show={Boolean(previewMovementType)}
-        movementTypeLabel={previewMovementTypeLabel}
-        crewRows={previewCrewRows}
-        cardColor={cardColor}
-        onClose={handleClosePreview}
-      />
     </div>
   );
 };
