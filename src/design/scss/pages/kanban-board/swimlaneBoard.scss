@@ -150,6 +150,88 @@
   display: flex;
 }
 
+/* Hide-row action: appears over the card count while the client label is hovered / focused
+   (right: title padding + chevron + gap, so it lines up with the count it replaces). */
+.kanban-swimlane__hide {
+  position: absolute;
+  top: 8px;
+  right: 27px;
+  width: 22px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: var(--surface-hover, #f2f4f7);
+  color: var(--text-secondary);
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s ease;
+
+  &:hover {
+    color: var(--color-primary);
+    background: color-mix(in srgb, var(--color-primary) 12%, var(--surface-primary, #fff));
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 1px;
+  }
+}
+
+.kanban-swimlane--collapsed .kanban-swimlane__hide {
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.kanban-swimlane__label-cell:hover,
+.kanban-swimlane__label-cell:focus-within {
+  .kanban-swimlane__hide {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .kanban-swimlane__count {
+    visibility: hidden;
+  }
+}
+
+/* Touch screens have no hover: keep the action visible beside the count. */
+@media (hover: none) {
+  .kanban-swimlane__hide {
+    opacity: 1;
+    pointer-events: auto;
+    background: transparent;
+  }
+
+  /* Room for the action between the count and the chevron. */
+  .kanban-swimlane__count {
+    margin-right: 24px;
+  }
+
+  .kanban-swimlane__label-cell:hover .kanban-swimlane__count,
+  .kanban-swimlane__label-cell:focus-within .kanban-swimlane__count {
+    visibility: visible;
+  }
+}
+
+.kanban-dark-mode .kanban-swimlane__hide {
+  background: #27272a;
+  color: #d4d4d8;
+}
+
+[data-theme="dark"] .kanban-swimlane__hide {
+  background: var(--bg-tile-hover);
+  color: var(--text-secondary);
+
+  &:hover {
+    color: var(--brand-bright, var(--color-primary));
+  }
+}
+
 /* Lane title = expand/collapse toggle; fills the label cell, which stretches to the row height. */
 .kanban-swimlane__title {
   box-sizing: border-box;
@@ -189,7 +271,8 @@
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
-  word-break: break-word;
+  word-break: normal;
+  overflow-wrap: normal;
 }
 
 /* Total card count + chevron, kept together on the right of the client name. */
@@ -298,6 +381,19 @@
   padding: 16px;
   font-size: 13px;
   color: var(--text-secondary);
+}
+
+.kanban-matrix-all-hidden__action {
+  border: none;
+  background: transparent;
+  padding: 0;
+  color: var(--color-primary);
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
 }
 
 .kanban-dark-mode .kanban-matrix-count {

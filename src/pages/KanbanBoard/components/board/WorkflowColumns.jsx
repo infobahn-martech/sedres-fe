@@ -1,10 +1,11 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { DragDropContext } from "@hello-pangea/dnd";
-import { FiArrowRight, FiChevronDown, FiDownload, FiEdit3, FiFileText, FiMail, FiSend, FiUpload, FiUploadCloud } from "react-icons/fi";
+import { FiArrowRight, FiChevronDown, FiEyeOff, FiDownload, FiEdit3, FiFileText, FiMail, FiSend, FiUpload, FiUploadCloud } from "react-icons/fi";
 import { MdCallMerge } from "react-icons/md";
 import { KANBAN_DND_DISABLED, DA_DESK_BOARD_ID } from "@/shared/constants/kanbanConfig";
 import ColumnHeader from "./ColumnHeader";
 import SwimlaneColumnCell from "./SwimlaneColumnCell";
+import LaneVisibilityCorner from "./LaneVisibilityCorner";
 import {
   countCardsInColumn,
   getSwimlaneColumnCards,
@@ -337,11 +338,18 @@ export default function WorkflowColumns({
     setExpandedLaneIds((prev) => (prev.has(laneId) ? prev : new Set(prev).add(laneId)));
 
   /* Manage Clients: hidden rows (presentation only, independent of expanded/collapsed). */
-  const { hiddenLaneIds } = useHiddenLaneIds(boardId, workflow.id);
+  const { hiddenLaneIds, setHiddenLaneIds } = useHiddenLaneIds(boardId, workflow.id);
   const hiddenLaneSet = useMemo(() => new Set(hiddenLaneIds), [hiddenLaneIds]);
-  const visibleLaneCount = swimlaneOrder.filter(
-    (laneId) => workflow.swimlanes?.[laneId] && !hiddenLaneSet.has(String(workflow.swimlanes[laneId].id))
-  ).length;
+  const boardLanes = swimlaneOrder.map((laneId) => workflow.swimlanes?.[laneId]).filter(Boolean);
+  const hiddenLanes = boardLanes
+    .filter((lane) => hiddenLaneSet.has(String(lane.id)))
+    .map((lane) => ({ id: String(lane.id), title: lane.title }));
+  const visibleLaneCount = boardLanes.length - hiddenLanes.length;
+  /* Stored ids of lanes that no longer exist are dropped on the next change. */
+  const hideLane = (lane) => setHiddenLaneIds([...hiddenLanes.map((item) => item.id), String(lane.id)]);
+  const showLane = (laneId) =>
+    setHiddenLaneIds(hiddenLanes.map((item) => item.id).filter((id) => id !== laneId));
+  const showAllLanes = () => setHiddenLaneIds([]);
 
   /* Client / cell card counts follow the same permission that lets the cells render cards. */
   const { hasModule } = usePermissions();
@@ -657,7 +665,16 @@ export default function WorkflowColumns({
         >
           {/* --- Column headers (workflow stages): same grid tracks as swimlane rows below --- */}
           <div ref={headerRowRef} className="kanban-board__header-row" style={boardRowGridStyle}>
-            {isMatrixLayout && <div className="kanban-board__corner-cell" aria-hidden="true" />}
+            {isMatrixLayout && (
+              <div className="kanban-board__corner-cell">
+                <LaneVisibilityCorner
+                  visibleCount={visibleLaneCount}
+                  hiddenLanes={hiddenLanes}
+                  onShowLane={showLane}
+                  onShowAll={showAllLanes}
+                />
+              </div>
+            )}
             {headerGroups.map((group) => {
               const firstColumn = workflow.columns[group.colKeys[0]];
               const isGrouped = group.colKeys.length > 1;
@@ -972,7 +989,10 @@ export default function WorkflowColumns({
 
           {isMatrixLayout && visibleLaneCount === 0 && (
             <div className="kanban-matrix-all-hidden">
-              All clients are hidden. Use Manage Clients in the header to show them again.
+              All clients are hidden.{" "}
+              <button type="button" className="kanban-matrix-all-hidden__action" onClick={showAllLanes}>
+                Show all clients
+              </button>
             </div>
           )}
 
@@ -1035,6 +1055,16 @@ export default function WorkflowColumns({
                           )}
                           <FiChevronDown className="kanban-swimlane__title-icon" aria-hidden="true" />
                         </span>
+                      </button>
+                      {/* Hover / focus action on the client label: hides the whole row. */}
+                      <button
+                        type="button"
+                        className="kanban-swimlane__hide"
+                        onClick={() => hideLane(lane)}
+                        aria-label={`Hide ${lane.title}`}
+                        title={`Hide ${lane.title}`}
+                      >
+                        <FiEyeOff size={13} aria-hidden="true" />
                       </button>
                     </div>
                   )}

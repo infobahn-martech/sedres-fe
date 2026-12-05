@@ -1,7 +1,6 @@
 import WorkflowAccordion from "./WorkflowAccordion";
 import WorkflowColumns from "./WorkflowColumns";
 import CardScopeToggle from "./CardScopeToggle";
-import LaneVisibilityMenu from "./LaneVisibilityMenu";
 import { DEFAULT_CARD_SCOPE } from "../../utils/cardScopeFilter";
 
 const EMPTY_SELECTED_IDS = [];
@@ -81,17 +80,13 @@ export default function KanbanBoardContent({
       onToggle={() => onToggleWorkflow(workflow.id)}
       onMenuClick={(event) => onAccordionMenuClick(event, workflow.id)}
       headerExtra={
-        <>
-          {/* Matrix workflows (more than one client swimlane) can hide / unhide client rows. */}
-          {workflow.swimlaneOrder?.length > 1 && <LaneVisibilityMenu boardId={boardId} workflow={workflow} />}
-          {onCardScopeChange ? (
-            <CardScopeToggle
-              value={cardScope}
-              disabled={scopeLoading}
-              onChange={(scope) => onCardScopeChange(workflow.id, scope)}
-            />
-          ) : null}
-        </>
+        onCardScopeChange ? (
+          <CardScopeToggle
+            value={cardScope}
+            disabled={scopeLoading}
+            onChange={(scope) => onCardScopeChange(workflow.id, scope)}
+          />
+        ) : null
       }
     >
       <WorkflowColumns
