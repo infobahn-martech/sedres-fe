@@ -1,6 +1,6 @@
 import { useContext, useEffect, useState, useCallback, useMemo, useRef } from "react";
 import PropTypes from "prop-types";
-import { FiSearch, FiEdit2, FiCheck, FiX, FiTrash2, FiChevronLeft, FiChevronRight, FiNavigation, FiUsers } from "react-icons/fi";
+import { FiSearch, FiEdit2, FiCheck, FiX, FiTrash2, FiChevronLeft, FiChevronRight, FiNavigation, FiUsers, FiUpload } from "react-icons/fi";
 import CardFormEmptyState from "../../../../shared/components/CardFormEmptyState";
 import { CREW_MANAGEMENT_SUBTABS } from "./Husbandry.constants";
 import { HusbIcon } from "./Husbandry.components";
@@ -25,7 +25,7 @@ const INITIAL_UPLOAD_STEPS = {
   visa: { status: "pending", files: [], progress: 0 },
 };
 
-const SUMMARY_PAGE_SIZE = 10;
+const SUMMARY_PAGE_SIZE_OPTIONS = [10, 25, 50];
 
 // Top counter/service cards shown on the Crew Management dashboard. Crew
 // Change and Port Pass are intentionally not listed here — they remain
@@ -110,7 +110,7 @@ const EDITABLE_SUMMARY_FIELDS = ["crewName", "dateOfBirth", "nationality", "rank
 // cell when it's missing (no red "missing" indicator).
 const DocStatusIcon = ({ available, label }) => {
   if (!available) {
-    return <div className="crew-table-cell crew-service-cell crew-service-cell--empty" aria-hidden="true" />;
+    return <div className="crew-table-cell crew-service-cell crew-service-cell--empty" aria-hidden="true">—</div>;
   }
   return (
     <div className="crew-table-cell crew-service-cell" aria-label={`${label} on file`} title={`${label} on file`}>
@@ -160,7 +160,7 @@ const SERVICE_ICONS = { transport: CarIcon, hotel: HotelIcon, medical: MedicalIc
 // been assigned to that service, blank otherwise (no count badge).
 const ServiceStatusIcon = ({ type, active, label }) => {
   if (!active) {
-    return <div className="crew-table-cell crew-service-cell crew-service-cell--empty" aria-hidden="true" />;
+    return <div className="crew-table-cell crew-service-cell crew-service-cell--empty" aria-hidden="true">—</div>;
   }
   const Icon = SERVICE_ICONS[type];
   return (
@@ -274,6 +274,7 @@ const CrewManagementDashboard = ({ card, formValues, handleChange, cardColor, on
   const [debouncedSummarySearch, setDebouncedSummarySearch] = useState("");
   const [summaryMovementTypeFilter, setSummaryMovementTypeFilter] = useState("");
   const [summaryPage, setSummaryPage] = useState(1);
+  const [summaryPageSize, setSummaryPageSize] = useState(SUMMARY_PAGE_SIZE_OPTIONS[0]);
   // Crew Summary table's own server-fetched page — separate from
   // `uploadedCrewList` (the unfiltered full crew list used by the service
   // "select crew" popups and the per-movement-type preview modal), since the
@@ -435,12 +436,12 @@ const CrewManagementDashboard = ({ card, formValues, handleChange, cardColor, on
     return () => clearTimeout(handle);
   }, [summarySearch]);
 
-  // A new search term or movement-type filter always starts back at page 1.
+  // A new search term, movement-type filter or page size always starts back at page 1.
   useEffect(() => {
     setSummaryPage(1);
-  }, [debouncedSummarySearch, summaryMovementTypeFilter]);
+  }, [debouncedSummarySearch, summaryMovementTypeFilter, summaryPageSize]);
 
-  const totalSummaryPages = Math.max(1, Math.ceil(summaryTotal / SUMMARY_PAGE_SIZE));
+  const totalSummaryPages = Math.max(1, Math.ceil(summaryTotal / summaryPageSize));
   const effectiveSummaryPage = Math.min(Math.max(summaryPage, 1), totalSummaryPages);
 
   // Crew Summary table — server-driven page/search/movement-type-filter via
@@ -458,7 +459,7 @@ const CrewManagementDashboard = ({ card, formValues, handleChange, cardColor, on
         payload: {
           call_id: resolvedCallId,
           page: effectiveSummaryPage,
-          limit: SUMMARY_PAGE_SIZE,
+          limit: summaryPageSize,
           search: debouncedSummarySearch || undefined,
           movement_type: summaryMovementTypeFilter || undefined,
         },
@@ -478,6 +479,7 @@ const CrewManagementDashboard = ({ card, formValues, handleChange, cardColor, on
     resolveCallAndVesselIds,
     fetchCallCrewList,
     effectiveSummaryPage,
+    summaryPageSize,
     debouncedSummarySearch,
     summaryMovementTypeFilter,
     summaryRefreshTick,
@@ -816,9 +818,19 @@ const CrewManagementDashboard = ({ card, formValues, handleChange, cardColor, on
       .reverse();
   }, [uploadHistory]);
 
+  // Per-filter tab counts from the full, unfiltered crew list.
+  const summaryMovementCounts = useMemo(
+    () =>
+      crewSummaryRows.reduce((counts, row) => {
+        counts[row.movementType] = (counts[row.movementType] || 0) + 1;
+        return counts;
+      }, {}),
+    [crewSummaryRows]
+  );
+
   const totalSummaryItems = summaryTotal;
-  const startSummaryItem = totalSummaryItems === 0 ? 0 : (effectiveSummaryPage - 1) * SUMMARY_PAGE_SIZE + 1;
-  const endSummaryItem = totalSummaryItems === 0 ? 0 : Math.min(effectiveSummaryPage * SUMMARY_PAGE_SIZE, totalSummaryItems);
+  const startSummaryItem = totalSummaryItems === 0 ? 0 : (effectiveSummaryPage - 1) * summaryPageSize + 1;
+  const endSummaryItem = totalSummaryItems === 0 ? 0 : Math.min(effectiveSummaryPage * summaryPageSize, totalSummaryItems);
 
   const summaryPaginationPages = useMemo(() => {
     const pages = [];
@@ -1136,11 +1148,15 @@ const CrewManagementDashboard = ({ card, formValues, handleChange, cardColor, on
 
           {summarySelectedIds.length > 0 && (
             <div className="crew-mgmt-service-grid">
+              <div className="crew-mgmt-service-grid__head">
+                <span className="crew-mgmt-service-grid__title">Assign services</span>
+                <span className="crew-mgmt-service-grid__meta">
+                  <strong>{summarySelectedIds.length}</strong> crew selected
+                </span>
+              </div>
               {CREW_SERVICE_CARDS.filter(
                 (card) => launchHireEnabled || card.id !== CREW_MANAGEMENT_SUBTABS.LAUNCH_HIRE
               ).map((card) => {
-                const assignedCount = selectedServiceCrewMap[card.tabName]?.length || 0;
-                const isAssigned = assignedCount > 0;
                 const isDisabled = crewWithIds.length === 0;
 
                 return (
@@ -1153,14 +1169,6 @@ const CrewManagementDashboard = ({ card, formValues, handleChange, cardColor, on
                     title={isDisabled ? "Upload a crew list to enable this service." : undefined}
                     style={{ "--card-color": cardColor }}
                   >
-                    {isAssigned && (
-                      <span
-                        className="crew-mgmt-service-box-badge booked-status-completed"
-                        aria-label={`${card.label} status: Completed`}
-                      >
-                        Completed
-                      </span>
-                    )}
                     <div className="crew-mgmt-service-box-icon">
                       <HusbIcon id={card.id} />
                     </div>
@@ -1174,7 +1182,7 @@ const CrewManagementDashboard = ({ card, formValues, handleChange, cardColor, on
           )}
         </div>
 
-        <div className="crew-mgmt-summary-section">
+        <div className="crew-mgmt-summary-section" style={cardColor ? { "--card-color": cardColor } : undefined}>
           <div className="crew-listing-header">
             <div className="crew-listing-header__left">
               <h2 className="crew-listing-title">Crew Summary</h2>
@@ -1188,6 +1196,7 @@ const CrewManagementDashboard = ({ card, formValues, handleChange, cardColor, on
                   onClick={() => setSummaryMovementTypeFilter("")}
                 >
                   All
+                  <span className="crew-summary-movement-filter__count">{crewSummaryRows.length}</span>
                 </button>
                 {MOVEMENT_TYPE_OPTIONS.map((option) => (
                   <button
@@ -1200,6 +1209,7 @@ const CrewManagementDashboard = ({ card, formValues, handleChange, cardColor, on
                     onClick={() => setSummaryMovementTypeFilter(option.value)}
                   >
                     {option.label}
+                    <span className="crew-summary-movement-filter__count">{summaryMovementCounts[option.value] || 0}</span>
                   </button>
                 ))}
               </div>
@@ -1245,10 +1255,11 @@ const CrewManagementDashboard = ({ card, formValues, handleChange, cardColor, on
                     <>
                       <button
                         type="button"
-                        className="crew-header-btn"
+                        className="crew-header-btn crew-summary-btn crew-summary-btn--bulk"
                         disabled={isUploadingPassports}
                         onClick={() => summaryPassportInputRef.current?.click()}
                       >
+                        <FiUpload size={13} aria-hidden="true" />
                         <span className="crew-header-btn__label">
                           {isUploadingPassports ? "Uploading Passport…" : "Upload Passport"}
                         </span>
@@ -1266,10 +1277,11 @@ const CrewManagementDashboard = ({ card, formValues, handleChange, cardColor, on
                     <>
                       <button
                         type="button"
-                        className="crew-header-btn"
+                        className="crew-header-btn crew-summary-btn crew-summary-btn--bulk"
                         disabled={isUploadingIqamas}
                         onClick={() => summaryIqamaInputRef.current?.click()}
                       >
+                        <FiUpload size={13} aria-hidden="true" />
                         <span className="crew-header-btn__label">
                           {isUploadingIqamas ? "Uploading Iqama…" : "Upload Iqama"}
                         </span>
@@ -1287,10 +1299,11 @@ const CrewManagementDashboard = ({ card, formValues, handleChange, cardColor, on
                     <>
                       <button
                         type="button"
-                        className="crew-header-btn"
+                        className="crew-header-btn crew-summary-btn crew-summary-btn--bulk"
                         disabled={isUploadingVisas}
                         onClick={() => summaryVisaInputRef.current?.click()}
                       >
+                        <FiUpload size={13} aria-hidden="true" />
                         <span className="crew-header-btn__label">
                           {isUploadingVisas ? "Uploading Visa…" : "Upload Visa"}
                         </span>
@@ -1354,8 +1367,8 @@ const CrewManagementDashboard = ({ card, formValues, handleChange, cardColor, on
                           onChange={handleSummarySelectAll}
                         />
                       </th>
-                      <th><span className="crew-th">Crew name</span></th>
-                      <th><span className="crew-th">Movement type</span></th>
+                      <th><span className="crew-th">Crew Name</span></th>
+                      <th><span className="crew-th">Movement Type</span></th>
                       <th><span className="crew-th">Passport / Iqama</span></th>
                       <th><span className="crew-th">Visa</span></th>
                       <th><span className="crew-th">CG Pass</span></th>
@@ -1396,7 +1409,12 @@ const CrewManagementDashboard = ({ card, formValues, handleChange, cardColor, on
                             )}
                           </td>
                           <td>
-                            <span className="crew-movement-pill" title={row.movementType}>{row.movementType}</span>
+                            <span
+                              className={`crew-movement-pill${row.movementType === "Sign On" ? " crew-movement-pill--sign-on" : row.movementType === "Sign Off" ? " crew-movement-pill--sign-off" : ""}`}
+                              title={row.movementType}
+                            >
+                              {row.movementType}
+                            </span>
                           </td>
                           <td><DocStatusIcon available={row.passport || row.iqama} label="Passport / Iqama" /></td>
                           <td><DocStatusIcon available={row.visa} label="Visa" /></td>
@@ -1411,7 +1429,7 @@ const CrewManagementDashboard = ({ card, formValues, handleChange, cardColor, on
                                 <>
                                   <button
                                     type="button"
-                                    className="crew-action-btn crew-action-btn--save"
+                                    className="crew-action-btn crew-summary-btn crew-action-btn--save"
                                     aria-label="Save changes"
                                     title="Save"
                                     disabled={isSavingEdit}
@@ -1425,7 +1443,7 @@ const CrewManagementDashboard = ({ card, formValues, handleChange, cardColor, on
                                   </button>
                                   <button
                                     type="button"
-                                    className="crew-action-btn crew-action-btn--cancel"
+                                    className="crew-action-btn crew-summary-btn crew-action-btn--cancel"
                                     aria-label="Cancel editing"
                                     title="Cancel"
                                     disabled={isSavingEdit}
@@ -1439,7 +1457,7 @@ const CrewManagementDashboard = ({ card, formValues, handleChange, cardColor, on
                                   {canEditCrew && (
                                     <button
                                       type="button"
-                                      className="crew-action-btn crew-action-btn--edit"
+                                      className="crew-action-btn crew-summary-btn crew-action-btn--edit"
                                       aria-label="Edit crew"
                                       title="Edit"
                                       disabled={deletingRowId === row.id}
@@ -1451,7 +1469,7 @@ const CrewManagementDashboard = ({ card, formValues, handleChange, cardColor, on
                                   {canDeleteCrew && (
                                     <button
                                       type="button"
-                                      className="crew-action-btn crew-action-btn--delete"
+                                      className="crew-action-btn crew-summary-btn crew-action-btn--delete"
                                       aria-label="Delete crew"
                                       title="Delete"
                                       disabled={deletingRowId === row.id}
@@ -1481,6 +1499,18 @@ const CrewManagementDashboard = ({ card, formValues, handleChange, cardColor, on
                   {isSummaryLoading ? " (refreshing…)" : ""}
                 </div>
                 <div className="crew-pagination-actions">
+                  <label className="crew-pagination-size">
+                    <span>Rows per page</span>
+                    <select
+                      className="crew-pagination-size__select"
+                      value={summaryPageSize}
+                      onChange={(e) => setSummaryPageSize(Number(e.target.value))}
+                    >
+                      {SUMMARY_PAGE_SIZE_OPTIONS.map((size) => (
+                        <option key={size} value={size}>{size}</option>
+                      ))}
+                    </select>
+                  </label>
                   <button
                     type="button"
                     className="crew-pagination-btn crew-pagination-btn--icon"

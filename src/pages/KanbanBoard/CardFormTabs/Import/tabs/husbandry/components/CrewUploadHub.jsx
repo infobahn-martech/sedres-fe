@@ -273,13 +273,18 @@ const CrewUploadHub = ({
     <section className="crew-hub" style={{ "--card-color": cardColor }}>
       <header className="crew-hub__header">
         <div className="crew-hub__titles">
-          {onBack && (
-            <button type="button" className="husbandry-back-link-small crew-hub__back" onClick={onBack}>
-              <FiChevronLeft size={12} aria-hidden="true" />
-              <span>What services do you need?</span>
-            </button>
-          )}
           <div className="crew-hub__title-row">
+            {onBack && (
+              <button
+                type="button"
+                className="crew-hub__back-icon"
+                onClick={onBack}
+                aria-label="Back to What services do you need?"
+                title="What services do you need?"
+              >
+                <FiChevronLeft size={18} aria-hidden="true" />
+              </button>
+            )}
             <h2 className="husbandry-service-selection-title crew-hub__title">Crew Management</h2>
             <span className="crew-hub__total">
               <strong>{totalCrew}</strong> crew on this call

@@ -5406,3 +5406,477 @@
     gap: 8px;
   }
 }
+
+/* ==========================================================
+   CREW SUMMARY TABLE — clean list design
+   Neutral header, white rows with hairline separators, dividers after
+   Crew Name / before Action, centered status columns with "—" for
+   empty cells, coloured Sign On / Sign Off pills, kebab action menu.
+   Scoped to .crew-summary-table so the other .crew-table users are
+   untouched.
+   ========================================================== */
+.crew-mgmt-summary-section .crew-table-container .table.crew-table.crew-summary-table {
+  thead th {
+    background: $table-header-bg !important;
+    color: var(--text-primary) !important;
+    font-size: 12.5px;
+    font-weight: 500;
+    border-bottom: 1px solid $border-color-default;
+
+    [data-theme="dark"] & {
+      background: var(--surface-secondary) !important;
+    }
+  }
+
+  tbody tr td,
+  tbody tr:nth-of-type(odd) td,
+  tbody tr:nth-of-type(even) td {
+    background: var(--surface-primary);
+    box-shadow: none;
+    border-bottom: 1px solid var(--border-primary);
+    font-size: 12.5px;
+    color: var(--text-primary);
+  }
+
+  tbody tr:hover td {
+    background: color-mix(in srgb, var(--text-primary) 3%, var(--surface-primary));
+  }
+
+  tbody tr.crew-row-selected td {
+    background: color-mix(in srgb, var(--card-color, #00368c) 6%, var(--surface-primary));
+  }
+
+  // Column dividers — after Crew Name, before Action.
+  th:nth-child(2),
+  td:nth-child(2) {
+    border-right: 1px solid var(--border-primary);
+  }
+
+  th:last-child,
+  td:last-child {
+    border-left: 1px solid var(--border-primary);
+  }
+
+  // Passport / Iqama → Action: centered header + content.
+  th:nth-child(n + 4),
+  td:nth-child(n + 4) {
+    text-align: center;
+  }
+
+  .crew-service-cell,
+  .crew-action-cell {
+    justify-content: center;
+  }
+
+  .crew-service-cell--empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-muted);
+  }
+
+  .crew-name-text {
+    font-weight: 400;
+  }
+}
+
+// Movement type pills — Sign On (green) / Sign Off (orange).
+.crew-summary-table .crew-movement-pill {
+  font-weight: 500;
+  font-size: 12px;
+  border-radius: 6px;
+  padding: 3px 9px;
+}
+
+.crew-summary-table .crew-movement-pill--sign-on {
+  color: #15803d;
+  background: color-mix(in srgb, #22c55e 14%, var(--surface-primary));
+}
+
+.crew-summary-table .crew-movement-pill--sign-off {
+  color: #c2410c;
+  background: color-mix(in srgb, #f97316 14%, var(--surface-primary));
+}
+
+/* Crew Summary — All / Sign On / Sign Off tabs with counts. */
+.crew-mgmt-summary-section .crew-summary-movement-filter {
+  gap: 4px;
+  padding: 3px;
+  border-radius: 8px;
+  background: var(--surface-primary);
+}
+
+.crew-mgmt-summary-section .crew-summary-movement-filter__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border-radius: 6px;
+  padding: 5px 12px;
+  font-weight: 500;
+  color: var(--text-primary);
+  background: color-mix(in srgb, var(--card-color, #00368c) 8%, var(--surface-primary));
+}
+
+.crew-mgmt-summary-section .crew-summary-movement-filter__btn--active {
+  box-shadow: none;
+}
+
+.crew-summary-movement-filter__count {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.crew-summary-movement-filter__btn--active .crew-summary-movement-filter__count {
+  color: rgba(255, 255, 255, 0.75);
+}
+
+/* Crew Summary — pagination footer. */
+.crew-mgmt-summary-section .crew-pagination {
+  background: var(--surface-primary) !important;
+  padding: 8px 12px;
+
+  [data-theme="dark"] & {
+    background: var(--surface-primary) !important;
+  }
+
+  .crew-pagination-info {
+    font-size: 12.5px;
+    font-weight: 400;
+    color: var(--card-color, #00368c) !important;
+
+    strong {
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+  }
+
+  .crew-pagination-actions {
+    gap: 6px;
+  }
+
+  .crew-pagination-size {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 10px 0 0;
+    font-size: 12.5px;
+    color: var(--text-secondary);
+  }
+
+  .crew-pagination-size__select {
+    height: 30px;
+    padding: 0 6px;
+    border: 1px solid var(--border-primary);
+    border-radius: 6px;
+    background: var(--surface-primary);
+    color: var(--text-primary);
+    font-size: 12.5px;
+    cursor: pointer;
+  }
+
+  .crew-pagination-btn,
+  .crew-pagination-btn--icon,
+  .crew-pagination-btn.active {
+    width: 30px;
+    min-width: 30px;
+    height: 30px;
+    padding: 0;
+    border-radius: 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12.5px;
+    font-weight: 500;
+    border: 1px solid transparent;
+    color: var(--text-primary);
+    background: color-mix(in srgb, var(--card-color, #00368c) 9%, var(--surface-primary));
+  }
+
+  .crew-pagination-btn:hover:not(:disabled) {
+    color: var(--text-primary);
+    border-color: color-mix(in srgb, var(--card-color, #00368c) 30%, transparent);
+    background: color-mix(in srgb, var(--card-color, #00368c) 14%, var(--surface-primary));
+  }
+
+  .crew-pagination-btn.active {
+    border-color: color-mix(in srgb, var(--card-color, #00368c) 45%, transparent);
+    background: color-mix(in srgb, var(--card-color, #00368c) 16%, var(--surface-primary));
+    font-weight: 600;
+  }
+
+  .crew-pagination-btn:disabled {
+    color: var(--text-muted);
+    background: color-mix(in srgb, var(--card-color, #00368c) 5%, var(--surface-primary));
+    opacity: 1;
+  }
+}
+
+/* Crew Summary — bulk upload + row action buttons, matched to the table's
+   neutral look (white, hairline border, 6px radius). .crew-summary-btn is
+   excluded from the husbandry-wide #e2e6ff button override in operations.scss. */
+.crew-mgmt-summary-section .crew-summary-btn--bulk {
+  height: 34px;
+  padding: 0 12px;
+  gap: 6px;
+  border-radius: 6px;
+  border: 1px solid var(--border-primary);
+  background: var(--surface-primary);
+  color: var(--text-primary);
+  font-size: 12.5px;
+  font-weight: 500;
+  box-shadow: none;
+
+  svg {
+    color: var(--text-secondary);
+  }
+
+  &:hover:not(:disabled) {
+    background: $table-header-bg;
+    border-color: color-mix(in srgb, var(--text-primary) 25%, var(--border-primary));
+
+    [data-theme="dark"] & {
+      background: var(--surface-secondary);
+    }
+  }
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+}
+
+.crew-summary-table .crew-action-btn.crew-summary-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  border: 1px solid var(--border-primary);
+  background: var(--surface-primary);
+  color: var(--text-secondary);
+  box-shadow: none;
+  transform: none;
+
+  &:hover:not(:disabled) {
+    transform: none;
+    box-shadow: none;
+    background: $table-header-bg;
+    color: var(--text-primary);
+
+    [data-theme="dark"] & {
+      background: var(--surface-secondary);
+    }
+  }
+
+  &.crew-action-btn--delete:hover:not(:disabled),
+  &.crew-action-btn--cancel {
+    color: $status-danger;
+  }
+
+  &.crew-action-btn--delete:hover:not(:disabled) {
+    border-color: color-mix(in srgb, $status-danger 35%, var(--border-primary));
+    background: color-mix(in srgb, $status-danger 6%, var(--surface-primary));
+  }
+
+  &.crew-action-btn--save {
+    color: $status-success;
+  }
+}
+
+/* Crew Management — shorter hero (upload hub): tighter padding, spacing
+   and control sizes. Layout and content unchanged. */
+.husbandry-service-selection.crew-management-dashboard {
+  .husbandry-service-hero:has(> .crew-hub) {
+    padding: 8px 14px;
+    margin-bottom: 6px;
+  }
+
+  .crew-hub {
+    gap: 6px;
+
+    .husbandry-back-link-small.crew-hub__back {
+      padding: 0;
+      margin: 0;
+    }
+
+    .husbandry-service-selection-title.crew-hub__title {
+      font-size: 18px;
+    }
+
+    .crew-hub__header {
+      align-items: center;
+    }
+
+    .crew-hub__step {
+      gap: 6px;
+      padding: 6px 10px 8px;
+    }
+
+    .crew-hub__tiles {
+      gap: 8px;
+    }
+
+    .crew-hub-tile {
+      gap: 10px;
+      padding: 6px 10px;
+      border-radius: 10px;
+    }
+
+    .crew-hub-tile__badge {
+      width: 32px;
+      height: 32px;
+      border-radius: 9px;
+    }
+
+    .crew-hub-tile__stat strong {
+      font-size: 20px;
+    }
+
+    .crew-hub-tile__upload.crew-hub-tile__upload {
+      width: 32px;
+      height: 32px;
+      border-radius: 9px;
+    }
+
+    .crew-dropzone {
+      min-height: 52px;
+      padding: 6px 8px;
+      gap: 4px;
+    }
+
+    .crew-dropzone__icon {
+      width: 22px;
+      height: 22px;
+    }
+  }
+}
+
+// Trim the top gap under the card tabs — beats the husbandry-wide
+// `.operation-wrapper.husbandry-wrapper .husbandry-service-selection`
+// 20px padding (operations.scss), which outranked the compact 8px above.
+.operation-wrapper.husbandry-wrapper .husbandry-service-selection.crew-management-dashboard {
+  padding-top: 4px;
+}
+
+// Crew Management — icon-only back arrow left of the title (replaces the
+// "What services do you need?" text link row).
+.crew-hub .crew-hub__title-row {
+  align-items: center;
+  gap: 8px;
+}
+
+.crew-hub .crew-hub__back-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  flex-shrink: 0;
+  border: 1px solid var(--border-primary);
+  border-radius: 6px;
+  background: var(--surface-primary);
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+
+  &:hover {
+    background: $table-header-bg;
+    border-color: color-mix(in srgb, var(--text-primary) 25%, var(--border-primary));
+
+    [data-theme="dark"] & {
+      background: var(--surface-secondary);
+    }
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: $shadow-focus;
+  }
+}
+
+/* Crew Management — "Assign services" strip (shown when crew are selected
+   in the Crew Summary). Same card language as the upload flow card and the
+   table's buttons: white panel, hairline border, compact 6px-radius buttons. */
+.crew-management-dashboard .crew-mgmt-service-grid {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+  padding: 8px 12px;
+  border: 1px solid var(--border-primary);
+  border-radius: 14px;
+  background: var(--surface-primary);
+  box-shadow: var(--shadow-sm);
+}
+
+.crew-management-dashboard .crew-mgmt-service-grid__head {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-right: 6px;
+  white-space: nowrap;
+}
+
+.crew-management-dashboard .crew-mgmt-service-grid__title {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--text-primary);
+}
+
+.crew-management-dashboard .crew-mgmt-service-grid__meta {
+  font-size: 11.5px;
+  color: var(--text-muted);
+
+  strong {
+    color: var(--text-primary);
+    font-weight: 600;
+  }
+}
+
+.crew-management-dashboard .crew-mgmt-service-box {
+  gap: 8px;
+  min-height: 0;
+  max-height: none;
+  height: 34px;
+  padding: 0 12px 0 6px;
+  border-radius: 6px;
+  border: 1px solid var(--border-primary);
+  background: var(--surface-primary);
+  box-shadow: none;
+  transition: background 0.15s ease, border-color 0.15s ease;
+
+  &:hover {
+    transform: none;
+    box-shadow: none;
+    background: $table-header-bg;
+    border-color: color-mix(in srgb, var(--text-primary) 25%, var(--border-primary));
+
+    [data-theme="dark"] & {
+      background: var(--surface-secondary);
+    }
+  }
+
+  &.crew-mgmt-service-box--disabled:hover {
+    background: var(--surface-primary);
+    border-color: var(--border-primary);
+  }
+}
+
+.crew-management-dashboard .crew-mgmt-service-box-icon {
+  width: 24px;
+  height: 24px;
+  border-radius: 5px;
+
+  svg {
+    width: 14px;
+    height: 14px;
+  }
+}
+
+.crew-management-dashboard .crew-mgmt-service-box-label {
+  font-size: 12.5px;
+  font-weight: 500;
+}
