@@ -21,7 +21,6 @@ import '../../../design/scss/business-rule-card-details.scss';
 
 const OPTION_FIELD_TYPES = ['dropdown', 'radio', 'multiselect', 'checkbox'];
 const EMPTY_LIST = [];
-// Custom fields carry a coloured dot, cycled like in the other field pickers.
 // The rows the client's card shows without pressing "+", matched on the catalog's labels.
 // The Add Card form's rows the backend does not offer yet (not in get_then_action_fields) are drawn disabled.
 const CLIENT_FIELDS = [
@@ -34,7 +33,6 @@ const CLIENT_FIELDS = [
 const REQUIRED_PLACEHOLDER_FIELDS = ['Assigned Operator', 'Appointment Email', 'Appointment Received', 'Port', 'Call Type', 'Checklist', 'Service Requestor Name', 'Service Requestor Email'];
 // Disabled stand-ins, drawn with the Add Card form's own controls: label -> placeholder text.
 const SELECT_PLACEHOLDERS = {
-  Size: 'Not Set',
   Port: 'Not Set',
   'Call Type': 'Not Set',
   'Billing Entity': 'Not Set',
@@ -64,9 +62,9 @@ const labelOf = (field) => labelKey(field.field_label);
 
 // "Card details" of a create-card action: the values set on the new card and where it goes.
 // Only fields the backend offers (cardFields) are drawn, so nothing typed here is lost on save.
-function CardDetailsModal({ show, action, cardFields, titleCopied, triggerTypeId, showEmailPreview = true, onChange, onSave, onClose }) {
+function CardDetailsModal({ show, action, cardFields, titleCopied, showEmailPreview = true, onChange, onSave, onClose }) {
   const {
-    fieldDetailsByKey, getFieldDetails, customFields, getCustomFields, boardPickerWorkspaces, getBoardPickerWorkspaces, boardWorkflowsByBoard, getBoardWorkflows,
+    fieldDetailsByKey, getFieldDetails, boardPickerWorkspaces, getBoardPickerWorkspaces, boardWorkflowsByBoard, getBoardWorkflows,
   } = useBusinessRuleReducer((s) => s);
   const [editingTitle, setEditingTitle] = useState(false);
   useEffect(() => { if (!show) setEditingTitle(false); }, [show]);
@@ -95,28 +93,16 @@ function CardDetailsModal({ show, action, cardFields, titleCopied, triggerTypeId
     if (position.boardId) getBoardWorkflows(position.boardId);
   }, [show, position.boardId]);
 
-  useEffect(() => {
-    if (show) getCustomFields({ params: { trigger_type_id: triggerTypeId, board_ids: position.boardId || undefined } });
-  }, [show, position.boardId]);
-
-  // The catalog's own fields plus the board's custom fields it does not already list.
-  const allFields = [
-    ...cardFields,
-    ...customFields
-      .filter((c) => !cardFields.some((f) => String(f.custom_field_id) === String(c.custom_field_id)))
-      .map((c) => ({ ...c, regular_field_id: null, field_label: c.field_label ?? c.field_name ?? c.custom_field_name })),
-  ];
-  const detailsKey = (field) => (isCustomGenericField(field) ? `custom-${field.custom_field_id}` : `regular-${field.regular_field_id}`);
+  // Form (custom) fields are left out: a new card has no call form to hold them.
+  const allFields = cardFields.filter((f) => !isCustomGenericField(f));
 
   useEffect(() => {
     if (!show) return;
     allFields.forEach((field) => {
-      const isCustom = isCustomGenericField(field);
-      const id = isCustom ? field.custom_field_id : field.regular_field_id;
-      if (!OPTION_FIELD_TYPES.includes(field.field_type) || id == null) return;
-      if (fieldDetailsByKey[detailsKey(field)] === undefined) getFieldDetails(isCustom ? 'custom' : 'regular', id);
+      if (!OPTION_FIELD_TYPES.includes(field.field_type) || field.regular_field_id == null) return;
+      if (fieldDetailsByKey[`regular-${field.regular_field_id}`] === undefined) getFieldDetails('regular', field.regular_field_id);
     });
-  }, [show, cardFields, customFields]);
+  }, [show, cardFields]);
 
   // The title is typed in the header (saved as card_title), so it is not a row here.
   const findField = (label) => allFields.find((f) => labelOf(f) === labelKey(label));
@@ -125,8 +111,6 @@ function CardDetailsModal({ show, action, cardFields, titleCopied, triggerTypeId
   const defaults = CLIENT_FIELDS.map(findField).filter(Boolean);
   const addableFields = others.filter((f) => !defaults.includes(f));
   const added = addableFields.filter((f) => getGenericFieldKey(f) in fields);
-  const addedRegular = added.filter((f) => !isCustomGenericField(f));
-  const customRows = added.filter(isCustomGenericField);
 
   const priorityField = findField('Priority');
   const colorField = findField('Color');
@@ -182,7 +166,7 @@ function CardDetailsModal({ show, action, cardFields, titleCopied, triggerTypeId
           {AVATAR_FIELDS.includes(field.field_label) && <div className="cf-owner-avatar">{OWNER_AVATAR_FALLBACK}</div>}
           <div className="br-generic-action">
             <BusinessRuleFieldValue
-              details={fieldDetailsByKey[detailsKey(field)] ?? field}
+              details={fieldDetailsByKey[`regular-${field.regular_field_id}`] ?? field}
               value={fields[key] ?? ''}
               label={field.field_label}
               onChange={(value) => setValue(key, value)}
@@ -208,7 +192,7 @@ function CardDetailsModal({ show, action, cardFields, titleCopied, triggerTypeId
         </div>
       );
     }),
-    ...addedRegular.filter((f) => !isHeaderField(f)).map((field) => renderField(field)),
+    ...added.filter((f) => !isHeaderField(f)).map((field) => renderField(field)),
   ];
 
   return (
@@ -324,10 +308,6 @@ function CardDetailsModal({ show, action, cardFields, titleCopied, triggerTypeId
                       ))}
                     </div>
                   )}
-
-                  {customRows.length > 0 && (
-                    <div className="br-card-details-grid">{customRows.map((field) => renderField(field))}</div>
-                  )}
               </>
             </aside>
             </div>
@@ -417,7 +397,6 @@ CardDetailsModal.propTypes = {
   }).isRequired,
   cardFields: PropTypes.array.isRequired,
   titleCopied: PropTypes.bool.isRequired,
-  triggerTypeId: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
   showEmailPreview: PropTypes.bool,
   onChange: PropTypes.func.isRequired,
   onSave: PropTypes.func.isRequired,
