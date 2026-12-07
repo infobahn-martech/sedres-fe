@@ -3,6 +3,7 @@ import { collectUserRoleIdCandidates, normalizeRoleId } from './groUserRoles';
 import { isRestrictedBoardUser } from './restrictedBoardUser';
 import { isVendorRole } from './vendorDashboardRoles';
 import { ROLES } from '../constants/roles';
+import { hasFullMasterMenuAccess, hasMasterModuleAccess } from './roleMasterMenuAccess';
 
 /**
  * Single source of truth for which icons the top navbar (structure/Header) shows.
@@ -12,7 +13,8 @@ import { ROLES } from '../constants/roles';
  *   ------------------|-------------------------------------------------------------
  *   Tools             | Everyone (moves into the kanban sidebar on board routes)
  *   Search bar        | Everyone except desk roles and vendor roles (see below)
- *   Master Module     | ONLY Port Manager (1), Port Operator (2), Super Admin (7)
+ *   Master Module     | Port Manager (1), Port Operator (2), Super Admin (7), CEO (23),
+ *                     | Transport Coordinator (19) — menus per roleMasterMenuAccess.js
  *   KPI Dashboard     | Everyone except vendor roles
  *   Theme toggle      | Everyone
  *   Help              | Everyone
@@ -28,8 +30,10 @@ import { ROLES } from '../constants/roles';
  *
  *   Result per role:
  *     1, 2, 7                      -> every icon
- *     22, 23, 25, 26               -> everything except Master Module and Settings
- *     4, 5, 6, 8, 9, 10, 19, 20, 21 -> Tools, KPI, Theme, Help, Bell, Profile (no search)
+ *     23                           -> everything except Settings
+ *     22, 25, 26                   -> everything except Master Module and Settings
+ *     19                           -> Tools, Master Module, KPI, Theme, Help, Bell, Profile
+ *     4, 5, 6, 8, 9, 10, 20, 21    -> Tools, KPI, Theme, Help, Bell, Profile (no search)
  *     15, 16, 17, 18               -> Tools, Theme, Help, Bell, Profile (no search, no KPI)
  */
 
@@ -73,7 +77,8 @@ export function getNavbarAccess({ user, pathname = '', activePortal = null }) {
   return {
     showTools: Boolean(activePortal) || !isKanbanBoardRoute,
     showSearch: !restricted && !vendor,
-    showMasterModule: fullAccess,
+    // Vendor roles with a master config (15, 16) keep reaching it via their dashboard, not the icon.
+    showMasterModule: hasFullMasterMenuAccess(user) || (hasMasterModuleAccess(user) && !vendor),
     showKpiDashboard: !vendor,
     showThemeToggle: true,
     showHelp: true,

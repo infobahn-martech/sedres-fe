@@ -4,14 +4,32 @@ import { collectUserRoleIdCandidates, normalizeRoleId } from './groUserRoles';
 import { ROUTE_PATHS } from '../../router/paths';
 
 /**
- * Master Module access for roles that are otherwise limited (e.g. Sedres desk
- * roles in restrictedBoardUser.js). A role listed here gets the Master Module
- * header icon, sees ONLY these sidebar menus, and may open their routes.
- * Roles not listed keep their existing behaviour.
+ * Single source of truth for Master Module sidebar menus per role.
+ * Role ids come from shared/constants/roles.js.
+ *
+ *   Role                                   | Master Module menus
+ *   ---------------------------------------|-----------------------------------------------
+ *   Port Manager 1, Port Operator 2,       | Every menu (except the role-only menus below)
+ *   Super Admin 7, CEO 23                  |
+ *   Transport Coordinator 19               | Dashboard; Transport Management (all submenus);
+ *                                          | Settings > My Accounts, Logout
+ *   Inhouse Driver 15                      | Dashboard, Trip Management, Settings
+ *   Transport Company 16                   | Dashboard, Order/Invoice Management, Settings
+ *   Every other role                       | None
  *
  * Menu and submenu names must match the `menu` labels in structure/SideNav.
  * `true` shows the whole menu; an array shows only those submenus.
  */
+
+/** Roles that see every Master Module menu. */
+export const MASTER_FULL_ACCESS_ROLE_IDS = new Set([
+  ROLES.PORT_MANAGER,
+  ROLES.PORT_OPERATOR,
+  ROLES.SUPER_ADMIN,
+  ROLES.CEO,
+]);
+
+/** Roles limited to specific Master Module menus. */
 export const ROLE_MASTER_MENUS = {
   [ROLES.TRANSPORT_COORDINATOR]: {
     Dashboard: true,
@@ -31,58 +49,79 @@ export const ROLE_MASTER_MENUS = {
   },
 };
 
-/** Menus that exist only for roles that list them above — hidden from every other role. */
+/** Menus that exist only for roles that list them above — hidden from full-access roles too. */
 const ROLE_ONLY_MASTER_MENUS = new Set(['Trip Management', 'Order Management', 'Invoice Management']);
 
-/** Routes behind each master menu — keep in sync with the SideNav menu entries. */
+/**
+ * Routes behind each master menu that limited roles may open — keep in sync with SideNav.
+ * A menu maps to a path list, or to { submenu: path } when submenus can be granted individually.
+ */
 const MASTER_MENU_PATHS = {
   Dashboard: [ROUTE_PATHS.DASHBOARD],
-  'Transport Management': [
-    '/driver-management',
-    '/vehicle-management',
-    '/driver-vehicle-mapping',
-    '/transport-company',
-    '/rules-audit',
-  ],
+  'Transport Management': {
+    'Driver Management': '/driver-management',
+    'Vehicle Management': '/vehicle-management',
+    'Driver Vehicle Mapping': '/driver-vehicle-mapping',
+    'Transport Company': '/transport-company',
+    'Rules & audit': '/rules-audit',
+  },
   'Trip Management': ['/trip-management'],
   'Order Management': ['/order-management'],
   'Invoice Management': ['/invoice-management'],
 };
 
-function getAllowedMenus(user) {
+function getUserRoleIds(user) {
   const candidates = collectUserRoleIdCandidates(user);
   const storedRole = normalizeRoleId(getStoredRoleId());
   if (storedRole) candidates.push(storedRole);
+  return candidates;
+}
 
-  const roleId = candidates.find((id) => ROLE_MASTER_MENUS[id]);
+/** True for Port Manager, Port Operator, Super Admin and CEO. */
+export function hasFullMasterMenuAccess(user) {
+  return getUserRoleIds(user).some((id) => MASTER_FULL_ACCESS_ROLE_IDS.has(String(id)));
+}
+
+function getAllowedMenus(user) {
+  const roleId = getUserRoleIds(user).find((id) => ROLE_MASTER_MENUS[id]);
   return roleId ? ROLE_MASTER_MENUS[roleId] : null;
 }
 
-/** True when the user's role has a Master Module menu config. */
+/** True when the user's role has a limited Master Module menu config. */
 export function hasMasterModuleAccess(user) {
   return getAllowedMenus(user) !== null;
 }
 
-/** True when the menu should render; roles without a config see every menu except role-only ones. */
+/** True when the menu should render in the Master Module sidebar. */
 export function isMasterMenuAllowed(user, menuName) {
+  if (hasFullMasterMenuAccess(user)) return !ROLE_ONLY_MASTER_MENUS.has(menuName);
   const allowedMenus = getAllowedMenus(user);
-  if (!allowedMenus) return !ROLE_ONLY_MASTER_MENUS.has(menuName);
-  return Boolean(allowedMenus[menuName]);
+  return Boolean(allowedMenus?.[menuName]);
 }
 
 /** Submenus of `menuName` the role may see; unchanged when the role/menu isn't limited. */
 export function filterMasterSubMenus(user, menuName, subMenus) {
+  if (hasFullMasterMenuAccess(user)) return subMenus;
   const allowedSubMenus = getAllowedMenus(user)?.[menuName];
   if (!Array.isArray(allowedSubMenus) || !subMenus) return subMenus;
   return subMenus.filter((subMenu) => allowedSubMenus.includes(subMenu.menu));
 }
 
-/** True when the path belongs to one of the role's configured master menus. */
+/** Paths a limited role may open for one of its configured menus. */
+function getAllowedMenuPaths(menuName, allowed) {
+  const paths = MASTER_MENU_PATHS[menuName];
+  if (!paths) return [];
+  if (Array.isArray(paths)) return paths;
+  const subMenuNames = Array.isArray(allowed) ? allowed : Object.keys(paths);
+  return subMenuNames.map((name) => paths[name]).filter(Boolean);
+}
+
+/** True when the path belongs to one of the limited role's configured master menus/submenus. */
 export function isMasterMenuPathAllowed(user, pathname) {
   const allowedMenus = getAllowedMenus(user);
   if (!allowedMenus || !pathname) return false;
-  return Object.keys(allowedMenus).some((menuName) =>
-    (MASTER_MENU_PATHS[menuName] || []).some(
+  return Object.entries(allowedMenus).some(([menuName, allowed]) =>
+    getAllowedMenuPaths(menuName, allowed).some(
       (path) => pathname === path || pathname.startsWith(`${path}/`)
     )
   );
