@@ -8183,6 +8183,7 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
                                 || action.label || action.relationType,
                             }}
                             catalog={createCardCatalog}
+                            templateSelectable
                             defaultBoardId={boardConditionRows.find((row) => row.boardId)?.boardId}
                             onChange={(next) => setCreateCardActions((prev) => prev.map((a) => (a.id === action.id ? { ...next, label: a.label } : a)))}
                             onRemove={() => setCreateCardActions((prev) => prev.filter((a) => a.id !== action.id))}
