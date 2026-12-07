@@ -6297,6 +6297,20 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
     });
   }, [fieldDetailsByKey, conditions]);
 
+  // An edit save before the rule, its trigger config and its filters' field details have loaded
+  // would send filters without operators and no actions, wiping them on the rule.
+  const isFormLoading = isEditMode && (
+    isEditDataLoading
+    || isLoadingTriggerConfig
+    || !triggerConfig
+    || conditions.some((cond) => {
+      const details = fieldDetailsByKey[`${cond.fieldType}-${cond.fieldId}`];
+      return cond.fieldType && cond.fieldId != null && (details === undefined
+        || (!cond.operatorId && getConditionOperators(details, cond.desiredOperatorLabel).length > 0));
+    })
+    || (isWhenDeadlineTrigger && whenDeadlineField && fieldDetailsByKey[whenDeadlineField.key] === undefined)
+  );
+
   if (isEditMode && show && isEditDataLoading) {
     return (
       <Modal
@@ -6328,6 +6342,7 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
   if (!rule) return null;
 
   const handleSave = () => {
+    if (isFormLoading) return;
     const formState = {
       triggerRuleId: rule.id,
       name: name.trim(),
@@ -10099,7 +10114,7 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
               type="button"
               className="business-rule-form-save-btn"
               onClick={handleSave}
-              disabled={isSaving}
+              disabled={isSaving || isFormLoading}
             >
               {isSaving ? 'Saving...' : 'Save'}
             </button>
