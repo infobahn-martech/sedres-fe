@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
-import { FiX, FiPlus, FiMoreVertical, FiSearch } from 'react-icons/fi';
+import { FiX, FiPlus, FiMoreVertical, FiSearch, FiLock } from 'react-icons/fi';
 import { Modal } from 'react-bootstrap';
 import PropTypes from 'prop-types';
 import NewCustomFieldModal from './NewCustomFieldModal';
@@ -13,6 +13,9 @@ const ACTION_MENU_GAP = 4;
 const ACTION_MENU_MIN_HEIGHT = 110;
 const ACTION_MENU_PORTAL_Z = 10700;
 const PER_PAGE = 10;
+const DEFAULT_ROW_COLOR = '#ffffff';
+
+const isFlagTrue = (v) => v === true || v === 1 || v === '1';
 
 function computeActionMenuPlacement(rect) {
   const spaceBelow = window.innerHeight - rect.bottom - ACTION_MENU_GAP;
@@ -25,21 +28,36 @@ function computeActionMenuPlacement(rect) {
   };
 }
 
-// Create is wired to custom_field/save. TODO: list/update/delete still live in
-// local state until the backend exposes those endpoints.
+const scopeLabel = (field) =>
+  [field.call_type, field.port, field.billing_entity].filter(Boolean).join(' Â· ') || 'All';
+
 const CustomFieldsModal = ({ show, onClose }) => {
+  const customFields = useCustomFieldReducer((s) => s.customFields);
+  const isLoadingCustomFields = useCustomFieldReducer((s) => s.isLoadingCustomFields);
+  const isDeletingCustomField = useCustomFieldReducer((s) => s.isDeletingCustomField);
+  const getCustomFields = useCustomFieldReducer((s) => s.getCustomFields);
+  const getCustomFieldById = useCustomFieldReducer((s) => s.getCustomFieldById);
   const saveCustomField = useCustomFieldReducer((s) => s.saveCustomField);
-  const [fields, setFields] = useState([]);
+  const deleteCustomField = useCustomFieldReducer((s) => s.deleteCustomField);
+
   const [searchValue, setSearchValue] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const [showFormModal, setShowFormModal] = useState(false);
   const [editingField, setEditingField] = useState(null);
+  const [loadingEditId, setLoadingEditId] = useState(null);
 
   const [openActionMenuId, setOpenActionMenuId] = useState(null);
   const [actionMenuPlacement, setActionMenuPlacement] = useState({ top: 0, right: 0 });
   const actionMenuPortalRef = useRef(null);
 
   const [deleteTarget, setDeleteTarget] = useState(null);
+
+  const fields = useMemo(() => customFields ?? [], [customFields]);
+
+  // Refresh on every open so the list reflects changes made elsewhere.
+  useEffect(() => {
+    if (show) getCustomFields();
+  }, [show, getCustomFields]);
 
   useEffect(() => {
     if (!show) {
@@ -64,12 +82,20 @@ const CustomFieldsModal = ({ show, onClose }) => {
     const q = searchValue.trim().toLowerCase();
     if (!q) return fields;
     return fields.filter(
-      (f) => f.name.toLowerCase().includes(q) || f.type.toLowerCase().includes(q)
+      (f) =>
+        String(f.field_label ?? '').toLowerCase().includes(q) ||
+        String(f.type_label ?? f.type_key ?? '').toLowerCase().includes(q)
     );
   }, [fields, searchValue]);
 
+  // Keep the page in range when the list shrinks (search, delete, refresh).
+  const totalPages = Math.max(1, Math.ceil(filteredFields.length / PER_PAGE));
+  useEffect(() => {
+    if (currentPage > totalPages) setCurrentPage(totalPages);
+  }, [currentPage, totalPages]);
+
   const pageFields = filteredFields.slice((currentPage - 1) * PER_PAGE, currentPage * PER_PAGE);
-  const hasNextPage = currentPage * PER_PAGE < filteredFields.length;
+  const hasNextPage = currentPage < totalPages;
 
   const handleActionMenuToggle = (fieldId, event) => {
     event.stopPropagation();
@@ -87,10 +113,16 @@ const CustomFieldsModal = ({ show, onClose }) => {
     setShowFormModal(true);
   };
 
-  const handleEdit = (field) => {
-    setEditingField(field);
-    setShowFormModal(true);
+  // Edit opens with the full detail from custom_field/{id}, not the list row.
+  const handleEdit = async (field) => {
+    if (loadingEditId != null) return;
     setOpenActionMenuId(null);
+    setLoadingEditId(field.custom_field_id);
+    const detail = await getCustomFieldById(field.custom_field_id);
+    setLoadingEditId(null);
+    if (!detail) return;
+    setEditingField(detail);
+    setShowFormModal(true);
   };
 
   const handleDelete = (field) => {
@@ -98,10 +130,12 @@ const CustomFieldsModal = ({ show, onClose }) => {
     setDeleteTarget(field);
   };
 
-  const handleConfirmDelete = () => {
-    if (!deleteTarget) return;
-    setFields((prev) => prev.filter((f) => f.id !== deleteTarget.id));
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget || isDeletingCustomField) return;
+    const ok = await deleteCustomField(deleteTarget.custom_field_id);
+    if (!ok) return;
     setDeleteTarget(null);
+    getCustomFields();
   };
 
   const closeFormModal = () => {
@@ -109,22 +143,24 @@ const CustomFieldsModal = ({ show, onClose }) => {
     setEditingField(null);
   };
 
-  const handleFormSave = async ({ mode, id, payload, typeLabel, color_code }) => {
-    const row = { ...payload, name: payload.field_label, type: typeLabel, color_code };
-    if (mode === 'create') {
-      const response = await saveCustomField(payload);
-      // Throwing keeps the form open; the reducer has already shown the error.
-      if (!response) throw new Error('Failed to save custom field');
-      const savedId = response?.data?.custom_field_id ?? `cf-${Date.now()}`;
-      setFields((prev) => [...prev, { ...row, id: savedId }]);
-    } else {
-      // TODO: no update endpoint yet — edits stay local until one is provided.
-      setFields((prev) => prev.map((f) => (f.id === id ? { ...f, ...row } : f)));
-    }
+  const handleFormSave = async (payload) => {
+    const response = await saveCustomField(payload);
+    // Throwing keeps the form open; the reducer has already shown the error.
+    if (!response) throw new Error('Failed to save custom field');
+    getCustomFields();
   };
 
   const activeField =
-    openActionMenuId !== null ? fields.find((f) => String(f.id) === openActionMenuId) : null;
+    openActionMenuId !== null ? fields.find((f) => String(f.custom_field_id) === openActionMenuId) : null;
+
+  const deleteText = (() => {
+    if (!deleteTarget) return '';
+    const count = Number(deleteTarget.template_count ?? 0);
+    const usage = count > 0 ? ` It is used in ${count} template${count === 1 ? '' : 's'}.` : '';
+    return `Delete custom field â€œ${deleteTarget.field_label}â€?${usage} This cannot be undone.`;
+  })();
+
+  const isInitialLoad = isLoadingCustomFields && customFields == null;
 
   return (
     <>
@@ -191,46 +227,84 @@ const CustomFieldsModal = ({ show, onClose }) => {
                     <th>
                       <div className="blockers-th-content"><span>Type</span></div>
                     </th>
+                    <th>
+                      <div className="blockers-th-content"><span>Scope</span></div>
+                    </th>
+                    <th style={{ width: '120px' }}>
+                      <div className="blockers-th-content"><span>Templates</span></div>
+                    </th>
                     <th style={{ width: '40px' }}>
                       <span>Action</span>
                     </th>
                   </tr>
                 </thead>
                 <tbody>
-                  {pageFields.length === 0 ? (
+                  {isInitialLoad ? (
                     <tr>
-                      <td colSpan="4" style={{ textAlign: 'center', padding: '40px', color: '#999' }}>
+                      <td colSpan="6" style={{ textAlign: 'center', padding: '40px', color: '#999' }}>
+                        Loading custom fields...
+                      </td>
+                    </tr>
+                  ) : pageFields.length === 0 ? (
+                    <tr>
+                      <td colSpan="6" style={{ textAlign: 'center', padding: '40px', color: '#999' }}>
                         No custom fields found
                       </td>
                     </tr>
                   ) : (
-                    pageFields.map((field) => (
-                      <tr key={field.id}>
-                        <td>
-                          <div
-                            className="tags-modal-tag-color-swatch"
-                            style={{ backgroundColor: field.color_code }}
-                            aria-hidden
-                          />
-                        </td>
-                        <td>
-                          <span className="blockers-label-text">{field.name}</span>
-                        </td>
-                        <td>
-                          <span className="blockers-board-badge">{field.type}</span>
-                        </td>
-                        <td>
-                          <button
-                            type="button"
-                            className="blockers-kebab-btn"
-                            aria-label="Action"
-                            onClick={(e) => handleActionMenuToggle(field.id, e)}
-                          >
-                            <FiMoreVertical size={18} />
-                          </button>
-                        </td>
-                      </tr>
-                    ))
+                    pageFields.map((field) => {
+                      const isLocked = isFlagTrue(field.is_locked);
+                      return (
+                        <tr key={field.custom_field_id}>
+                          <td>
+                            <div
+                              className="tags-modal-tag-color-swatch"
+                              style={{ backgroundColor: field.color_code || DEFAULT_ROW_COLOR }}
+                              aria-hidden
+                            />
+                          </td>
+                          <td>
+                            <span className="blockers-label-text">{field.field_label}</span>
+                            {field.description && (
+                              <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
+                                {field.description}
+                              </div>
+                            )}
+                          </td>
+                          <td>
+                            <span className="blockers-board-badge">{field.type_label ?? field.type_key}</span>
+                          </td>
+                          <td>
+                            <span className="blockers-label-text">{scopeLabel(field)}</span>
+                          </td>
+                          <td>
+                            <span className="blockers-label-text">{Number(field.template_count ?? 0)}</span>
+                          </td>
+                          <td>
+                            {isLocked ? (
+                              <span
+                                className="blockers-kebab-btn"
+                                title="System field â€” can't be edited or deleted"
+                                aria-label="Locked"
+                                style={{ cursor: 'default', opacity: 0.6 }}
+                              >
+                                <FiLock size={16} />
+                              </span>
+                            ) : (
+                              <button
+                                type="button"
+                                className="blockers-kebab-btn"
+                                aria-label="Action"
+                                disabled={loadingEditId === field.custom_field_id}
+                                onClick={(e) => handleActionMenuToggle(field.custom_field_id, e)}
+                              >
+                                <FiMoreVertical size={18} />
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })
                   )}
                 </tbody>
               </table>
@@ -279,6 +353,7 @@ const CustomFieldsModal = ({ show, onClose }) => {
                 type="button"
                 className="blockers-action-menu-item"
                 onClick={() => handleEdit(activeField)}
+                disabled={loadingEditId != null}
               >
                 Edit
               </button>
@@ -304,9 +379,12 @@ const CustomFieldsModal = ({ show, onClose }) => {
       {!!deleteTarget && (
         <DeleteConfirmationModal
           show={!!deleteTarget}
-          onCancel={() => setDeleteTarget(null)}
+          onCancel={() => {
+            if (!isDeletingCustomField) setDeleteTarget(null);
+          }}
           onConfirm={handleConfirmDelete}
-          deleteText={`Delete custom field “${deleteTarget.name}”? This cannot be undone.`}
+          isLoading={isDeletingCustomField}
+          deleteText={deleteText}
           className="blockers-confirm-modal"
           backdropClassName="blockers-confirm-modal-backdrop"
         />
