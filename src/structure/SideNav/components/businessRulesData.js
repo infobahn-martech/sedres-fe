@@ -170,6 +170,7 @@ export const UPDATE_ACTION_OPTIONS = [
   { key: 'add_co_owners', label: 'Add co-owners', field: 'Co-owners' },
   { key: 'add_stickers', label: 'Add stickers', field: 'Stickers' },
   { key: 'add_watcher', label: 'Add watcher', field: 'Watcher' },
+  { key: 'blink_card', label: 'Blink card', field: 'Blink card' },
   { key: 'remove_co_owners', label: 'Remove co-owners', field: 'Co-owners' },
   { key: 'remove_milestones', label: 'Remove milestones', field: 'Milestones' },
   { key: 'remove_stickers', label: 'Remove stickers', field: 'Stickers' },
@@ -185,4 +186,6 @@ export const UPDATE_ACTION_OPTIONS = [
   { key: 'set_title', label: 'Set title', field: 'Title' },
   { key: 'set_type', label: 'Set type', field: 'Type' },
   { key: 'unblock_card', label: 'Unblock card', field: 'Card' },
+  // Kept after unblock_card: both use field 'Card', and old saved data matches the first one.
+  { key: 'stop_blinking', label: 'Stop blinking', field: 'Card' },
 ];

@@ -1166,7 +1166,7 @@ function CardItem({
            unchanged; click / Enter opens the same card form. Hover text comes from the board-level
            shared tooltip (MINIMAL_CARD_TOOLTIP_ID) instead of one Tooltip per card. */
         <div
-          className={`kanban-card kanban-card--minimal ${snapshot.isDragging ? "dragging" : ""} ${card.priority ? "priority-blink" : ""} ${isSelectedForAction ? "kanban-card--selected-for-action" : ""} ${isSignatureMissing ? "kanban-card--signature-missing" : ""} ${checklistRejectedClass}`}
+          className={`kanban-card kanban-card--minimal ${snapshot.isDragging ? "dragging" : ""} ${card.priority ? "priority-blink" : ""} ${isSelectedForAction ? "kanban-card--selected-for-action" : ""} ${isSignatureMissing ? "kanban-card--signature-missing" : ""} ${checklistRejectedClass} ${card.blinkColor ? "kanban-card--rule-blink" : ""}`}
           ref={provided.innerRef}
           {...(KANBAN_DND_DISABLED ? {} : provided.draggableProps)}
           {...(KANBAN_DND_DISABLED ? {} : provided.dragHandleProps)}
@@ -1187,6 +1187,7 @@ function CardItem({
           style={{
             ...(KANBAN_DND_DISABLED ? {} : provided.draggableProps.style),
             "--card-color": cardColor,
+            "--rule-blink-color": card.blinkColor ?? undefined,
           }}
         >
           {hasText(card.blockerIcon) ? (
@@ -1200,7 +1201,7 @@ function CardItem({
         </div>
       ) : (
         <div
-          className={`kanban-card kanban-card--level-${viewLevel} ${isApiCard ? "kanban-card--api" : ""} ${snapshot.isDragging ? "dragging" : ""} ${card.priority ? "priority-blink" : ""} ${isShrunk ? "card-shrunk" : ""} ${isDarkMode ? "kanban-card-dark" : ""} ${fixedBoardSizeStyle ? "kanban-card--fixed-board" : ""} ${isSelectedForAction ? "kanban-card--selected-for-action" : ""} ${isSignatureMissing ? "kanban-card--signature-missing" : ""} ${checklistRejectedClass}`}
+          className={`kanban-card kanban-card--level-${viewLevel} ${isApiCard ? "kanban-card--api" : ""} ${snapshot.isDragging ? "dragging" : ""} ${card.priority ? "priority-blink" : ""} ${isShrunk ? "card-shrunk" : ""} ${isDarkMode ? "kanban-card-dark" : ""} ${fixedBoardSizeStyle ? "kanban-card--fixed-board" : ""} ${isSelectedForAction ? "kanban-card--selected-for-action" : ""} ${isSignatureMissing ? "kanban-card--signature-missing" : ""} ${checklistRejectedClass} ${card.blinkColor ? "kanban-card--rule-blink" : ""}`}
           title={signatureTooltip}
           ref={provided.innerRef}
           {...(KANBAN_DND_DISABLED ? {} : provided.draggableProps)}
@@ -1214,6 +1215,7 @@ function CardItem({
             ...fixedBoardSizeStyle,
             ...(KANBAN_DND_DISABLED ? {} : provided.draggableProps.style),
             "--card-color": cardColor,
+            "--rule-blink-color": card.blinkColor ?? undefined,
           }}
         >
           {!isCompactView && (canSelectForAction ||

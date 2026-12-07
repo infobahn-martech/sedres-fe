@@ -333,6 +333,20 @@ const buildThenActions = (formState, ctx) => {
       thenActions.push(withThenActionId({ action_type_id: updateActionTypeId ?? action.actionTypeId ?? null, properties }, action));
       return;
     }
+    // Blink rows use the option's key; the until id is a property value, not the row's custom_field_id.
+    if (action.key === 'blink_card' || action.key === 'stop_blinking') {
+      const rows = [['field_key', action.key]];
+      if (action.key === 'blink_card') {
+        rows.push(
+          ['field_value', action.value ?? ''],
+          action.untilCustomFieldId ? ['until_custom_field_id', String(action.untilCustomFieldId)] : ['until_field', action.untilField ?? ''],
+          ['until_mode', action.untilMode],
+        );
+      }
+      const properties = rows.map(([property_key, property_value]) => ({ property_key, property_value, property_value_type: 'string' }));
+      thenActions.push(withThenActionId({ action_type_id: updateActionTypeId ?? action.actionTypeId ?? null, properties }, action));
+      return;
+    }
     const fieldValue = Array.isArray(action.values)
       ? action.values.map((v) => v.userId ?? v.stickerId).filter(Boolean).join(', ')
       : Array.isArray(action.tagIds)

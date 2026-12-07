@@ -410,8 +410,17 @@ const PROPERTY_DOT_COLORS = [...PRIMARY_PRESET_COLORS, ...SECONDARY_PRESET_COLOR
 const getFieldLabel = (field) =>
   field.field_label ?? field.unit_label ?? field.field_name ?? field.custom_field_name ?? field.unit_name ?? '';
 
-const getCustomPillLabel = (field) =>
-  (field.template_name ? `${getFieldLabel(field)} (${field.template_name})` : getFieldLabel(field));
+const getCustomPillLabel = (field) => {
+  if (field.templates?.length > 1) return `${getFieldLabel(field)} · ${field.templates.length} templates`;
+  const templateName = field.templates?.[0]?.template_name ?? field.template_name;
+  return templateName ? `${getFieldLabel(field)} (${templateName})` : getFieldLabel(field);
+};
+
+const getTemplateNames = (field) => field.templates?.map((t) => t.template_name).join(', ');
+
+// A library field is listed once, so a saved id can be another template's id of the same field.
+const isSameCustomField = (field, id) =>
+  [field.custom_field_id, ...(field.templates ?? []).map((t) => t.custom_field_id)].some((x) => String(x) === String(id));
 
 const getPropertyDotColor = (idx) => PROPERTY_DOT_COLORS[idx % PROPERTY_DOT_COLORS.length];
 
@@ -593,7 +602,7 @@ function OwnerInfoTooltip({ user }) {
   );
 }
 
-function PropertyPill({ pillKey, label, selected, dotColor, disabled, onClick }) {
+function PropertyPill({ pillKey, label, title, selected, dotColor, disabled, onClick }) {
   return (
     <button
       type="button"
@@ -601,6 +610,7 @@ function PropertyPill({ pillKey, label, selected, dotColor, disabled, onClick })
       className={`br-property-pill${selected ? ' br-property-pill--selected' : ''}${disabled ? ' br-property-pill--disabled' : ''}`}
       onClick={disabled ? undefined : onClick}
       disabled={disabled}
+      title={title}
     >
       {dotColor && <span className="br-property-pill-dot" style={{ backgroundColor: dotColor }} aria-hidden />}
       {label}
@@ -914,8 +924,9 @@ function CardPropertyMatchModal({ show, onClose, onSelect, existingFieldLabels, 
                             key={key}
                             pillKey={key}
                             label={getCustomPillLabel(field)}
+                            title={getTemplateNames(field)}
                             selected={selectedCustomFields.some((item) => item.key === key)}
-                            dotColor={getPropertyDotColor(idx)}
+                            dotColor={field.color_code || getPropertyDotColor(idx)}
                             disabled={isFieldUsed(field)}
                             onClick={() => handleToggleCustomField(field, key)}
                           />
@@ -1806,8 +1817,9 @@ function RefineUpdateCriteriaModal({ show, onClose, onSelect, existingFieldLabel
                           key={key}
                           pillKey={key}
                           label={getCustomPillLabel(field)}
+                          title={getTemplateNames(field)}
                           selected={selectedCustomFields.some((item) => item.key === key)}
-                          dotColor={getPropertyDotColor(idx)}
+                          dotColor={field.color_code || getPropertyDotColor(idx)}
                           disabled={isFieldUsed(field)}
                           onClick={() => handlePickCustom(field, idx)}
                         />
@@ -2116,9 +2128,10 @@ function CustomFieldPickerModal({ show, onClose, onApply, triggerTypeId }) {
                         <PropertyPill
                           key={key}
                           pillKey={key}
-                          label={getFieldLabel(field)}
+                          label={getCustomPillLabel(field)}
+                          title={getTemplateNames(field)}
                           selected={selectedFieldKeys.includes(key)}
-                          dotColor={getPropertyDotColor(idx)}
+                          dotColor={field.color_code || getPropertyDotColor(idx)}
                           onClick={() => handleToggleField(key)}
                         />
                       );
@@ -2452,9 +2465,10 @@ function CardFieldPickerModal({ show, onClose, onApply, triggerTypeId, actionTyp
                         <PropertyPill
                           key={key}
                           pillKey={key}
-                          label={getFieldLabel(field)}
+                          label={getCustomPillLabel(field)}
+                          title={getTemplateNames(field)}
                           selected={selectedKeys.includes(key)}
-                          dotColor={getPropertyDotColor(idx)}
+                          dotColor={field.color_code || getPropertyDotColor(idx)}
                           onClick={() => handleToggleKey(key)}
                         />
                       );
@@ -5259,6 +5273,18 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
     const choiceKey = STICKER_UPDATE_KEYS.includes(actionKey) ? 'add_stickers' : actionKey;
     return updateCardCatalog?.regularFields?.find((f) => f.field_key === choiceKey)?.regular_field_id;
   };
+  const blinkCustomFields = useBusinessRuleReducer((state) => state.blinkCustomFields);
+  const getBlinkCustomFields = useBusinessRuleReducer((state) => state.getBlinkCustomFields);
+  const hasBlinkAction = updateActions.some((a) => a.key === 'blink_card');
+  const blinkFieldId = getUpdateFieldId('blink_card');
+  const blinkUntil = fieldDetailsByKey[`regular-${blinkFieldId}`]?.blink_until;
+  const isBlinkIncomplete = updateActions.some((a) => a.key === 'blink_card' && (!a.value || !(a.untilField || a.untilCustomFieldId)));
+  useEffect(() => {
+    if (show && hasBlinkAction) getBlinkCustomFields(rule?.id);
+  }, [show, hasBlinkAction, rule?.id]);
+  useEffect(() => {
+    if (hasBlinkAction && blinkFieldId != null) getFieldDetails('regular', blinkFieldId);
+  }, [hasBlinkAction, blinkFieldId]);
   const boardChoiceFieldIds = updateActions
     .filter((a) => [...STICKER_UPDATE_KEYS, ...BLOCKER_UPDATE_KEYS, ...TYPE_UPDATE_KEYS, 'set_tags'].includes(a.key))
     .map((a) => getUpdateFieldId(a.key))
@@ -5510,7 +5536,7 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
   const resolveEditFieldLabel = (fieldType, fieldId) => {
     if (fieldId == null) return '';
     if (fieldType === 'custom') {
-      const match = editModeCustomFields.find((f) => String(f.custom_field_id) === String(fieldId));
+      const match = editModeCustomFields.find((f) => isSameCustomField(f, fieldId));
       return match ? getFieldLabel(match) : `Custom field #${fieldId}`;
     }
     // WHEN-only fields (Comments, Assignees ...) are listed by get_fields?list=when alone.
@@ -5821,6 +5847,13 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
                       nonWorkingDays: String(propVal(action, 'non_working_days') ?? '').split(',').map((v) => v.trim()).filter(Boolean),
                     }
                     : { value: fieldValue ?? '' }),
+            ...(matchedOption?.key === 'blink_card'
+              ? {
+                untilField: propVal(action, 'until_field') ?? '',
+                untilCustomFieldId: propVal(action, 'until_custom_field_id') ?? '',
+                untilMode: propVal(action, 'until_mode') || 'updated',
+              }
+              : {}),
           });
         });
         return;
@@ -6934,7 +6967,7 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
     } else {
       setUpdateActions((prev) => [
         ...prev,
-        { id, category: 'action', key: item.key, label: item.label, field: item.field },
+        { id, category: 'action', key: item.key, label: item.label, field: item.field, ...(item.key === 'blink_card' ? { untilMode: 'updated' } : {}) },
       ]);
     }
   };
@@ -8731,7 +8764,11 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
                           </div>
                         );
                       }
-                      if (action.key === 'set_color') {
+                      if (action.key === 'set_color' || action.key === 'blink_card') {
+                        const isBlink = action.key === 'blink_card';
+                        const savedUntilCustom = action.untilCustomFieldId
+                          ? blinkCustomFields.find((f) => isSameCustomField(f, action.untilCustomFieldId))
+                          : null;
                         const isColorOpen = openUpdateColorActionId === action.id;
                         return (
                           <div key={action.id} className="br-link-card">
@@ -8743,7 +8780,7 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
                             >
                               <FiX size={14} />
                             </button>
-                            <span className="br-sticker-action-label">{action.label} to</span>
+                            <span className="br-sticker-action-label">{isBlink ? action.label : `${action.label} to`}</span>
                             <div className="board-minimap-picker-wrap br-color-condition-wrap">
                               <button
                                 type="button"
@@ -8776,6 +8813,45 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
                                 </div>
                               )}
                             </div>
+                            {isBlink && (
+                              <>
+                                <span className="br-sticker-action-label">until</span>
+                                <select
+                                  className="br-update-action-value-input"
+                                  aria-label="Until field"
+                                  value={action.untilCustomFieldId
+                                    ? `custom:${savedUntilCustom?.custom_field_id ?? action.untilCustomFieldId}`
+                                    : action.untilField ? `regular:${action.untilField}` : ''}
+                                  onChange={(e) => {
+                                    const [type, id = ''] = e.target.value.split(':');
+                                    handleSetUpdateActionField(action.id, 'untilField', type === 'regular' ? id : '');
+                                    handleSetUpdateActionField(action.id, 'untilCustomFieldId', type === 'custom' ? id : '');
+                                  }}
+                                >
+                                  <option value="">Select field</option>
+                                  <optgroup label="Card fields">
+                                    {(blinkUntil?.regular_fields ?? []).map((f) => (
+                                      <option key={f.field_key} value={`regular:${f.field_key}`}>{f.field_label}</option>
+                                    ))}
+                                  </optgroup>
+                                  <optgroup label="Custom fields">
+                                    {blinkCustomFields.map((f) => (
+                                      <option key={f.custom_field_id} value={`custom:${f.custom_field_id}`} title={getTemplateNames(f)}>{getCustomPillLabel(f)}</option>
+                                    ))}
+                                  </optgroup>
+                                </select>
+                                <select
+                                  className="br-update-action-value-input"
+                                  aria-label="Until how"
+                                  value={action.untilMode}
+                                  onChange={(e) => handleSetUpdateActionField(action.id, 'untilMode', e.target.value)}
+                                >
+                                  {(blinkUntil?.modes ?? []).map((m) => (
+                                    <option key={m.value} value={m.value}>{m.label}</option>
+                                  ))}
+                                </select>
+                              </>
+                            )}
                           </div>
                         );
                       }
@@ -9428,7 +9504,7 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
                       // with no dedicated picker — same vertical card as
                       // every other special-cased action above, just a plain text value.
                       const isSetPhrase = action.category === 'custom' || action.key.startsWith('set_');
-                      const hasValueControl = action.key !== 'unblock_card';
+                      const hasValueControl = action.key !== 'unblock_card' && action.key !== 'stop_blinking';
                       return (
                         <div key={action.id} className="br-link-card">
                           <button
@@ -9893,7 +9969,7 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
               type="button"
               className="business-rule-form-save-btn"
               onClick={handleSave}
-              disabled={isSaving || isFormLoading}
+              disabled={isSaving || isFormLoading || isBlinkIncomplete}
             >
               {isSaving ? 'Saving...' : 'Save'}
             </button>
