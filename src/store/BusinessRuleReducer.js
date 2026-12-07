@@ -181,6 +181,7 @@ const useBusinessRuleReducer = create((set, get) => ({
                         timeUnits: data?.data?.time_units ?? [],
                         cardFields: data?.data?.card_fields ?? [],
                         copyFields: data?.data?.copy_fields ?? [],
+                        formTemplates: data?.data?.form_templates ?? [],
                     },
                 },
             }));

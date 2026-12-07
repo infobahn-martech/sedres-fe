@@ -336,26 +336,38 @@ export const makeCreateCardAction = (relationType, label) => ({
   fields: {},
   copyKeys: [],
   copyCustomKeys: [],
+  templateId: '',
+  templateName: '',
 });
 
-export const buildCreateCardThenActions = (actionTypeId, createCardActions) =>
+// card_fields and copy_fields name a field with different keys (owner_id / owner), so labels are matched too.
+export const isCopiedCardField = (field, copyFields, copyKeys) => {
+  const label = (f) => String(f.field_label ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  return copyFields.some((c) => copyKeys.includes(c.field_key) && (c.field_key === field.field_key || label(c) === label(field)));
+};
+
+export const buildCreateCardThenActions =(actionTypeId, createCardActions) =>
   createCardActions.map((action) => {
     const properties = [asProperty('relation_type', action.relationType)];
-    if (action.title.trim()) properties.push(asProperty('card_title', action.title.trim()));
+    // A template brings its own card, so only the position goes with it.
+    if (action.templateId) properties.push(asProperty('form_template_id', action.templateId));
+    else if (action.title.trim()) properties.push(asProperty('card_title', action.title.trim()));
     Object.entries(POSITION_PROPERTY_KEY).forEach(([stateKey, propertyKey]) => {
       if (action.position[stateKey]) properties.push(asProperty(propertyKey, action.position[stateKey]));
     });
-    Object.entries(action.fields).forEach(([key, fieldValue]) => {
-      if (fieldValue !== '' && fieldValue != null) properties.push(cardFieldProperty(key, fieldValue));
-    });
-    if (action.copyKeys.length > 0) properties.push(asProperty('copy_regular_fields', action.copyKeys.join(',')));
-    if (action.copyCustomKeys.length > 0) properties.push(asProperty('copy_custom_fields', action.copyCustomKeys.join(',')));
+    if (!action.templateId) {
+      Object.entries(action.fields).forEach(([key, fieldValue]) => {
+        if (fieldValue !== '' && fieldValue != null) properties.push(cardFieldProperty(key, fieldValue));
+      });
+      if (action.copyKeys.length > 0) properties.push(asProperty('copy_regular_fields', action.copyKeys.join(',')));
+      if (action.copyCustomKeys.length > 0) properties.push(asProperty('copy_custom_fields', action.copyCustomKeys.join(',')));
+    }
     const entry = { action_type_id: actionTypeId, properties };
     if (action.thenActionId != null) entry.then_action_id = action.thenActionId;
     return entry;
   });
 
-const CREATE_CARD_RESERVED_KEYS = ['relation_type', 'card_title', 'copy_regular_fields', 'copy_custom_fields', ...Object.values(POSITION_PROPERTY_KEY)];
+const CREATE_CARD_RESERVED_KEYS = ['relation_type', 'form_template_id', 'card_title','copy_regular_fields', 'copy_custom_fields', ...Object.values(POSITION_PROPERTY_KEY)];
 
 export const parseCreateCardThenAction = (savedAction, label) => {
   const properties = savedAction.properties ?? [];
@@ -373,5 +385,7 @@ export const parseCreateCardThenAction = (savedAction, label) => {
     fields,
     copyKeys: String(get('copy_regular_fields')).split(',').map((k) => k.trim()).filter(Boolean),
     copyCustomKeys: String(get('copy_custom_fields')).split(',').map((k) => k.trim()).filter(Boolean),
+    templateId: String(get('form_template_id')),
+    templateName: properties.find((p) => p.property_key === 'form_template_id')?.property_value_label ?? '',
   };
 };

@@ -9,7 +9,7 @@ import BoardMinimapModal from './BoardMinimapModal';
 import SedresColorPicker from '../../../components/SedresColorPicker/SedresColorPicker';
 import { normalizeHexColor } from '../../../components/SedresColorPicker/sedresColorPickerConstants';
 import { buildBoardMinimapWorkflows } from './boardMinimap.utils';
-import { getGenericFieldKey, isCustomGenericField } from './genericThenAction';
+import { getGenericFieldKey, isCopiedCardField, isCustomGenericField } from './genericThenAction';
 import EmailPreviewPanel from '../../../pages/KanbanBoard/CardFormTabs/Import/tabs/appointment/EmailPreviewPanel';
 import { FormField, FormInput, FormSelect, OwnerField, DocumentUpload } from '../../../pages/KanbanBoard/CardFormTabs/Import/tabs/appointment/GeneralFormFields';
 import DateTimePickerField from '../../../pages/KanbanBoard/CardFormTabs/shared/components/DateTimePickerField';
@@ -55,6 +55,7 @@ const TOPBAR_ICON_SIZE = 20;
 const getEmptyFieldValue = () => '';
 const getNoopHandler = () => NOOP;
 const NOT_OFFERED_HINT = 'Not available yet: the backend does not offer this field';
+const COPIED_HINT = 'Copied from the originator card';
 
 // "Co-owners" / "Co owner" / "co_owners" all match.
 const labelKey = (label) => String(label ?? '').toLowerCase().replace(/[^a-z0-9]/g, '').replace(/s$/, '');
@@ -62,7 +63,7 @@ const labelOf = (field) => labelKey(field.field_label);
 
 // "Card details" of a create-card action: the values set on the new card and where it goes.
 // Only fields the backend offers (cardFields) are drawn, so nothing typed here is lost on save.
-function CardDetailsModal({ show, action, cardFields, titleCopied, showEmailPreview = true, onChange, onSave, onClose }) {
+function CardDetailsModal({ show, action, cardFields, titleCopied, copyFields = EMPTY_LIST, showEmailPreview = true, onChange, onSave, onClose }) {
   const {
     fieldDetailsByKey, getFieldDetails, boardPickerWorkspaces, getBoardPickerWorkspaces, boardWorkflowsByBoard, getBoardWorkflows,
   } = useBusinessRuleReducer((s) => s);
@@ -106,11 +107,10 @@ function CardDetailsModal({ show, action, cardFields, titleCopied, showEmailPrev
 
   // The title is typed in the header (saved as card_title), so it is not a row here.
   const findField = (label) => allFields.find((f) => labelOf(f) === labelKey(label));
-  const description = findField('Description');
-  const others = allFields.filter((f) => f !== description && labelOf(f) !== labelKey('Title'));
   const defaults = CLIENT_FIELDS.map(findField).filter(Boolean);
-  const addableFields = others.filter((f) => !defaults.includes(f));
-  const added = addableFields.filter((f) => getGenericFieldKey(f) in fields);
+  // Offered fields the client's card has no row for (Description, Deadline ...) follow its rows.
+  const extraFields = allFields.filter((f) => !defaults.includes(f) && labelOf(f) !== labelKey('Title'));
+  const isCopied = (field) => Boolean(field) && isCopiedCardField(field, copyFields, action.copyKeys ?? EMPTY_LIST);
 
   const priorityField = findField('Priority');
   const colorField = findField('Color');
@@ -156,23 +156,25 @@ function CardDetailsModal({ show, action, cardFields, titleCopied, showEmailPrev
       <div key={key} className={`cf-field br-card-details-field${full ? ' br-card-details-field--full' : ''}${field.field_label in SELECT_PLACEHOLDERS ? ' br-card-details-field--select' : ''}`}>
         <div className="br-card-details-field-head">
           <label>{REQUIRED_PLACEHOLDER_FIELDS.includes(field.field_label) ? <>{field.field_label} <span className="cf-required">*</span></> : field.field_label}</label>
-          {!defaults.includes(field) && (
+          {!defaults.includes(field) && key in fields && (
             <button type="button" className="br-card-details-section-action" onClick={() => removeField(key)} aria-label={`Remove ${field.field_label}`}>
               <FiX size={12} />
             </button>
           )}
         </div>
-        <div className={AVATAR_FIELDS.includes(field.field_label) ? 'cf-owner-row br-card-details-owner-row' : undefined}>
-          {AVATAR_FIELDS.includes(field.field_label) && <div className="cf-owner-avatar">{OWNER_AVATAR_FALLBACK}</div>}
-          <div className="br-generic-action">
-            <BusinessRuleFieldValue
-              details={fieldDetailsByKey[`regular-${field.regular_field_id}`] ?? field}
-              value={fields[key] ?? ''}
-              label={field.field_label}
-              onChange={(value) => setValue(key, value)}
-            />
+        <fieldset disabled={isCopied(field)} className={isCopied(field) ? 'opacity-50 pe-none' : undefined} title={isCopied(field) ? COPIED_HINT : undefined}>
+          <div className={AVATAR_FIELDS.includes(field.field_label) ? 'cf-owner-row br-card-details-owner-row' : undefined}>
+            {AVATAR_FIELDS.includes(field.field_label) && <div className="cf-owner-avatar">{OWNER_AVATAR_FALLBACK}</div>}
+            <div className="br-generic-action">
+              <BusinessRuleFieldValue
+                details={fieldDetailsByKey[`regular-${field.regular_field_id}`] ?? field}
+                value={fields[key] ?? ''}
+                label={field.field_label}
+                onChange={(value) => setValue(key, value)}
+              />
+            </div>
           </div>
-        </div>
+        </fieldset>
       </div>
     );
   };
@@ -192,7 +194,7 @@ function CardDetailsModal({ show, action, cardFields, titleCopied, showEmailPrev
         </div>
       );
     }),
-    ...added.filter((f) => !isHeaderField(f)).map((field) => renderField(field)),
+    ...extraFields.filter((f) => !isHeaderField(f)).map((field) => renderField(field)),
   ];
 
   return (
@@ -239,8 +241,8 @@ function CardDetailsModal({ show, action, cardFields, titleCopied, showEmailPrev
               <button
                 type="button"
                 className="topbar-icon-btn"
-                disabled={!priorityField}
-                title={priorityField ? 'Priority' : NOT_OFFERED_HINT}
+                disabled={!priorityField || isCopied(priorityField)}
+                title={priorityField ? (isCopied(priorityField) ? COPIED_HINT : 'Priority') : NOT_OFFERED_HINT}
                 aria-label="Priority"
                 aria-expanded={showPriority}
                 onClick={() => { setShowColorPicker(false); setShowPriority((v) => !v); }}
@@ -254,8 +256,8 @@ function CardDetailsModal({ show, action, cardFields, titleCopied, showEmailPrev
                 <button
                   type="button"
                   className="topbar-color-picker-label"
-                  disabled={!colorField}
-                  title={colorField ? 'Change header color' : NOT_OFFERED_HINT}
+                  disabled={!colorField || isCopied(colorField)}
+                  title={colorField ? (isCopied(colorField) ? COPIED_HINT : 'Change header color') : NOT_OFFERED_HINT}
                   aria-label="Card color"
                   aria-expanded={showColorPicker}
                   onClick={() => { setShowPriority(false); setShowColorPicker((v) => !v); }}
@@ -397,6 +399,7 @@ CardDetailsModal.propTypes = {
   }).isRequired,
   cardFields: PropTypes.array.isRequired,
   titleCopied: PropTypes.bool.isRequired,
+  copyFields: PropTypes.array,
   showEmailPreview: PropTypes.bool,
   onChange: PropTypes.func.isRequired,
   onSave: PropTypes.func.isRequired,
