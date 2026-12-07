@@ -392,6 +392,10 @@ export function mapBoardWorkflowFromApi(workflow) {
               card.sticker_color != null && String(card.sticker_color).trim() !== ""
                 ? String(card.sticker_color).trim()
                 : null,
+            blinkColor:
+              card.blink_color != null && String(card.blink_color).trim() !== ""
+                ? String(card.blink_color).trim()
+                : null,
             stickerName:
               card.sticker_name != null && String(card.sticker_name).trim() !== ""
                 ? String(card.sticker_name).trim()

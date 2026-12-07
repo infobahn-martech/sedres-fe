@@ -482,6 +482,19 @@ const useBusinessRuleReducer = create((set, get) => ({
         set((state) => ({ boardChoicesByKey: { ...state.boardChoicesByKey, [`${fieldId}:${boardIds}`]: options } }));
     },
 
+    // Blink card's "until" list: every custom field of the trigger, kept apart from the pickers'
+    // filtered customFields.
+    blinkCustomFields: [],
+
+    getBlinkCustomFields: async (triggerTypeId) => {
+        try {
+            const { data } = await businessRuleService.getCustomFields({ params: { trigger_type_id: triggerTypeId } });
+            set({ blinkCustomFields: data?.data ?? [] });
+        } catch {
+            set({ blinkCustomFields: [] });
+        }
+    },
+
     masterOptionsByKey: {},
 
     getMasterOptions: async (masterKey) => {

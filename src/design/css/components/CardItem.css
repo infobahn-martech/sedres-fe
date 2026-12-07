@@ -2058,3 +2058,23 @@
 .card-api-task-flow-seg--rejected { --task-status: #dc2626; }
 
 .kanban-card-dark .card-api-task-flow-seg--pending { --task-status: #475569; }
+
+/* Business rule "Blink card": pulse in the rule's colour until the back end clears blink_color. */
+@keyframes rule-blink-pulse {
+  0%, 100% { box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08), 0 0 0 0 transparent; }
+  50%      { box-shadow: 0 0 14px var(--rule-blink-color), 0 0 0 4px var(--rule-blink-color); }
+}
+.kanban-card.kanban-card--rule-blink {
+  border-color: var(--rule-blink-color);
+  animation: rule-blink-pulse 1.6s ease-in-out infinite;
+}
+/* The rule's blink wins over the checklist pulse and the priority blink. */
+.kanban-card.kanban-card--rule-blink.kanban-card--checklist-rejected,
+.kanban-card.kanban-card--rule-blink.priority-blink {
+  animation: rule-blink-pulse 1.6s ease-in-out infinite;
+}
+.kanban-card.kanban-card--rule-blink:hover { border-color: var(--rule-blink-color); }
+/* Motion turned off in the computer settings: steady coloured border. */
+@media (prefers-reduced-motion: reduce) {
+  .kanban-card.kanban-card--rule-blink { animation: none; box-shadow: 0 0 0 3px var(--rule-blink-color); }
+}
