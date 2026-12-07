@@ -1276,6 +1276,63 @@
   box-shadow: 0 0 0 3px rgba(157, 168, 255, 0.22);
 }
 
+/* Dropdown options (Tax Code, Type of PO). Baseline styling works in every browser;
+   where customizable <select> is supported, the picker itself is restyled too. */
+.sales-order-table-container .sales-order-table .sales-order-type-po-select option {
+  background: var(--surface-primary);
+  color: var(--text-primary);
+  font-size: 12px;
+  font-family: "Manrope", sans-serif;
+}
+
+.sales-order-table-container .sales-order-table .sales-order-type-po-select option[value=""] {
+  color: var(--text-secondary);
+}
+
+@supports (appearance: base-select) {
+  .sales-order-table-container .sales-order-table .sales-order-type-po-select {
+    appearance: base-select;
+    display: flex;
+    align-items: center;
+
+    &::picker-icon {
+      display: none; // custom arrow is drawn via background-image
+    }
+
+    &::picker(select) {
+      appearance: base-select;
+      margin-top: 4px;
+      padding: 4px;
+      border: 1px solid var(--border-primary);
+      border-radius: 8px;
+      background: var(--surface-primary);
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.14);
+    }
+
+    option {
+      padding: 7px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background-color 0.15s ease;
+
+      &::checkmark {
+        display: none;
+      }
+
+      &:hover,
+      &:focus-visible {
+        background: rgba(157, 168, 255, 0.16);
+        outline: none;
+      }
+
+      &:checked {
+        background: rgba(157, 168, 255, 0.26);
+        font-weight: 600;
+      }
+    }
+  }
+}
+
 .sales-order-supplier-cell {
   display: flex;
   align-items: center;
@@ -4750,6 +4807,16 @@ $so-po-blue: #1a56db;
       border-color: var(--border);
       color: var(--text-subtle);
       cursor: not-allowed;
+    }
+
+    // Keep the customizable picker (see the base rule) instead of the plain
+    // appearance:none above, which would otherwise win on specificity.
+    @supports (appearance: base-select) {
+      appearance: base-select;
+
+      &::picker(select) {
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      }
     }
   }
 

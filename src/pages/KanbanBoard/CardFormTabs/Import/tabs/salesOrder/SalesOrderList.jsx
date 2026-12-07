@@ -2269,7 +2269,7 @@ const SalesOrderList = ({
   // PO and Work Order have their own selection column/state — a row already carrying one
   // is not selectable for that action, so eligibility is enforced at the checkbox itself
   // rather than by disabling the whole bulk action after the fact.
-  const isEligibleForPo = (order) => !order.poNo && Number(order.woStatus) === 1;
+  const isEligibleForPo = (order) => !order.poNo;
   const isEligibleForWo = (order) => !order.workOrder && Number(order.woStatus) !== 1;
 
   const handleItemCheckboxToggle = (itemId, checked, setSelected) => {
@@ -2757,7 +2757,6 @@ const SalesOrderList = ({
               value={order.typeOfPo || defaultTypeOfPo}
               onChange={(e) => handleFieldChange(order.id, "typeOfPo", e.target.value)}
               className="sales-order-type-po-select"
-              disabled={!hasWorkOrder}
             >
               <option value="">— Select —</option>
               {TYPE_OF_PO_OPTIONS.map((t) => (
