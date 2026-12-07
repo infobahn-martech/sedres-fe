@@ -35,6 +35,9 @@ export const REMOVE_STICKERS_FIELD_KEY = 'remove_stickers';
 
 export const isRemoveStickersField = (field) => field.field_key === REMOVE_STICKERS_FIELD_KEY;
 
+// Only these take a second value with AND; the back end refuses one on every other field.
+export const MULTI_VALUE_FIELD_KEYS = ['add_co_owners', 'remove_co_owners', REMOVE_STICKERS_FIELD_KEY];
+
 export const isCustomGenericField = (field) => field.custom_field_id != null && field.regular_field_id == null;
 
 // "Set color" is picked with the colour picker (swatch + hex) instead of a text box; the key is the

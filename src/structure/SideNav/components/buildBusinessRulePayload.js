@@ -219,7 +219,8 @@ const buildWhenFields = (formState, ctx) => {
         : { regular_field_id: deadline.fieldId, custom_field_id: null };
       entry.operator = getOperatorKey(operator);
       if (operatorTakesValue(operator)) entry.input_value = deadline.value;
-      if (operatorTakesValue(operator) && deadline.timeUnitId) entry.time_unit_id = Number(deadline.timeUnitId);
+      const details = ctx.fieldDetailsByKey[`${deadline.fieldType}-${deadline.fieldId}`];
+      if (operatorTakesValue(operator) && fieldNeedsTimeUnit(details, operator) && deadline.timeUnitId) entry.time_unit_id = Number(deadline.timeUnitId);
       if (deadline.timeObjectId) entry.time_object_id = Number(deadline.timeObjectId);
       entry.connector = normalizeConnector(deadline.connector);
       entries.push(entry);

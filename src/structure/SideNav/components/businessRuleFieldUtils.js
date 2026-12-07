@@ -73,6 +73,10 @@ export const splitMultiValue = (value) =>
 
 export const joinMultiValue = (values) => values.join(',');
 
+// "Already added" key of a picker field. Custom form fields repeat names across templates, so they match on id.
+export const getUsedFieldKey = (customFieldId, label) =>
+  (customFieldId != null ? `custom-${customFieldId}` : String(label ?? '').trim().toLowerCase());
+
 // Text of an empty dropdown / board-structure value in a condition row.
 export const NOT_SET_LABEL = 'Not Set';
 
@@ -83,7 +87,6 @@ export const NOT_SET_LABEL = 'Not Set';
 const DATE_FIELD_EMPTY_STATES = {
   deadline: { label: 'Not Set', operatorKey: 'is_empty' },
   'last moved': { label: 'Not Moved', operatorKey: 'is_empty' },
-  'last modified': { label: 'Today', operatorKey: null },
 };
 
 const getDateFieldEmptyState = (details) => {

@@ -39,7 +39,7 @@ function InlineTextDropdown({ value, options, placeholder, triggerClassName, tri
         aria-haspopup="listbox"
         aria-expanded={open}
       >
-        {triggerIcon}{selected?.label ?? placeholder}{triggerSuffix}
+        {triggerIcon}{selected?.triggerLabel ?? selected?.label ?? placeholder}{triggerSuffix}
         {showChevron && <FiChevronDown size={14} aria-hidden />}
       </button>
 
@@ -95,6 +95,8 @@ InlineTextDropdown.propTypes = {
   options: PropTypes.arrayOf(PropTypes.shape({
     value: PropTypes.string,
     label: PropTypes.string,
+    // Shorter text for the closed trigger when the list needs the full label.
+    triggerLabel: PropTypes.string,
     colorCode: PropTypes.string,
     iconName: PropTypes.string,
     icon: PropTypes.node,

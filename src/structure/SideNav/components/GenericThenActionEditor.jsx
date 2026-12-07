@@ -11,7 +11,7 @@ import DeadlineActionValue, { DeadlineModeDropdown } from './DeadlineActionValue
 import InlineTextDropdown from './InlineTextDropdown';
 import CreateCardActionCard from './CreateCardActionCard';
 import '../../../design/scss/business-rule-generic-action.scss';
-import { DEFAULT_LIST_MODE, EMPTY_CREATE_CARD, EMPTY_DEADLINE, LIST_MODE_CHOICES, EMPTY_GENERIC_ACTION_VALUE, NONE_FIELD_CHECKED, getActionFilterKind, getGenericFieldKey, hasSetToPhrase, isCopyValuesAction, isCreateCardsAction, isCustomGenericField, isRemoveStickersField, isRepeatableAction, isSetColorField, isSetDeadlineField, isSetTagsField, isTitleInCardAction } from './genericThenAction';
+import { DEFAULT_LIST_MODE, EMPTY_CREATE_CARD, EMPTY_DEADLINE, LIST_MODE_CHOICES, EMPTY_GENERIC_ACTION_VALUE, NONE_FIELD_CHECKED, getActionFilterKind, getGenericFieldKey, hasSetToPhrase, isCopyValuesAction, isCreateCardsAction, isCustomGenericField, isRemoveStickersField, isRepeatableAction, isSetColorField, isSetDeadlineField, isSetTagsField, isTitleInCardAction, MULTI_VALUE_FIELD_KEYS } from './genericThenAction';
 
 const OPTION_FIELD_TYPES = ['dropdown', 'radio', 'multiselect', 'checkbox'];
 
@@ -273,13 +273,15 @@ function GenericActionFields({ action, value, defaultBoardId, startOpen = false,
                   />
                 </div>
                 <div className="business-rule-form-filter-row-actions">
-                  <button
-                    type="button"
-                    className="business-rule-form-or-btn"
-                    onClick={() => setLines(key, [...getLines(key), ''])}
-                  >
-                    AND
-                  </button>
+                  {MULTI_VALUE_FIELD_KEYS.includes(field.field_key) && (
+                    <button
+                      type="button"
+                      className="business-rule-form-or-btn"
+                      onClick={() => setLines(key, [...getLines(key), ''])}
+                    >
+                      AND
+                    </button>
+                  )}
                   <button
                     type="button"
                     className="business-rule-form-filter-row-delete"

@@ -18,7 +18,7 @@ import {
 import { buildCreateBusinessRulePayload, buildUpdateBusinessRulePayload, getUnconfiguredActionLabels, isCreateSubtaskAction, RECURRENCE_REGULAR_FIELD_IDS, buildAdvancedScheduleFields } from './buildBusinessRulePayload';
 import ThenGroupRawSummary from './ThenGroupRawSummary';
 import GenericThenActionEditor from './GenericThenActionEditor';
-import { CREATE_CARDS_GROUP_TYPE, EMPTY_GENERIC_ACTION_VALUE, isTitleInCardAction, makeCreateCardAction, parseCreateCardThenAction, parseGenericThenAction } from './genericThenAction';
+import { CREATE_CARDS_GROUP_TYPE, EMPTY_GENERIC_ACTION_VALUE, isTitleInCardAction, makeCreateCardAction, parseCreateCardThenAction, parseGenericThenAction, MULTI_VALUE_FIELD_KEYS } from './genericThenAction';
 import CreateCardActionCard from './CreateCardActionCard';
 import BusinessRuleFieldValue from './BusinessRuleFieldValue';
 import InlineTextDropdown from './InlineTextDropdown';
@@ -29,7 +29,7 @@ import BoardFilterPicker from './BoardFilterPicker';
 import FormTemplateFilter from './FormTemplateFilter';
 import DisabledFieldsToggle from './DisabledFieldsToggle';
 import useCustomFieldsByTrigger from './useCustomFieldsByTrigger';
-import { getConditionOperators, isSubqueryField, fieldTakesValue, getOperatorId, operatorTakesValue, operatorNeedsTimeUnit, isYesNoOptions, getDateFieldEmptyLabel, getDateFieldEmptyOperatorKey, getOperatorKey, normalizeConnector, splitNoValueOperatorLabel } from './businessRuleFieldUtils';
+import { getConditionOperators, isSubqueryField, fieldTakesValue, getOperatorId, operatorTakesValue, operatorNeedsTimeUnit, isYesNoOptions, getDateFieldEmptyLabel, getDateFieldEmptyOperatorKey, getOperatorKey, normalizeConnector, splitNoValueOperatorLabel, getUsedFieldKey, fieldNeedsTimeUnit, getDatePeriods, BETWEEN_SEPARATOR } from './businessRuleFieldUtils';
 import DynamicIcon from './DynamicIcon';
 import useBusinessRuleReducer from '../../../store/BusinessRuleReducer';
 import useAlertReducer from '../../../store/AlertReducer';
@@ -55,8 +55,8 @@ QuillTableBetter.register();
 
 // The "Execute at" recurring-schedule action has exactly one section, one dropdown: the
 // clock time. There's no backend timezone catalog and no per-rule timezone picker — this
-// app's own business runs out of Dubai, so the timezone half of the card is a fixed label.
-const EXECUTE_AT_TIMEZONE = 'Asia/Dubai';
+// server runs rules on Riyadh time, so the timezone half of the card is a fixed label.
+const EXECUTE_AT_TIMEZONE = 'Asia/Riyadh';
 
 // Same gap on the "Execute at" clock time itself — there's no backend list to page
 // through, so the picker offers the same on-the-hour options a native time input's
@@ -410,6 +410,9 @@ const PROPERTY_DOT_COLORS = [...PRIMARY_PRESET_COLORS, ...SECONDARY_PRESET_COLOR
 const getFieldLabel = (field) =>
   field.field_label ?? field.unit_label ?? field.field_name ?? field.custom_field_name ?? field.unit_name ?? '';
 
+const getCustomPillLabel = (field) =>
+  (field.template_name ? `${getFieldLabel(field)} (${field.template_name})` : getFieldLabel(field));
+
 const getPropertyDotColor = (idx) => PROPERTY_DOT_COLORS[idx % PROPERTY_DOT_COLORS.length];
 
 // Deadline-based triggers (get_trigger_config when_type "deadline"): the user picks one date
@@ -605,7 +608,7 @@ function PropertyPill({ pillKey, label, selected, dotColor, disabled, onClick })
   );
 }
 
-function CardPropertyMatchModal({ show, onClose, onSelect, existingFieldLabels, triggerTypeId, showTimeUnit = true, showCustomFields = true, restrictFieldIds = null, pickColumnForField = null, defaultBoardId = '', list = '' }) {
+function CardPropertyMatchModal({ show, onClose, onSelect, existingFieldLabels, triggerTypeId, showTimeUnit = true, showCustomFields = true, pickColumnForField = null, defaultBoardId = '', list = '' }) {
   const [selectedRegularFields, setSelectedRegularFields] = useState([]);
   const [selectedTimeUnits, setSelectedTimeUnits] = useState([]);
   const [selectedCustomFields, setSelectedCustomFields] = useState([]);
@@ -634,26 +637,17 @@ function CardPropertyMatchModal({ show, onClose, onSelect, existingFieldLabels, 
 
   const { workspaces, listAllWorkspaces } = useWorkSpaceReducer((s) => s);
 
-  // WHEN pickers list only the fields get_fields?list=when allows for the trigger (guide 3.2); an
-  // empty list means nothing was returned, so every field stays available.
-  // list (e.g. "subquery"): the fields are the ones get_fields returns for that list, searched here.
+  // list ("when", "subquery"): the fields are the ones get_fields returns for that list, searched here.
   const listFields = (categoryKey) => subqueryFields
     .filter((category) => category.category_key === categoryKey)
     .flatMap((category) => category.fields ?? [])
     .filter((f) => getFieldLabel(f).toLowerCase().includes(debouncedSearch.toLowerCase()));
-  const restrictTo = (fields, ids, idKey) => (ids?.length
-    ? fields.filter((f) => ids.includes(String(f[idKey])))
-    : fields);
-  const displayRegularFields = list
-    ? listFields('regular_fields')
-    : restrictTo(regularFields, restrictFieldIds?.regular, 'regular_field_id');
+  const displayRegularFields = list ? listFields('regular_fields') : regularFields;
   const displayTimeUnits = timeUnits;
-  const displayCustomFields = list
-    ? listFields('custom_fields')
-    : restrictTo(customFields, restrictFieldIds?.custom, 'custom_field_id');
+  const displayCustomFields = list ? listFields('custom_fields') : customFields;
 
   const isFieldUsed = (field) =>
-    (existingFieldLabels ?? []).includes(getFieldLabel(field).trim().toLowerCase());
+    (existingFieldLabels ?? []).includes(getUsedFieldKey(field.custom_field_id, getFieldLabel(field)));
 
   const filteredCustomFields = displayCustomFields;
 
@@ -919,7 +913,7 @@ function CardPropertyMatchModal({ show, onClose, onSelect, existingFieldLabels, 
                           <PropertyPill
                             key={key}
                             pillKey={key}
-                            label={getFieldLabel(field)}
+                            label={getCustomPillLabel(field)}
                             selected={selectedCustomFields.some((item) => item.key === key)}
                             dotColor={getPropertyDotColor(idx)}
                             disabled={isFieldUsed(field)}
@@ -1644,7 +1638,7 @@ function RefineUpdateCriteriaModal({ show, onClose, onSelect, existingFieldLabel
   const displayCustomFields = customFields;
 
   const isFieldUsed = (field) =>
-    (existingFieldLabels ?? []).includes(getFieldLabel(field).trim().toLowerCase());
+    (existingFieldLabels ?? []).includes(getUsedFieldKey(field.custom_field_id, getFieldLabel(field)));
 
   const mappedRegularOptions = thenActionRegularFields.map((field) => ({ key: field.field_key, label: field.field_label, field: field.field_label }));
   const updateActionOptions = mappedRegularOptions;
@@ -1811,7 +1805,7 @@ function RefineUpdateCriteriaModal({ show, onClose, onSelect, existingFieldLabel
                         <PropertyPill
                           key={key}
                           pillKey={key}
-                          label={getFieldLabel(field)}
+                          label={getCustomPillLabel(field)}
                           selected={selectedCustomFields.some((item) => item.key === key)}
                           dotColor={getPropertyDotColor(idx)}
                           disabled={isFieldUsed(field)}
@@ -5181,16 +5175,17 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
     return () => clearTimeout(timeoutId);
   }, [logsSearch]);
 
+  const logsRangeParams = {
+    from: logsFromDate ? [logsFromDate, logsFromTime].filter(Boolean).join(' ') : undefined,
+    to: logsToDate ? [logsToDate, logsToTime].filter(Boolean).join(' ') : undefined,
+  };
+
   useEffect(() => {
     if (!show || !isEditMode || activeTab !== 'logs' || !businessRuleId) return;
     getExecutionLogs(businessRuleId, {
-      params: {
-        search: debouncedLogsSearch || undefined,
-        from: logsFromDate ? `${logsFromDate}` : undefined,
-        to: logsToDate ? `${logsToDate}` : undefined,
-      },
+      params: { search: debouncedLogsSearch || undefined, ...logsRangeParams },
     });
-  }, [show, isEditMode, activeTab, businessRuleId, debouncedLogsSearch, logsFromDate, logsToDate]);
+  }, [show, isEditMode, activeTab, businessRuleId, debouncedLogsSearch, logsRangeParams.from, logsRangeParams.to]);
 
   useEffect(() => {
     if (!show) resetExecutionLogs();
@@ -5252,6 +5247,39 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
     if (createActionTypeId != null && createCardActions.length > 0) getThenActionFieldsByTypeForCreate(createActionTypeId);
   }, [createActionTypeId, createCardActions.length]);
   const updateActionTypeId = sortedTriggerActions.find((a) => a.group_type === 'update_card')?.action_type_id;
+
+  // Update card offers only the blockers, types, stickers and tags of the rule's boards: one from
+  // another board is skipped when the rule runs.
+  const updateCardCatalog = useBusinessRuleReducer((state) => state.thenActionFieldsByType[String(updateActionTypeId)]);
+  const boardChoicesByKey = useBusinessRuleReducer((state) => state.boardChoicesByKey);
+  const getBoardChoices = useBusinessRuleReducer((state) => state.getBoardChoices);
+  const ruleBoardIds = boardConditionRows.map((row) => row.boardId).filter(Boolean).join(',');
+  // Remove stickers has no choices of its own, so both sticker actions read the Add stickers field.
+  const getUpdateFieldId = (actionKey) => {
+    const choiceKey = STICKER_UPDATE_KEYS.includes(actionKey) ? 'add_stickers' : actionKey;
+    return updateCardCatalog?.regularFields?.find((f) => f.field_key === choiceKey)?.regular_field_id;
+  };
+  const boardChoiceFieldIds = updateActions
+    .filter((a) => [...STICKER_UPDATE_KEYS, ...BLOCKER_UPDATE_KEYS, ...TYPE_UPDATE_KEYS, 'set_tags'].includes(a.key))
+    .map((a) => getUpdateFieldId(a.key))
+    .filter((id) => id != null)
+    .join(',');
+  useEffect(() => {
+    if (updateActionTypeId != null && updateActions.length > 0) getThenActionFieldsByTypeForCreate(updateActionTypeId);
+  }, [updateActionTypeId, updateActions.length]);
+  useEffect(() => {
+    if (ruleBoardIds && boardChoiceFieldIds) boardChoiceFieldIds.split(',').forEach((id) => getBoardChoices(id, ruleBoardIds));
+  }, [ruleBoardIds, boardChoiceFieldIds]);
+
+  // Empty while the boards' list is still loading; every row when there is no list to filter by.
+  const onRuleBoards = (rows, idKey, actionKey) => {
+    const fieldId = getUpdateFieldId(actionKey);
+    if (!ruleBoardIds || fieldId == null) return rows;
+    const options = boardChoicesByKey[`${fieldId}:${ruleBoardIds}`];
+    if (options === null) return rows;
+    const allowed = new Set((options ?? []).map((o) => String(o.option_value)));
+    return rows.filter((row) => allowed.has(String(row[idKey])));
+  };
 
   // Resolved once per trigger: which cross-card direction (if any) this trigger's own
   // update-related action applies to, so the nested filter block can read
@@ -5346,13 +5374,6 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
 
   const isWhenDeadlineTrigger = triggerConfig?.when_type === 'deadline';
   const isWhenAnyChangeTrigger = triggerConfig?.when_type === 'any_change';
-  const whenFieldRestriction = useMemo(() => {
-    if (!isWhenDeadlineTrigger && !isWhenAnyChangeTrigger) return null;
-    const idsOf = (categoryKey, idKey) => whenFieldCategories
-      .filter((category) => category.category_key === categoryKey)
-      .flatMap((category) => (category.fields ?? []).map((f) => String(f[idKey])));
-    return { regular: idsOf('regular_fields', 'regular_field_id'), custom: idsOf('custom_fields', 'custom_field_id') };
-  }, [isWhenDeadlineTrigger, isWhenAnyChangeTrigger, whenFieldCategories]);
   const whenDeadlineFieldOptions = useMemo(() => (isWhenDeadlineTrigger ? whenFieldCategories : [])
     .filter((category) => category.category_key !== 'time_unit')
     .flatMap((category) => (category.fields ?? []).map((f) => {
@@ -5397,11 +5418,13 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
   // built from the preselected time unit's own label.
   const getWhenDeadlineUnitText = (unit) => `${String(unit.unit_label).toLowerCase().replace(/s$/, '')}(s)${whenDeadlineOperator?.operator_key === WHEN_DEADLINE_AGO_OPERATOR_KEY ? ' ago' : ''}`;
   const whenDeadlineUnit = valueTimeUnits.find((unit) => String(unit.time_unit_id) === whenDeadline.timeUnitId);
-  const whenDeadlineUnitText = whenDeadlineUnit ? getWhenDeadlineUnitText(whenDeadlineUnit) : '';
-  const whenDeadlineUnitOptions = valueTimeUnits.map((unit) => ({
-    value: String(unit.time_unit_id),
-    label: getWhenDeadlineUnitText(unit),
-  }));
+  const whenDeadlineUnitText = whenDeadlineUnit && fieldNeedsTimeUnit(whenDeadlineDetails, whenDeadlineOperator)
+    ? getWhenDeadlineUnitText(whenDeadlineUnit)
+    : '';
+  // Saved value as read in the summary line: a period by its name, a range as "from and to".
+  const whenDeadlineValueText = getDatePeriods(whenDeadlineDetails, whenDeadlineOperator)
+    .find((p) => String(p.option_value) === String(whenDeadline.value))?.option_label
+    ?? String(whenDeadline.value).split(BETWEEN_SEPARATOR).join(' and ');
   const savedWhenDeadline = isEditMode && businessRuleDetailsReady && isWhenDeadlineTrigger
     ? (businessRuleDetails.when_fields ?? []).find((wf) => wf.regular_field_id != null || wf.custom_field_id != null)
     : null;
@@ -5432,12 +5455,6 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
     if (!whenDeadlineField || fieldDetailsByKey[whenDeadlineField.key] !== undefined) return;
     getFieldDetails(whenDeadlineField.fieldType, whenDeadlineField.fieldId);
   }, [whenDeadlineField, fieldDetailsByKey]);
-
-  // The unit dropdown always has a value to show (first unit, e.g. Days) once an operator is picked.
-  useEffect(() => {
-    if (!whenDeadlineOperator || whenDeadline.timeUnitId !== '' || valueTimeUnits.length === 0) return;
-    setWhenDeadline((prev) => ({ ...prev, timeUnitId: String(valueTimeUnits[0].time_unit_id) }));
-  }, [whenDeadlineOperator, whenDeadline.timeUnitId, valueTimeUnits]);
 
   // Restores the saved operator/value/unit/call time (create mode just preselects the first operator).
   useEffect(() => {
@@ -5496,7 +5513,9 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
       const match = editModeCustomFields.find((f) => String(f.custom_field_id) === String(fieldId));
       return match ? getFieldLabel(match) : `Custom field #${fieldId}`;
     }
-    const match = regularFields.find((f) => String(f.regular_field_id) === String(fieldId));
+    // WHEN-only fields (Comments, Assignees ...) are listed by get_fields?list=when alone.
+    const match = [...regularFields, ...whenFieldCategories.flatMap((category) => category.fields ?? [])]
+      .find((f) => String(f.regular_field_id) === String(fieldId));
     return match ? getFieldLabel(match) : `Field #${fieldId}`;
   };
 
@@ -5524,7 +5543,7 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
         };
       });
     setWhenFields(realWhenFields);
-  }, [isEditMode, businessRuleDetailsReady, businessRuleDetails, regularFields, editModeCustomFields, isWhenDeadlineTrigger]);
+  }, [isEditMode, businessRuleDetailsReady, businessRuleDetails, regularFields, whenFieldCategories, editModeCustomFields, isWhenDeadlineTrigger]);
 
   // Board restriction rows carry no field id of their own in the saved rule's flat
   // conditions[] list — best-effort split against this trigger's own default_conditions
@@ -6246,14 +6265,14 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
   }, [show, isEditMode, triggerConfig, rule?.id]);
 
   useEffect(() => {
-    if (!show || boardConditionDefaultAppliedRef.current) return;
+    if (!show || isEditMode || boardConditionDefaultAppliedRef.current) return;
     const firstBoard = (workspaces ?? []).flatMap((w) => w.boards ?? [])[0];
     if (!firstBoard) return;
     boardConditionDefaultAppliedRef.current = true;
     setBoardConditionRows((prev) =>
       prev.length === 1 && !prev[0].boardId ? [{ ...prev[0], boardId: firstBoard.board_id }] : prev
     );
-  }, [show, workspaces]);
+  }, [show, isEditMode, workspaces]);
 
   // Default each condition's operator to the first option (usually "is") as soon as its
   // field details load, so the row reads "Label is" instead of a blank "Select operator".
@@ -6373,7 +6392,7 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
       rawThenActionGroups: Object.values(rawSummaryBySectionId).flat(),
     };
 
-    if (isWhenDeadlineTrigger && whenDeadlineOperator && operatorTakesValue(whenDeadlineOperator) && String(whenDeadline.value) === '') {
+    if (isWhenDeadlineTrigger && whenDeadlineOperator && operatorTakesValue(whenDeadlineOperator) && String(whenDeadline.value).split(BETWEEN_SEPARATOR).includes('')) {
       setSaveError('Enter a value for the WHEN condition before saving.');
       return;
     }
@@ -6759,13 +6778,13 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
     : STICKER_ACTION_FREQUENCY_OPTIONS;
 
   const updateBlockerFilterQuery = updateBlockerFilterText.trim().toLowerCase();
-  const enabledUpdateBlockers = cardBlockers.filter((b) => !isKanbanManagementRowDisabled(b.status));
+  const enabledUpdateBlockers = onRuleBoards(cardBlockers, 'blocker_id', 'set_blocker').filter((b) => !isKanbanManagementRowDisabled(b.status));
   const filteredUpdateBlockers = updateBlockerFilterQuery
     ? enabledUpdateBlockers.filter((b) => b.label.toLowerCase().includes(updateBlockerFilterQuery))
     : enabledUpdateBlockers;
 
   const updateTypeFilterQuery = updateTypeFilterText.trim().toLowerCase();
-  const enabledUpdateTypes = cardTypes.filter((t) => !isKanbanManagementRowDisabled(t.status));
+  const enabledUpdateTypes = onRuleBoards(cardTypes, 'card_type_id', 'set_type').filter((t) => !isKanbanManagementRowDisabled(t.status));
   const filteredUpdateTypes = updateTypeFilterQuery
     ? enabledUpdateTypes.filter((t) => t.label.toLowerCase().includes(updateTypeFilterQuery))
     : enabledUpdateTypes;
@@ -6788,7 +6807,7 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
   const updateModeFilterQuery = updateModeFilterText.trim().toLowerCase();
 
   const updateTagsFilterQuery = updateTagsFilterText.trim().toLowerCase();
-  const enabledUpdateTags = kanbanTags.filter((t) => !isKanbanManagementRowDisabled(t.status));
+  const enabledUpdateTags = onRuleBoards(kanbanTags, 'id', 'set_tags').filter((t) => !isKanbanManagementRowDisabled(t.status));
   const filteredUpdateTags = updateTagsFilterQuery
     ? enabledUpdateTags.filter((t) => t.label.toLowerCase().includes(updateTagsFilterQuery))
     : enabledUpdateTags;
@@ -6810,7 +6829,7 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
     const fieldId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     const label = meta.category_key === 'custom' ? getFieldLabel(item) : (item.label ?? getFieldLabel(item));
     setUpdateRelatedActions((prev) => prev.map((a) => (a.id === activeUpdateRelatedActionId
-      ? { ...a, fields: [...a.fields, { id: fieldId, fieldLabel: label }] }
+      ? { ...a, fields: [...a.fields, { id: fieldId, fieldLabel: label, customFieldId: item.custom_field_id }] }
       : a)));
   };
 
@@ -6822,7 +6841,7 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
 
   const activeUpdateRelatedAction = updateRelatedActions.find((a) => a.id === activeUpdateRelatedActionId);
   const updateRelatedExistingFieldLabels = (activeUpdateRelatedAction?.fields ?? [])
-    .map((f) => f.fieldLabel.trim().toLowerCase());
+    .map((f) => getUsedFieldKey(f.customFieldId, f.fieldLabel));
 
   const handleOpenRelatedFilterPicker = (section, actionId) => {
     setActiveRelatedFilterTarget({ section, actionId });
@@ -6833,7 +6852,7 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
     if (!activeRelatedFilterTarget) return;
     const { section, actionId } = activeRelatedFilterTarget;
     const propId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-    const prop = { id: propId, fieldLabel: getFieldLabel(field) };
+    const prop = { id: propId, fieldLabel: getFieldLabel(field), customFieldId: field.custom_field_id };
     if (section === 'update_related') {
       setUpdateRelatedActions((prev) => prev.map((a) => (a.id === actionId
         ? { ...a, filterProperties: [...(a.filterProperties ?? []), prop] }
@@ -6853,7 +6872,7 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
     ? updateRelatedActions.find((a) => a.id === activeRelatedFilterTarget.actionId)
     : null;
   const activeRelatedFilterExistingLabels = (activeRelatedFilterAction?.filterProperties ?? [])
-    .map((p) => p.fieldLabel.trim().toLowerCase());
+    .map((p) => getUsedFieldKey(p.customFieldId, p.fieldLabel));
 
   const handleSelectUpdateAction = (item, meta) => {
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -7667,7 +7686,7 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
                       <div className="br-when-deadline-summary">
                         <span className="br-when-deadline-summary-text">
                           <strong>{whenDeadlineSelectedCallTime?.option_label ?? whenDeadlineField.label}</strong>
-                          {` ${whenDeadlineOperator?.operator_label ?? ''} ${whenDeadline.value} ${whenDeadlineUnitText}`}
+                          {` ${whenDeadlineOperator?.operator_label ?? ''} ${whenDeadlineValueText} ${whenDeadlineUnitText}`}
                         </span>
                         <button
                           type="button"
@@ -7713,21 +7732,19 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
                             triggerClassName="br-when-deadline-select"
                             onChange={(operatorId) => setWhenDeadline((prev) => ({ ...prev, operatorId, value: '', timeUnitId: '' }))}
                           />
-                          <input
-                            type="text"
-                            inputMode="numeric"
-                            className="business-rule-form-when-deadline-input br-when-deadline-amount"
-                            aria-label={`${whenDeadlineField.label} amount`}
-                            value={whenDeadline.value}
-                            onChange={(e) => setWhenDeadline((prev) => ({ ...prev, value: e.target.value.replace(/\D/g, '') }))}
-                          />
-                          <InlineTextDropdown
-                            value={whenDeadline.timeUnitId}
-                            options={whenDeadlineUnitOptions}
-                            placeholder={whenDeadlineUnitText}
-                            triggerClassName="br-when-deadline-select"
-                            onChange={(timeUnitId) => setWhenDeadline((prev) => ({ ...prev, timeUnitId }))}
-                          />
+                          {whenDeadlineOperator && (
+                            <BusinessRuleFieldValue
+                              key={whenDeadline.operatorId}
+                              details={whenDeadlineDetails}
+                              operator={whenDeadlineOperator}
+                              value={whenDeadline.value}
+                              timeUnitId={whenDeadline.timeUnitId}
+                              timeUnits={valueTimeUnits}
+                              label={whenDeadlineField.label}
+                              onChange={(value) => setWhenDeadline((prev) => ({ ...prev, value }))}
+                              onTimeUnitChange={(timeUnitId) => setWhenDeadline((prev) => ({ ...prev, timeUnitId }))}
+                            />
+                          )}
                         </div>
                         {whenDeadlineSelectedCallTime && (
                           <p className="br-when-deadline-note">
@@ -7812,7 +7829,7 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
                             triggerClassName="business-rule-form-condition-value"
                             triggerIconSize={16}
                             panelClassName="br-board-condition-panel"
-                            placeholder={row.boardLabel || boardName?.trim() || 'Select board'}
+                            placeholder={row.boardLabel || (!isEditMode && boardName?.trim()) || 'Select board'}
                           />
 
                           <div className="business-rule-form-filter-row-actions">
@@ -7925,7 +7942,7 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
                                         className="br-condition-operator-option"
                                         onClick={() => handleSelectConditionOperator(cond.id, op)}
                                       >
-                                        {splitNoValueOperatorLabel(op).head}
+                                        {op.operator_label}
                                       </button>
                                     ))
                                   )}
@@ -8446,13 +8463,15 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
                                     )}
                                   </div>
                                   <div className="business-rule-form-filter-row-actions">
-                                    <button
-                                      type="button"
-                                      className="business-rule-form-or-btn"
-                                      onClick={() => handleAddUpdateActionUserRow(action.id)}
-                                    >
-                                      AND
-                                    </button>
+                                    {MULTI_VALUE_FIELD_KEYS.includes(action.key) && (
+                                      <button
+                                        type="button"
+                                        className="business-rule-form-or-btn"
+                                        onClick={() => handleAddUpdateActionUserRow(action.id)}
+                                      >
+                                        AND
+                                      </button>
+                                    )}
                                     <button
                                       type="button"
                                       className="business-rule-form-filter-row-delete"
@@ -8534,7 +8553,7 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
                               const rowKey = `${action.id}-${row.id}`;
                               const isRowOpen = openUpdateStickerRowId === rowKey;
                               const stickerFilterQuery = updateStickerFilterText.trim().toLowerCase();
-                              const enabledStickers = cardStickers.filter((s) => !isKanbanManagementRowDisabled(s.status));
+                              const enabledStickers = onRuleBoards(cardStickers, 'sticker_id', action.key).filter((s) => !isKanbanManagementRowDisabled(s.status));
                               const filteredUpdateStickers = stickerFilterQuery
                                 ? enabledStickers.filter((s) => s.label.toLowerCase().includes(stickerFilterQuery))
                                 : enabledStickers;
@@ -8606,13 +8625,15 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
                                     )}
                                   </div>
                                   <div className="business-rule-form-filter-row-actions">
-                                    <button
-                                      type="button"
-                                      className="business-rule-form-or-btn"
-                                      onClick={() => handleAddUpdateActionStickerRow(action.id)}
-                                    >
-                                      AND
-                                    </button>
+                                    {MULTI_VALUE_FIELD_KEYS.includes(action.key) && (
+                                      <button
+                                        type="button"
+                                        className="business-rule-form-or-btn"
+                                        onClick={() => handleAddUpdateActionStickerRow(action.id)}
+                                      >
+                                        AND
+                                      </button>
+                                    )}
                                     <button
                                       type="button"
                                       className="business-rule-form-filter-row-delete"
@@ -9685,6 +9706,9 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
             ruleId: row.business_rule_id ?? businessRuleId,
             cardId: row.card_id ?? row.executed_on_card_id ?? row.executed_card_id ?? '-',
             executedAt: row.executed_at ?? row.execution_time ?? row.executed_at_local ?? row.created_at ?? '-',
+            status: row.execution_status || '-',
+            message: row.message || '-',
+            error: row.error_message || '-',
           });
           const logRows = (executionLogs ?? []).map(normalizeLogRow);
 
@@ -9700,10 +9724,7 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
           const handleExportLogs = () => {
             if (isLoadingExportExecutionLogs) return;
             exportExecutionLogsFile(businessRuleId, {
-              params: {
-                from: logsFromDate ? `${logsFromDate}` : undefined,
-                to: logsToDate ? `${logsToDate}` : undefined,
-              },
+              params: logsRangeParams,
               cb: (fileUrl, contentType) => {
                 if (!fileUrl) return;
                 const ext = EXPORT_CONTENT_TYPE_EXTENSIONS[contentType?.split(';')[0]?.trim()] ?? 'pdf';
@@ -9779,14 +9800,17 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
                       <th>Business Rule Name</th>
                       <th>Business Rule ID</th>
                       <th>Executed on Card ID</th>
-                      <th>Executed at (Asia/Dubai)</th>
+                      <th>Executed at ({EXECUTE_AT_TIMEZONE})</th>
+                      <th>Status</th>
+                      <th>Message</th>
+                      <th>Error</th>
                     </tr>
                   </thead>
                   <tbody>
                     {isLoadingExecutionLogs ? (
-                      <tr><td colSpan={4} className="business-rule-form-tab-table-state">Loading...</td></tr>
+                      <tr><td colSpan={7} className="business-rule-form-tab-table-state">Loading...</td></tr>
                     ) : logRows.length === 0 ? (
-                      <tr><td colSpan={4} className="business-rule-form-tab-table-state">No items</td></tr>
+                      <tr><td colSpan={7} className="business-rule-form-tab-table-state">No items</td></tr>
                     ) : (
                       logRows.map((row) => (
                         <tr key={row.key}>
@@ -9794,6 +9818,9 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
                           <td>{row.ruleId}</td>
                           <td>{row.cardId}</td>
                           <td>{row.executedAt}</td>
+                          <td>{row.status}</td>
+                          <td>{row.message}</td>
+                          <td>{row.error}</td>
                         </tr>
                       ))
                     )}
@@ -9834,7 +9861,7 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
                       <th>Event Type</th>
                       <th>Details</th>
                       <th>Author</th>
-                      <th>Time (Asia/Dubai)</th>
+                      <th>Time ({EXECUTE_AT_TIMEZONE})</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -9885,7 +9912,7 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
         'board',
         ...conditions
           .filter((c) => c.id !== editingConditionIdRef.current)
-          .map((c) => c.fieldLabel.trim().toLowerCase()),
+          .map((c) => getUsedFieldKey(c.fieldType === 'custom' ? c.fieldId : null, c.fieldLabel)),
       ]}
       triggerTypeId={rule.id}
       showTimeUnit={false}
@@ -9905,10 +9932,11 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
       show={showWhenFieldPicker}
       onClose={() => setShowWhenFieldPicker(false)}
       onSelect={isWhenDeadlineTrigger ? handleSelectWhenDeadlineField : handleSelectWhenField}
-      existingFieldLabels={isWhenDeadlineTrigger ? [] : whenFields.map((f) => f.fieldLabel.trim().toLowerCase())}
+      existingFieldLabels={isWhenDeadlineTrigger ? [] : whenFields.map((f) => getUsedFieldKey(f.fieldType === 'custom' ? f.fieldId : null, f.fieldLabel))}
       triggerTypeId={rule.id}
       showTimeUnit={false}
-      restrictFieldIds={whenFieldRestriction}
+      list={isWhenDeadlineTrigger || isWhenAnyChangeTrigger ? 'when' : ''}
+      defaultBoardId={boardConditionRows.find((row) => row.boardId)?.boardId}
     />
 
     <CreateActionModal
@@ -9947,7 +9975,7 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
       onSelect={handleSelectUpdateAction}
       existingFieldLabels={updateActions
         .filter((a) => a.category === 'custom')
-        .map((a) => a.rawLabel.trim().toLowerCase())}
+        .map((a) => getUsedFieldKey(a.customFieldId, a.rawLabel))}
       existingActionKeys={updateActions
         .filter((a) => a.category === 'action')
         .map((a) => a.key)}
