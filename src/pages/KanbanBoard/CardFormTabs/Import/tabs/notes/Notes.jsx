@@ -11,6 +11,8 @@ import kanbanBoardService from "@/services/kanbanBoardService";
 import { unwrapListResponse } from "@/shared/helpers/callFileFormOptions";
 import { notify } from "@/components/Toaster";
 import DeleteConfirmationModal from "@/components/DeleteConfirmationModal";
+import ListRevealHint from "../../../shared/components/ListRevealHint";
+import useListRevealShortcut from "../../../shared/hooks/useListRevealShortcut";
 
 const QUILL_MODULES = {
     toolbar: [
@@ -91,6 +93,7 @@ function Notes({ card }) {
     const [showDeleteModal, setShowDeleteModal] = useState(false);
     const [selectedNote, setSelectedNote] = useState(null);
     const [isDeleting, setIsDeleting] = useState(false);
+    const isListVisible = useListRevealShortcut();
 
     const cardId = getCardId(card);
     const hasNotes = notes.length > 0;
@@ -303,7 +306,7 @@ function Notes({ card }) {
     return (
         <div className="cardform-body cardform-body--feed-tab">
             <div className="notes-tab">
-                <div className="notes-tab-layout">
+                <div className={`notes-tab-layout${isListVisible ? "" : " notes-tab-layout--list-hidden"}`}>
                     <section className="notes-tab-editor" aria-label="Write a note">
                         <div className="notes-tab-panel">
                             <div className="notes-tab-editor-body">                   
@@ -326,6 +329,7 @@ function Notes({ card }) {
                                 ) : null}
 
                                 <div className="notes-tab-mention-host">
+                                    <ListRevealHint label="notes" isListVisible={isListVisible} />
                                     <div className="react-quill-wrapper notes-tab-quill">
                                         <ReactQuill
                                             ref={quillRef}
@@ -406,6 +410,7 @@ function Notes({ card }) {
                         </div>
                     </section>
 
+                    {isListVisible && (
                     <section className="notes-tab-list" aria-label="Notes">
                         <div className="notes-tab-panel">
                             <div className="notes-tab-list-header">
@@ -481,6 +486,7 @@ function Notes({ card }) {
                             </div>
                         </div>
                     </section>
+                    )}
                 </div>
             </div>
 

@@ -12,6 +12,8 @@ import { unwrapListResponse } from "@/shared/helpers/callFileFormOptions";
 import { notify } from "@/components/Toaster";
 import DeleteConfirmationModal from "@/components/DeleteConfirmationModal";
 import useAuthReducer from "@/store/AuthReducer";
+import ListRevealHint from "../../../shared/components/ListRevealHint";
+import useListRevealShortcut from "../../../shared/hooks/useListRevealShortcut";
 
 const QUILL_MODULES = {
     toolbar: [
@@ -352,7 +354,7 @@ function Comments({ card }) {
     const [commentFilter] = useState("");
     const [expandAll] = useState(false);
     const [sendAsEmail, setSendAsEmail] = useState(false);
-    const [isListVisible, setIsListVisible] = useState(false);
+    const isListVisible = useListRevealShortcut();
     const [emailFrom, setEmailFrom] = useState("");
     const [emailTo, setEmailTo] = useState("");
 
@@ -416,35 +418,6 @@ function Comments({ card }) {
     useEffect(() => {
         loadComments();
     }, [loadComments]);
-
-    // Comment listing is hidden by default; holding Space + E + A together toggles it.
-    // Ignored while typing in an input/editor so normal text entry never triggers it.
-    useEffect(() => {
-        const pressedKeys = new Set();
-        const isTypingTarget = (target) =>
-            target?.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target?.tagName);
-
-        const handleKeyDown = (event) => {
-            if (isTypingTarget(event.target)) return;
-            pressedKeys.add(event.code);
-            if (["Space", "KeyE", "KeyA"].every((code) => pressedKeys.has(code))) {
-                event.preventDefault();
-                pressedKeys.clear();
-                setIsListVisible((prev) => !prev);
-            }
-        };
-        const handleKeyUp = (event) => pressedKeys.delete(event.code);
-        const handleBlur = () => pressedKeys.clear();
-
-        window.addEventListener("keydown", handleKeyDown);
-        window.addEventListener("keyup", handleKeyUp);
-        window.addEventListener("blur", handleBlur);
-        return () => {
-            window.removeEventListener("keydown", handleKeyDown);
-            window.removeEventListener("keyup", handleKeyUp);
-            window.removeEventListener("blur", handleBlur);
-        };
-    }, []);
 
     useEffect(() => {
         if (fromEmail && !emailFrom) setEmailFrom(fromEmail);
@@ -844,20 +817,7 @@ function Comments({ card }) {
                                     </div>
                                 )}
                                 <div className="comments-tab-mention-host">
-                                    {!isListVisible && (
-                                        <div className="comments-tab-reveal-hint" aria-hidden="true">
-                                            <FiMessageSquare size={12} className="comments-tab-reveal-icon" />
-                                            <span>Press</span>
-                                            <span className="comments-tab-reveal-keys">
-                                                <kbd>Space</kbd>
-                                                <span className="comments-tab-reveal-plus">+</span>
-                                                <kbd>E</kbd>
-                                                <span className="comments-tab-reveal-plus">+</span>
-                                                <kbd>A</kbd>
-                                            </span>
-                                            <span>to view comments</span>
-                                        </div>
-                                    )}
+                                    <ListRevealHint label="comments" isListVisible={isListVisible} />
                                     <div className="react-quill-wrapper comments-tab-quill">
                                         <ReactQuill
                                             ref={quillRef}

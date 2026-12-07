@@ -253,6 +253,29 @@
   }
 }
 
+/* Form is in edit mode (bound to a task selected from the list) */
+.task-tab-panel--editing {
+  border-color: #00368c;
+  box-shadow: 0 0 0 3px rgba(0, 54, 140, 0.08);
+}
+
+[data-theme="dark"] .task-tab-panel--editing {
+  border-color: var(--cf-accent);
+  box-shadow: 0 0 0 3px var(--cf-accent-tint-soft);
+}
+
+/* Task title/description stretches to fill the space above the save button */
+.task-tab-field--grow {
+  flex: 1 1 auto;
+  min-height: 0;
+
+  .task-tab-textarea {
+    flex: 1 1 auto;
+    min-height: 110px;
+    resize: none;
+  }
+}
+
 .task-tab-save-row {
   display: flex;
   align-items: center;

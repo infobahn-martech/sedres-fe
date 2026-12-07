@@ -12,29 +12,30 @@
   width: 100%;
 }
 
+/* Stacked layout (mirrors Comments): editor on top fills the tab while the
+   listing is hidden; 50/50 split with an internally scrolling listing when shown. */
 .notes-tab-layout {
   display: flex;
-  flex-direction: row;
+  flex-direction: column;
   flex: 1;
   min-height: 0;
-  gap: 16px;
+  gap: 12px;
   width: 100%;
+  overflow: hidden;
 }
 
 .notes-tab-editor {
-  flex: 1 1 auto;
+  flex: 1 1 0;
   min-width: 0;
-  height: 100%;
+  min-height: 0;
   display: flex;
   flex-direction: column;
 }
 
 .notes-tab-list {
-  flex: 0 0 340px;
-  max-width: 42%;
+  flex: 1 1 0;
   min-width: 0;
   min-height: 0;
-  height: 100%;
   display: flex;
   flex-direction: column;
 }
@@ -157,7 +158,7 @@
 
   .ql-editor {
     flex: 1;
-    min-height: 120px;
+    min-height: 80px;
     height: auto;
     padding: 12px 14px;
     line-height: 1.55;
@@ -562,22 +563,42 @@
   white-space: nowrap;
 }
 
-@media (max-width: 900px) {
-  .notes-tab-layout {
-    flex-direction: column;
+/* Flat feed rows separated by dividers (matches the Comments listing) */
+.notes-tab-list .notes-tab-list-items {
+  gap: 0;
+}
+
+.notes-tab-list .notes-tab-note-card {
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+
+  & + .notes-tab-note-card {
+    margin-top: 4px;
+
+    &::after {
+      content: "";
+      position: absolute;
+      left: 10px;
+      right: 10px;
+      top: -3px;
+      height: 1px;
+      background: var(--border-primary);
+    }
   }
 
-  .notes-tab-editor {
-    flex: 0 0 auto;
-    max-width: 100%;
-    height: auto;
+  &:hover {
+    background: var(--bg-secondary);
+    box-shadow: none;
   }
+}
 
-  .notes-tab-list {
-    flex: 1 1 auto;
-    max-width: 100%;
-    height: auto;
-  }
+.notes-tab-list .notes-tab-note-card--editing {
+  background: var(--bg-secondary);
+}
+
+.notes-tab-list .notes-tab-note-body {
+  font-size: 13.5px;
 }
 
 // ==========================================================

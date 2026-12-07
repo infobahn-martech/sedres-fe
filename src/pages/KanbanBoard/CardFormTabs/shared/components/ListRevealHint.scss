@@ -1,0 +1,88 @@
+/* "Press Space + E + A" hint — sits at the right end of an editor toolbar,
+   styled with the same amber palette as the GRO AI-translation notice. */
+.list-reveal-hint {
+  position: absolute;
+  top: 7px;
+  right: 10px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px 0 4px;
+  border: 1px solid #f5e2b0;
+  border-radius: 999px;
+  background: #fffaeb;
+  color: #8a5a00;
+  font-family: "Manrope", sans-serif;
+  font-size: 11.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  pointer-events: none;
+  user-select: none;
+}
+
+.list-reveal-hint-icon {
+  width: 18px;
+  height: 18px;
+  padding: 3px;
+  border-radius: 50%;
+  background: #fdecc0;
+  color: #d99a00;
+  flex-shrink: 0;
+}
+
+.list-reveal-hint-keys {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+
+  kbd {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 20px;
+    height: 18px;
+    padding: 0 5px;
+    border: 1px solid #f5d48a;
+    border-bottom-width: 2px;
+    border-radius: 5px;
+    background: #fff;
+    color: #8a5a00;
+    font-family: "Manrope", sans-serif;
+    font-size: 10.5px;
+    font-weight: 700;
+    line-height: 1;
+  }
+}
+
+.list-reveal-hint-plus {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #d99a00;
+}
+
+@media (max-width: 900px) {
+  .list-reveal-hint {
+    display: none;
+  }
+}
+
+[data-theme="dark"] {
+  .list-reveal-hint {
+    border-color: rgba(245, 212, 138, 0.35);
+    background: rgba(217, 154, 0, 0.12);
+    color: #f5c86a;
+  }
+
+  .list-reveal-hint-icon {
+    background: rgba(217, 154, 0, 0.2);
+    color: #f5c86a;
+  }
+
+  .list-reveal-hint-keys kbd {
+    border-color: rgba(245, 212, 138, 0.4);
+    background: transparent;
+    color: #f5c86a;
+  }
+}

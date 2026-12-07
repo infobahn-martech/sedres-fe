@@ -123,14 +123,8 @@ function Subtasks({ card }) {
     const [isLoading, setIsLoading] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
     const [editingId, setEditingId] = useState(null);
-    const [editDescription, setEditDescription] = useState("");
-    const [editAssignedTo, setEditAssignedTo] = useState("");
-    const [editDueDate, setEditDueDate] = useState("");
-    const [editDueTime, setEditDueTime] = useState("");
-    const [editDocumentFile, setEditDocumentFile] = useState(null);
-    const [editDocumentRemoved, setEditDocumentRemoved] = useState(false);
-    const [editCompleted, setEditCompleted] = useState(false);
-    const [isUpdating, setIsUpdating] = useState(false);
+    const [documentRemoved, setDocumentRemoved] = useState(false);
+    const [completed, setCompleted] = useState(false);
     const [togglingId, setTogglingId] = useState(null);
     const [title, setTitle] = useState("");
     const [assignUserId, setAssignUserId] = useState("");
@@ -184,12 +178,22 @@ function Subtasks({ card }) {
 
     const hasTasks = tasks.length > 0;
 
+    const editingTask = useMemo(
+        () => (editingId ? tasks.find((task) => task.id === editingId) ?? null : null),
+        [editingId, tasks]
+    );
+    const isEditMode = Boolean(editingTask);
+    const existingDocument = isEditMode && !documentRemoved ? editingTask.document : null;
+
     const resetForm = useCallback(() => {
+        setEditingId(null);
         setTitle("");
         setAssignUserId("");
         setDueDate("");
         setDueTime("");
         setDocumentFile(null);
+        setDocumentRemoved(false);
+        setCompleted(false);
     }, []);
 
     const handleDocumentChange = useCallback((event) => {
@@ -204,93 +208,57 @@ function Subtasks({ card }) {
         setDocumentFile(validFiles[0]);
     }, []);
 
-    const handleEditDocumentChange = useCallback((event) => {
-        const file = event.target.files?.[0] || null;
-        event.target.value = "";
-        if (!file) return;
-        const { validFiles, rejectedFiles } = validateDocumentFiles([file]);
-        if (rejectedFiles.length > 0) {
-            notify(`"${rejectedFiles[0].name}" — ${rejectedFiles[0].reason}`, "error");
-            return;
-        }
-        setEditDocumentFile(validFiles[0]);
-    }, []);
-
     const handleRemoveDocument = useCallback(() => {
         setDocumentFile(null);
     }, []);
 
+    // Edit binds the selected task's values into the left-hand form.
+    const handleEditOpen = useCallback((task) => {
+        setEditingId(task.id);
+        setTitle(task.title);
+        setAssignUserId(task.assignee?.user_id ?? "");
+        setDueDate(task.dueDate ?? "");
+        setDueTime(task.dueTime ?? "");
+        setDocumentFile(null);
+        setDocumentRemoved(false);
+        setCompleted(task.completed);
+    }, []);
+
     const handleSave = useCallback(async () => {
         const trimmedTitle = title.trim();
-        if (!trimmedTitle || !assignUserId || !dueDate || !cardId) return;
+        if (!trimmedTitle || !assignUserId || !dueDate || !cardId || isSaving) return;
 
         const formData = new FormData();
-        formData.append("card_id", String(cardId));
+        if (editingId) {
+            formData.append("subtask_id", String(editingId));
+        } else {
+            formData.append("card_id", String(cardId));
+        }
         formData.append("description", trimmedTitle);
-        if (assignUserId) formData.append("assigned_to", String(assignUserId));
+        formData.append("assigned_to", String(assignUserId));
         const dueDateStr = buildDueDateString(dueDate, dueTime);
         if (dueDateStr) formData.append("due_date", dueDateStr);
         if (documentFile) formData.append("document", documentFile);
+        else if (editingId && documentRemoved) formData.append("document", "");
+        if (editingId) formData.append("is_completed", completed ? "1" : "0");
 
         setIsSaving(true);
         try {
-            await kanbanBoardService.createSubtask(formData);
-            notify("Task saved successfully.", "success");
+            if (editingId) {
+                await kanbanBoardService.updateSubtask(formData);
+                notify("Task updated successfully.", "success");
+            } else {
+                await kanbanBoardService.createSubtask(formData);
+                notify("Task saved successfully.", "success");
+            }
             resetForm();
             await loadSubtasks();
         } catch {
-            notify("Failed to save task.", "error");
+            notify(editingId ? "Failed to update task." : "Failed to save task.", "error");
         } finally {
             setIsSaving(false);
         }
-    }, [title, assignUserId, dueDate, dueTime, documentFile, cardId, resetForm, loadSubtasks]);
-
-    const handleEditOpen = useCallback((task) => {
-        setEditingId(task.id);
-        setEditDescription(task.title);
-        setEditAssignedTo(task.assignee?.user_id ?? "");
-        setEditDueDate(task.dueDate ?? "");
-        setEditDueTime(task.dueTime ?? "");
-        setEditDocumentFile(null);
-        setEditDocumentRemoved(false);
-        setEditCompleted(task.completed);
-    }, []);
-
-    const handleEditCancel = useCallback(() => {
-        setEditingId(null);
-        setEditDescription("");
-        setEditAssignedTo("");
-        setEditDueDate("");
-        setEditDueTime("");
-        setEditDocumentFile(null);
-        setEditDocumentRemoved(false);
-        setEditCompleted(false);
-    }, []);
-
-    const handleUpdate = useCallback(async (taskId) => {
-        const trimmed = editDescription.trim();
-        if (!trimmed || !editAssignedTo || !editDueDate) return;
-        setIsUpdating(true);
-        try {
-            const formData = new FormData();
-            formData.append("subtask_id", String(taskId));
-            formData.append("description", trimmed);
-            if (editAssignedTo) formData.append("assigned_to", String(editAssignedTo));
-            const dueDateStr = buildDueDateString(editDueDate, editDueTime);
-            if (dueDateStr) formData.append("due_date", dueDateStr);
-            if (editDocumentFile) formData.append("document", editDocumentFile);
-            else if (editDocumentRemoved) formData.append("document", "");
-            formData.append("is_completed", editCompleted ? "1" : "0");
-            await kanbanBoardService.updateSubtask(formData);
-            notify("Task updated successfully.", "success");
-            handleEditCancel();
-            await loadSubtasks();
-        } catch {
-            notify("Failed to update task.", "error");
-        } finally {
-            setIsUpdating(false);
-        }
-    }, [editDescription, editAssignedTo, editDueDate, editDueTime, editDocumentFile, editDocumentRemoved, editCompleted, handleEditCancel, loadSubtasks]);
+    }, [title, assignUserId, dueDate, dueTime, documentFile, documentRemoved, completed, editingId, cardId, isSaving, resetForm, loadSubtasks]);
 
     const handleToggleComplete = useCallback(async (task) => {
         const nextCompleted = !task.completed;
@@ -312,10 +280,10 @@ function Subtasks({ card }) {
         <div className="cardform-body cardform-body--feed-tab">
             <div className="task-tab">
                 <div className="task-tab-layout">
-                    <section className="task-tab-editor" aria-label="Add a task">
-                        <div className="task-tab-panel">
+                    <section className="task-tab-editor" aria-label={isEditMode ? "Edit task" : "Add a task"}>
+                        <div className={`task-tab-panel${isEditMode ? " task-tab-panel--editing" : ""}`}>
                             <div className="task-tab-editor-body">
-                                <h3 className="task-tab-form-title">Add Task</h3>
+                                <h3 className="task-tab-form-title">{isEditMode ? "Edit Task" : "Add Task"}</h3>
 
                                 <div className="task-tab-field-row">
                                     <div className="task-tab-field">
@@ -387,6 +355,34 @@ function Subtasks({ card }) {
                                                     &times;
                                                 </button>
                                             </div>
+                                        ) : existingDocument ? (
+                                            <div className="task-tab-doc-chip">
+                                                <span className="task-tab-doc-name" title={existingDocument.name}>
+                                                    {existingDocument.name}
+                                                </span>
+                                                {existingDocument.url && (
+                                                    <a
+                                                        className="task-tab-doc-view"
+                                                        href={existingDocument.url}
+                                                        target="_blank"
+                                                        rel="noopener noreferrer"
+                                                        title="View document"
+                                                        aria-label="View document"
+                                                    >
+                                                        <FiEye size={12} />
+                                                    </a>
+                                                )}
+                                                <button
+                                                    type="button"
+                                                    className="task-tab-doc-remove"
+                                                    onClick={() => setDocumentRemoved(true)}
+                                                    disabled={isSaving}
+                                                    title="Delete document"
+                                                    aria-label="Delete document"
+                                                >
+                                                    <FiTrash2 size={12} />
+                                                </button>
+                                            </div>
                                         ) : (
                                             <label className="task-tab-doc-upload" htmlFor="subtask-document">
                                                 <FiPaperclip size={13} />
@@ -403,9 +399,23 @@ function Subtasks({ card }) {
                                         )}
                                         <span className="task-tab-doc-hint">{DOCUMENT_HINT}</span>
                                     </div>
+
+                                    {isEditMode && (
+                                        <div className="task-tab-field">
+                                            <label className="task-tab-label">Status</label>
+                                            <SearchableSelect
+                                                className="cf-owner-searchable-select"
+                                                value={completed ? "1" : "0"}
+                                                onChange={(event) => setCompleted(event.target.value === "1")}
+                                                options={STATUS_OPTIONS}
+                                                placeholder="Select status"
+                                                disabled={isSaving}
+                                            />
+                                        </div>
+                                    )}
                                 </div>
 
-                                <div className="task-tab-field">
+                                <div className="task-tab-field task-tab-field--grow">
                                     <label className="task-tab-label" htmlFor="subtask-title">
                                         Task title / description <span className="task-tab-required">*</span>
                                     </label>
@@ -421,14 +431,26 @@ function Subtasks({ card }) {
                                 </div>
 
                                 <div className="task-tab-save-row">
+                                    {isEditMode && (
+                                        <button
+                                            type="button"
+                                            className="task-tab-cancel-btn"
+                                            onClick={resetForm}
+                                            disabled={isSaving}
+                                        >
+                                            Cancel
+                                        </button>
+                                    )}
                                     <button
                                         type="button"
                                         className="task-tab-save-btn"
                                         onClick={handleSave}
                                         disabled={!title.trim() || !assignUserId || !dueDate || isSaving}
                                     >
-                                        <FiPlus size={14} />
-                                        {isSaving ? "Saving..." : "Add Task"}
+                                        {isEditMode ? <FiCheck size={14} /> : <FiPlus size={14} />}
+                                        {isEditMode
+                                            ? (isSaving ? "Updating..." : "Update Task")
+                                            : (isSaving ? "Saving..." : "Add Task")}
                                     </button>
                                 </div>
                             </div>
@@ -463,116 +485,6 @@ function Subtasks({ card }) {
                                                     className={`task-tab-task-card${task.completed ? " task-tab-task-card--completed" : ""}${isEditing ? " task-tab-task-card--editing" : ""}`}
                                                     key={task.id}
                                                 >
-                                                    {isEditing ? (
-                                                        <div className="task-tab-edit-form">
-                                                            <div className="task-tab-field">
-                                                                <label className="task-tab-label">Description <span className="task-tab-required">*</span></label>
-                                                                <textarea
-                                                                    className="task-tab-textarea"
-                                                                    rows={3}
-                                                                    value={editDescription}
-                                                                    onChange={(e) => setEditDescription(e.target.value)}
-                                                                    disabled={isUpdating}
-                                                                />
-                                                            </div>
-                                                            <div className="task-tab-field-row task-tab-field-row--pair">
-                                                                <div className="task-tab-field">
-                                                                    <label className="task-tab-label">Assign User <span className="task-tab-required">*</span></label>
-                                                                    <SearchableSelect
-                                                                        className="cf-owner-searchable-select"
-                                                                        value={editAssignedTo === "" ? "" : String(editAssignedTo)}
-                                                                        onChange={(e) => setEditAssignedTo(e.target.value)}
-                                                                        options={userOptions}
-                                                                        placeholder={usersLoading ? "Loading..." : "Select user"}
-                                                                        searchPlaceholder={deriveSearchPlaceholder("Select user")}
-                                                                        disabled={usersLoading || isUpdating}
-                                                                        renderOption={(option) => (
-                                                                            <div className="cf-searchable-option-with-avatar">
-                                                                                <UserOptionAvatar avatarUrl={option.avatar} label={option.label} className="cf-owner-avatar--sm" />
-                                                                                <span>{option.label}</span>
-                                                                            </div>
-                                                                        )}
-                                                                    />
-                                                                </div>
-                                                                <div className="task-tab-field">
-                                                                    <label className="task-tab-label">Due Date &amp; Time <span className="task-tab-required">*</span></label>
-                                                                    <DateTimePickerField
-                                                                        dateValue={editDueDate}
-                                                                        timeValue={editDueTime}
-                                                                        onDateTimeChange={({ date, time }) => {
-                                                                            setEditDueDate(date);
-                                                                            setEditDueTime(time);
-                                                                        }}
-                                                                        disabled={isUpdating}
-                                                                    />
-                                                                </div>
-                                                            </div>
-                                                            <div className="task-tab-field-row task-tab-field-row--pair">
-                                                                <div className="task-tab-field">
-                                                                    <label className="task-tab-label">Document</label>
-                                                                    {editDocumentFile ? (
-                                                                        <div className="task-tab-doc-chip">
-                                                                            <span className="task-tab-doc-name" title={editDocumentFile.name}>{editDocumentFile.name}</span>
-                                                                            <button type="button" className="task-tab-doc-remove" onClick={() => setEditDocumentFile(null)} disabled={isUpdating}>&times;</button>
-                                                                        </div>
-                                                                    ) : task.document && !editDocumentRemoved ? (
-                                                                        <div className="task-tab-doc-chip">
-                                                                            <span className="task-tab-doc-name" title={task.document.name}>{task.document.name}</span>
-                                                                            {task.document.url && (
-                                                                                <a
-                                                                                    className="task-tab-doc-view"
-                                                                                    href={task.document.url}
-                                                                                    target="_blank"
-                                                                                    rel="noopener noreferrer"
-                                                                                    title="View document"
-                                                                                    aria-label="View document"
-                                                                                >
-                                                                                    <FiEye size={12} />
-                                                                                </a>
-                                                                            )}
-                                                                            <button
-                                                                                type="button"
-                                                                                className="task-tab-doc-remove"
-                                                                                onClick={() => setEditDocumentRemoved(true)}
-                                                                                disabled={isUpdating}
-                                                                                title="Delete document"
-                                                                                aria-label="Delete document"
-                                                                            >
-                                                                                <FiTrash2 size={12} />
-                                                                            </button>
-                                                                        </div>
-                                                                    ) : (
-                                                                        <label className="task-tab-doc-upload">
-                                                                            <FiPaperclip size={13} />
-                                                                            <span>Upload document</span>
-                                                                            <input type="file" accept={DOCUMENT_ACCEPT} className="task-tab-doc-input" disabled={isUpdating} onChange={handleEditDocumentChange} />
-                                                                        </label>
-                                                                    )}
-                                                                    <span className="task-tab-doc-hint">{DOCUMENT_HINT}</span>
-                                                                </div>
-                                                                <div className="task-tab-field">
-                                                                    <label className="task-tab-label">Status</label>
-                                                                    <SearchableSelect
-                                                                        className="cf-owner-searchable-select"
-                                                                        value={editCompleted ? "1" : "0"}
-                                                                        onChange={(e) => setEditCompleted(e.target.value === "1")}
-                                                                        options={STATUS_OPTIONS}
-                                                                        placeholder="Select status"
-                                                                        disabled={isUpdating}
-                                                                    />
-                                                                </div>
-                                                            </div>
-                                                            <div className="task-tab-edit-actions">
-                                                                <button type="button" className="task-tab-save-btn" onClick={() => handleUpdate(task.id)} disabled={!editDescription.trim() || !editAssignedTo || !editDueDate || isUpdating}>
-                                                                    <FiCheck size={14} />
-                                                                    {isUpdating ? "Saving..." : "Update"}
-                                                                </button>
-                                                                <button type="button" className="task-tab-cancel-btn" onClick={handleEditCancel} disabled={isUpdating}>
-                                                                    Cancel
-                                                                </button>
-                                                            </div>
-                                                        </div>
-                                                    ) : (
                                                         <>
                                                             <div className="task-tab-task-header">
                                                                 <p className="task-tab-task-title">{task.title}</p>
@@ -627,7 +539,6 @@ function Subtasks({ card }) {
                                                                 )}
                                                             </div>
                                                         </>
-                                                    )}
                                                 </li>
                                             );
                                         })}
