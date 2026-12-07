@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import formTemplateService from '../services/formTemplateService';
+import customFieldService from '../services/customFieldService';
 import useAlertReducer from './AlertReducer';
 
 const useFormTemplateReducer = create((set) => ({
@@ -8,6 +9,8 @@ const useFormTemplateReducer = create((set) => ({
   isLoadingMasterLookups: false,
   masterLookups: null,
   isLoadingSystemBindings: false,
+  isLoadingCustomFieldLookup: false,
+  customFieldLookup: null,
   isLoadingCallTypes: false,
   callTypes: null,
   isLoadingTemplates: false,
@@ -43,6 +46,20 @@ const useFormTemplateReducer = create((set) => ({
       // Leave masterLookups as null on failure so the next mount retries.
       set({ isLoadingMasterLookups: false });
       showError(error?.response?.data?.message ?? error?.message ?? 'Failed to fetch master modules');
+    }
+  },
+
+  // Fields the template builder's "Add field" picker offers (custom_field/lookup).
+  getCustomFieldLookup: async () => {
+    try {
+      set({ isLoadingCustomFieldLookup: true });
+      const { data } = await customFieldService.getCustomFieldLookup();
+      set({ customFieldLookup: data?.data ?? [], isLoadingCustomFieldLookup: false });
+    } catch (error) {
+      const { error: showError } = useAlertReducer.getState();
+      // Leave customFieldLookup as null on failure so reopening the picker retries.
+      set({ isLoadingCustomFieldLookup: false });
+      showError(error?.response?.data?.message ?? error?.message ?? 'Failed to fetch fields');
     }
   },
 

@@ -92,6 +92,7 @@ const mapTemplateField = (f) => {
     return {
         id: makeId("field"),
         fieldId: f.fieldId ?? f.field_id ?? null,
+        customFieldId: f.customFieldId ?? f.custom_field_id ?? null,
         label: f.label ?? f.field_label ?? "",
         type: f.type ?? f.type_key ?? "text",
         required: isFlagTrue(f.required ?? f.is_required),
@@ -254,6 +255,27 @@ const syncSystemBindingFields = (fields, bindings, removedKeys = []) => {
         ordered.splice(at, 0, field);
     });
     return alignLayoutToOrder(ordered);
+};
+
+// A custom_field/lookup entry as a builder field. The field is defined in the
+// custom field master, so a locked one (is_locked) keeps its label, type and
+// options source; the template still decides whether it's required.
+const mapLookupField = (lookup) => {
+    const locked = isFlagTrue(lookup.is_locked);
+    const isTimeObjectLink = lookup.source_time_object_id !== null && lookup.source_time_object_id !== undefined;
+    return {
+        ...createBlankField(),
+        customFieldId: lookup.custom_field_id ?? null,
+        fieldKey: lookup.field_key ?? null,
+        label: lookup.field_label ?? "",
+        type: String(lookup.type_key ?? "text").toLowerCase(),
+        options: (lookup.options ?? []).map((opt) => opt?.option_label ?? ""),
+        optionIds: (lookup.options ?? []).map(() => null),
+        optionsSource: lookup.option_source === "master" || isTimeObjectLink ? "master" : "manual",
+        masterModule: lookup.master_key ?? "",
+        timeObjectId: toIdString(lookup.source_time_object_id),
+        permissions: { ...readFieldPermissions(null), label: !locked, type: !locked, source: !locked },
+    };
 };
 
 const buildTabFromStructure = (st, prefix = "tab") => ({
@@ -845,6 +867,7 @@ function TemplateBuilderBody({ initialTemplate = null, onClose, onSaved }) {
         getMasterLookups, masterLookups, isLoadingMasterLookups,
         getCallTypes, callTypes, isLoadingCallTypes: callTypesLoading,
         getSystemBindings,
+        getCustomFieldLookup, customFieldLookup, isLoadingCustomFieldLookup,
         saveCardTemplate, isSaving,
     } = useFormTemplateReducer((s) => s);
     const isEditMode = Boolean(initialTemplate);
@@ -882,6 +905,9 @@ function TemplateBuilderBody({ initialTemplate = null, onClose, onSaved }) {
     const [newSubTabName, setNewSubTabName] = useState("");
     const [editingSubTabId, setEditingSubTabId] = useState(null);
     const [editingSubTabName, setEditingSubTabName] = useState("");
+
+    // "Add field" opens a picker over custom_field/lookup instead of adding a blank field.
+    const [pickingField, setPickingField] = useState(false);
 
     const [dragIndex, setDragIndex] = useState(null);
     const [dragOverIndex, setDragOverIndex] = useState(null);
@@ -1274,9 +1300,26 @@ function TemplateBuilderBody({ initialTemplate = null, onClose, onSaved }) {
         });
     };
 
+    // Lookup fields already in the active tab/subtab aren't offered again.
+    const lookupFieldOptions = (() => {
+        const usedIds = new Set(activeFields.map((f) => f.customFieldId).filter((id) => id !== null && id !== undefined).map(String));
+        const usedKeys = new Set(activeFields.flatMap((f) => [f.fieldKey, f.systemBindingKey]).filter(Boolean));
+        return (customFieldLookup ?? [])
+            .filter((lf) => !usedIds.has(String(lf.custom_field_id)) && !usedKeys.has(lf.field_key))
+            .map((lf) => ({ value: String(lf.custom_field_id), label: lf.field_label ?? lf.field_key ?? "" }));
+    })();
+
     const handleAddField = () => {
+        setPickingField(true);
+        if (customFieldLookup === null && !isLoadingCustomFieldLookup) getCustomFieldLookup();
+    };
+
+    const handlePickLookupField = (customFieldId) => {
+        const lookup = (customFieldLookup ?? []).find((lf) => String(lf.custom_field_id) === String(customFieldId));
+        setPickingField(false);
+        if (!lookup) return;
         recordHistory();
-        updateFieldsScope((fields) => alignLayoutToOrder([createBlankField(), ...fields]));
+        updateFieldsScope((fields) => alignLayoutToOrder([mapLookupField(lookup), ...fields]));
     };
 
     const handleUpdateField = (fieldId, key, value) => {
@@ -1889,14 +1932,38 @@ function TemplateBuilderBody({ initialTemplate = null, onClose, onSaved }) {
                         <>
                         <div className="ctm-fields-header">
                             <p className="ctm-section-title" style={{ margin: 0 }}>{isSectionScope ? "Custom Fields" : "Fields"}</p>
-                            {activeFields.length > 0 && (
+                            {activeFields.length > 0 && !pickingField && (
                                 <button type="button" className="ctm-add-field-btn ctm-add-field-btn--sm" onClick={handleAddField} aria-label="Add field" title="Add field">
                                     <FiPlus size={14} />
                                 </button>
                             )}
                         </div>
 
-                        {activeFields.length === 0 && (
+                        {pickingField && (
+                            <div className="ctm-field-picker-wrap">
+                            <p className="ctm-field-options-label">Add from Custom Fields</p>
+                            <p className="ctm-field-control-hint">Pick a field from the custom field library to add it to this tab.</p>
+                            <div className="ctm-field-picker">
+                                <SearchableSelect
+                                    className="ctm-field-picker-select"
+                                    value=""
+                                    onChange={(e) => handlePickLookupField(e.target.value)}
+                                    options={lookupFieldOptions}
+                                    placeholder={isLoadingCustomFieldLookup ? "Loading custom fields..." : "Select a custom field"}
+                                    searchPlaceholder="Search custom fields..."
+                                    noResultsText={customFieldLookup?.length ? "All custom fields are already added" : "No custom fields found"}
+                                    disabled={isLoadingCustomFieldLookup || customFieldLookup === null}
+                                    menuPortalTarget={document.body}
+                                    menuPlacement="auto"
+                                />
+                                <button type="button" className="ctm-tab-icon-btn" onClick={() => setPickingField(false)} aria-label="Cancel adding field" title="Cancel">
+                                    <FiX size={14} />
+                                </button>
+                            </div>
+                            </div>
+                        )}
+
+                        {activeFields.length === 0 && !pickingField && (
                             <div className="ctm-fields-empty">
                                 <p>
                                     {isSectionScope
