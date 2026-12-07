@@ -466,6 +466,21 @@ const useBusinessRuleReducer = create((set, get) => ({
         }
     },
 
+    // A field's choices limited to the given boards, keyed `${regularFieldId}:${boardIds}`; kept apart
+    // from fieldDetailsByKey so a filtered list never replaces the unfiltered one. null = no list came.
+    boardChoicesByKey: {},
+
+    getBoardChoices: async (fieldId, boardIds) => {
+        let options = null;
+        try {
+            const { data } = await businessRuleService.getFieldDetails('regular', fieldId, { params: { board_ids: boardIds } });
+            options = data?.data?.options ?? null;
+        } catch {
+            options = null;
+        }
+        set((state) => ({ boardChoicesByKey: { ...state.boardChoicesByKey, [`${fieldId}:${boardIds}`]: options } }));
+    },
+
     masterOptionsByKey: {},
 
     getMasterOptions: async (masterKey) => {

@@ -7,7 +7,7 @@ import SearchableSelect from '../../../components/form/SearchableSelect';
 import InlineTextDropdown from './InlineTextDropdown';
 import BusinessRuleFieldValue from './BusinessRuleFieldValue';
 import { isCustomGenericField } from './genericThenAction';
-import { fieldTakesValue, getDateFieldEmptyLabel, getDatePeriods, getOperatorKey, isYesNoOptions, operatorTakesValue, normalizeConnector, splitMultiValue, splitNoValueOperatorLabel, NOT_SET_LABEL } from './businessRuleFieldUtils';
+import { fieldTakesValue, getDateFieldEmptyLabel, getDatePeriods, getOperatorKey, isYesNoOptions, operatorTakesValue, normalizeConnector, splitMultiValue, splitNoValueOperatorLabel, NOT_SET_LABEL, getUsedFieldKey } from './businessRuleFieldUtils';
 import BoardMinimapModal from './BoardMinimapModal';
 import BoardFilterPicker from './BoardFilterPicker';
 import { findLoadedColumnName, isPositionColumnField } from './positionColumnFields';
@@ -206,7 +206,7 @@ function RelativeFilterBox({ label = '', rows, renderPropertyPicker, defaultBoar
                 {operators.length > 0 && isColumnCard && (
                   <InlineTextDropdown
                     value={row.operatorKey}
-                    options={operators.map((op) => ({ value: getOperatorKey(op), label: operatorParts(op).head }))}
+                    options={operators.map((op) => ({ value: getOperatorKey(op), label: op.operator_label, triggerLabel: operatorParts(op).head }))}
                     placeholder="Operator"
                     triggerClassName="br-condition-operator-trigger"
                     onChange={(operatorKey) => setRow(row.id, { operatorKey, value: '', timeUnitId: '' })}
@@ -307,7 +307,7 @@ function RelativeFilterBox({ label = '', rows, renderPropertyPicker, defaultBoar
         show: showPicker,
         onClose: () => setShowPicker(false),
         onSelect: handleSelect,
-        existingFieldLabels: rows.map((row) => (row.fieldLabel || findCatalogField(row)?.field_label || '').trim().toLowerCase()),
+        existingFieldLabels: rows.map((row) => getUsedFieldKey(row.fieldType === 'custom' ? row.fieldId : null, row.fieldLabel || findCatalogField(row)?.field_label)),
       })}
     </div>
   );
