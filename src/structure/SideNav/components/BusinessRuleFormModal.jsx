@@ -4989,13 +4989,6 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
   const [updateRelatedActions, setUpdateRelatedActions] = useState([]);
   const [showUpdateRelatedFieldPicker, setShowUpdateRelatedFieldPicker] = useState(false);
   const [activeUpdateRelatedActionId, setActiveUpdateRelatedActionId] = useState(null);
-  // "Copy the values of these fields from the child into the parent" — a third
-  // repeatable action list alongside update_related/move on cross-card triggers;
-  // same shape as update_related: field-to-copy chips plus its own nested
-  // "if parent card matches this filter" property chips.
-  const [copyValuesActions, setCopyValuesActions] = useState([]);
-  const [showCopyValuesFieldPicker, setShowCopyValuesFieldPicker] = useState(false);
-  const [activeCopyValuesActionId, setActiveCopyValuesActionId] = useState(null);
   // Shared by both the move and update-related sections' nested "if parent/child card
   // matches this filter" property picker — only one such picker can be open at a time,
   // so a single { section, actionId } target is enough to route the picked field back
@@ -5017,7 +5010,7 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
   const [activeCreateSubtaskActionId, setActiveCreateSubtaskActionId] = useState(null);
   const [showCancelConfirm, setShowCancelConfirm] = useState(false);
   // Edit mode only: THEN groups whose saved data has no reliable inverse mapping back into
-  // the editable chip UI (update_parent_card/update_child_card, copy_values_to_parent,
+  // the editable chip UI (update_parent_card/update_child_card,
   // execute_at, and create-subtask create actions) — rendered as a read-only key/value
   // dump instead, keyed by the THEN section id they'd otherwise belong to.
   const [rawSummaryBySectionId, setRawSummaryBySectionId] = useState({});
@@ -5271,14 +5264,6 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
     ? 'parent'
     : updateRelatedActionMeta?.has_child_filter === '1' ? 'child' : null;
 
-  const copyValuesActionMeta = sortedTriggerActions.find((a) =>
-    a.group_type === 'copy_values_to_parent' || a.group_type === 'copy_values_to_child'
-  );
-  const copyValuesActionTypeId = copyValuesActionMeta?.action_type_id;
-  const copyValuesFilterLabel = copyValuesActionMeta?.has_child_filter === '1'
-    ? 'child'
-    : copyValuesActionMeta?.has_parent_filter === '1' ? 'parent' : 'parent';
-
   useEffect(() => {
     if (!show || !rule) return;
     getTriggerConfig(rule.id);
@@ -5319,9 +5304,6 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
     setUpdateRelatedActions([]);
     setShowUpdateRelatedFieldPicker(false);
     setActiveUpdateRelatedActionId(null);
-    setCopyValuesActions([]);
-    setShowCopyValuesFieldPicker(false);
-    setActiveCopyValuesActionId(null);
     setShowRelatedFilterPicker(false);
     setActiveRelatedFilterTarget(null);
     setUpdateActions([]);
@@ -5939,7 +5921,7 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
         return;
       }
 
-      // update_related / copy_values / anything else — no reliable forward mapping exists
+      // update_related / anything else — no reliable forward mapping exists
       // to invert (per confirmed scope), so it's always shown as a raw read-only summary
       // rather than forced into editable-looking fields.
       pushRaw(sectionId, group);
@@ -6273,20 +6255,6 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
     );
   }, [show, workspaces]);
 
-  // copy_values_to_parent/copy_values_to_child aren't optional, many-instance actions the way
-  // create/link/notify/invoke are — a trigger that carries one of these only ever carries
-  // exactly one, so this one instance is auto-created as soon as the trigger config loads,
-  // instead of waiting for an explicit "Add new action" click.
-  useEffect(() => {
-    if (!show || !triggerConfig) return;
-    const actions = triggerConfig.actions ?? [];
-    if (actions.some((a) => a.group_type === 'copy_values_to_parent' || a.group_type === 'copy_values_to_child')) {
-      setCopyValuesActions((prev) => (prev.length === 0
-        ? [{ id: Date.now(), fields: [], filterProperties: [] }]
-        : prev));
-    }
-  }, [show, triggerConfig]);
-
   // Default each condition's operator to the first option (usually "is") as soon as its
   // field details load, so the row reads "Label is" instead of a blank "Select operator".
   // A prefilled (edit-mode) condition carries its own `desiredOperatorLabel` — the operator
@@ -6388,7 +6356,6 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
       removeOtherLinksByType,
       updateActions,
       updateRelatedActions,
-      copyValuesActions,
       notifyActions,
       invokeActions,
       executeAtTime,
@@ -6400,7 +6367,7 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
       predefinedIntervalDays,
       predefinedIntervalStartDate,
       // Then-groups the routing effect couldn't invert into editable state (create-subtask,
-      // update_parent/child_card, copy_values_to_*) — passed through as-is by buildThenActions'
+      // update_parent/child_card) — passed through as-is by buildThenActions'
       // raw fallback so an edit save doesn't wipe them from the rule.
       genericActionValues,
       rawThenActionGroups: Object.values(rawSummaryBySectionId).flat(),
@@ -6857,37 +6824,6 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
   const updateRelatedExistingFieldLabels = (activeUpdateRelatedAction?.fields ?? [])
     .map((f) => f.fieldLabel.trim().toLowerCase());
 
-  const handleAddCopyValuesAction = () => {
-    setCopyValuesActions((prev) => [...prev, { id: Date.now(), fields: [], filterProperties: [] }]);
-  };
-
-  const handleRemoveCopyValuesAction = (id) => {
-    setCopyValuesActions((prev) => prev.filter((a) => a.id !== id));
-  };
-
-  const handleOpenCopyValuesFieldPicker = (id) => {
-    setActiveCopyValuesActionId(id);
-    setShowCopyValuesFieldPicker(true);
-  };
-
-  const handleSelectCopyValuesField = (item, meta) => {
-    const fieldId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-    const label = meta.category_key === 'custom' ? getFieldLabel(item) : (item.label ?? getFieldLabel(item));
-    setCopyValuesActions((prev) => prev.map((a) => (a.id === activeCopyValuesActionId
-      ? { ...a, fields: [...a.fields, { id: fieldId, fieldLabel: label }] }
-      : a)));
-  };
-
-  const handleRemoveCopyValuesField = (actionId, fieldId) => {
-    setCopyValuesActions((prev) => prev.map((a) => (a.id === actionId
-      ? { ...a, fields: a.fields.filter((f) => f.id !== fieldId) }
-      : a)));
-  };
-
-  const activeCopyValuesAction = copyValuesActions.find((a) => a.id === activeCopyValuesActionId);
-  const copyValuesExistingFieldLabels = (activeCopyValuesAction?.fields ?? [])
-    .map((f) => f.fieldLabel.trim().toLowerCase());
-
   const handleOpenRelatedFilterPicker = (section, actionId) => {
     setActiveRelatedFilterTarget({ section, actionId });
     setShowRelatedFilterPicker(true);
@@ -6902,10 +6838,6 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
       setUpdateRelatedActions((prev) => prev.map((a) => (a.id === actionId
         ? { ...a, filterProperties: [...(a.filterProperties ?? []), prop] }
         : a)));
-    } else if (section === 'copy_values') {
-      setCopyValuesActions((prev) => prev.map((a) => (a.id === actionId
-        ? { ...a, filterProperties: [...(a.filterProperties ?? []), prop] }
-        : a)));
     }
   };
 
@@ -6914,18 +6846,12 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
       setUpdateRelatedActions((prev) => prev.map((a) => (a.id === actionId
         ? { ...a, filterProperties: (a.filterProperties ?? []).filter((p) => p.id !== propId) }
         : a)));
-    } else if (section === 'copy_values') {
-      setCopyValuesActions((prev) => prev.map((a) => (a.id === actionId
-        ? { ...a, filterProperties: (a.filterProperties ?? []).filter((p) => p.id !== propId) }
-        : a)));
     }
   };
 
   const activeRelatedFilterAction = activeRelatedFilterTarget?.section === 'update_related'
     ? updateRelatedActions.find((a) => a.id === activeRelatedFilterTarget.actionId)
-    : activeRelatedFilterTarget?.section === 'copy_values'
-      ? copyValuesActions.find((a) => a.id === activeRelatedFilterTarget.actionId)
-      : null;
+    : null;
   const activeRelatedFilterExistingLabels = (activeRelatedFilterAction?.filterProperties ?? [])
     .map((p) => p.fieldLabel.trim().toLowerCase());
 
@@ -9570,66 +9496,6 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
                       </div>
                     ))}
 
-                    {section.id === 'copy_values' && copyValuesActions.map((action) => (
-                      <div key={action.id} className="business-rule-form-action-detail-card">
-                        <button
-                          type="button"
-                          className="business-rule-form-action-detail-close"
-                          onClick={() => handleRemoveCopyValuesAction(action.id)}
-                          aria-label="Remove action"
-                        >
-                          <FiX size={14} />
-                        </button>
-
-                        {action.fields.map((f) => (
-                          <div key={f.id} className="business-rule-form-action-chip">
-                            <span className="business-rule-form-action-chip-label">{f.fieldLabel}</span>
-                            <button
-                              type="button"
-                              className="business-rule-form-condition-remove"
-                              onClick={() => handleRemoveCopyValuesField(action.id, f.id)}
-                              aria-label="Remove field"
-                            >
-                              <FiTrash2 size={14} />
-                            </button>
-                          </div>
-                        ))}
-                        <button
-                          type="button"
-                          className="business-rule-form-add-link"
-                          onClick={() => handleOpenCopyValuesFieldPicker(action.id)}
-                        >
-                          <FiPlus size={14} aria-hidden />
-                          Add new field
-                        </button>
-
-                        <div className="br-related-filter">
-                          <p className="business-rule-form-when-fields-header">if {copyValuesFilterLabel} card matches this filter</p>
-                          {(action.filterProperties ?? []).map((prop) => (
-                            <div key={prop.id} className="business-rule-form-action-chip">
-                              <span className="business-rule-form-action-chip-label">{prop.fieldLabel}</span>
-                              <button
-                                type="button"
-                                className="business-rule-form-condition-remove"
-                                onClick={() => handleRemoveRelatedFilterProperty('copy_values', action.id, prop.id)}
-                                aria-label="Remove property"
-                              >
-                                <FiTrash2 size={14} />
-                              </button>
-                            </div>
-                          ))}
-                          <button
-                            type="button"
-                            className="business-rule-form-add-link"
-                            onClick={() => handleOpenRelatedFilterPicker('copy_values', action.id)}
-                          >
-                            <FiPlus size={14} aria-hidden />
-                            Add new property
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-
                     {section.id === 'notify' && notifyActions.map((action) => (
                       <div key={action.id} className="business-rule-form-action-detail-card">
                         <button
@@ -9754,14 +9620,12 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
                             if (section.id === 'link') setShowLinkActionPicker(true);
                             if (section.id === 'update') setShowUpdateActionPicker(true);
                             if (section.id === 'update_related') handleAddUpdateRelatedAction();
-                            if (section.id === 'copy_values') handleAddCopyValuesAction();
                             if (section.id === 'notify') handleAddNotifyAction();
                             if (section.id === 'invoke') handleAddInvokeAction();
                           }}
                         >
                           <FiPlus size={14} aria-hidden />
                           {section.id === 'update_related' ? 'Add new update action'
-                            : section.id === 'copy_values' ? 'Add new copy values action'
                               : 'Add new action'}
                         </button>
 
@@ -10100,15 +9964,6 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
       existingFieldLabels={updateRelatedExistingFieldLabels}
       triggerTypeId={rule.id}
       actionTypeId={updateRelatedActionTypeId}
-    />
-
-    <RefineUpdateCriteriaModal
-      show={showCopyValuesFieldPicker}
-      onClose={() => setShowCopyValuesFieldPicker(false)}
-      onSelect={handleSelectCopyValuesField}
-      existingFieldLabels={copyValuesExistingFieldLabels}
-      triggerTypeId={rule.id}
-      actionTypeId={copyValuesActionTypeId}
     />
 
     <CardPropertyMatchModal

@@ -229,7 +229,7 @@ const buildWhenFields = (formState, ctx) => {
 };
 
 // Then-action groups the edit-mode routing effect couldn't invert into editable UI state
-// (create-subtask, update_parent/child_card, copy_values_to_parent/child, execute_at —
+// (create-subtask, update_parent/child_card, execute_at —
 // see ThenGroupRawSummary / the THEN routing effect in BusinessRuleFormModal.jsx) are
 // shown read-only instead of being dropped from state entirely. Without this, saving an
 // edit would silently wipe them from the rule, since buildThenActions below only ever
@@ -287,7 +287,7 @@ const buildRawThenActions = (rawGroups, ctx) => {
 const buildThenActions = (formState, ctx) => {
   const {
     createActions, linkActions, removeOtherLinksByType, updateActions,
-    copyValuesActions, notifyActions, invokeActions,
+    notifyActions, invokeActions,
   } = formState;
   const { triggerActions } = ctx;
   const thenActions = [];
@@ -411,16 +411,6 @@ const buildThenActions = (formState, ctx) => {
   // Update related (parent/child) card fields: skipped. Those field chips have no value
   // input yet (the same gap the main "update" section had before this change), so there
   // is nothing valid to send until that input is added.
-
-  // Copy values to parent — best-effort, unverified. No value per field: this action
-  // copies whatever the child's current value is, so only the field reference is sent.
-  const copyValuesActionTypeId = findActionTypeId(triggerActions, 'copy_values');
-  copyValuesActions.filter((action) => action.fields.length > 0).forEach((action) => {
-    thenActions.push({
-      action_type_id: copyValuesActionTypeId,
-      properties: action.fields.map((f) => ({ property_key: 'field_key', property_value: f.fieldLabel, property_value_type: 'string' })),
-    });
-  });
 
   // Notify / invoke: settings are already saved server-side via their own nested
   // modals — only the resulting id is referenced here. notification_id/web_service_id as

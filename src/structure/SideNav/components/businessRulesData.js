@@ -73,17 +73,6 @@ export const ACTION_GROUP_TYPE_TO_SECTION_ID = {
   // dedicated "execute" section, rendered with a time+timezone picker instead of
   // an add/remove action list since there's exactly one schedule per rule.
   execute_at: 'execute',
-  // "Copy the values of these fields from the child into the parent" (e.g. on
-  // "Child card is updated") — its own repeatable section like update_related,
-  // with a field-to-copy chip list plus the same nested parent-filter sub-picker.
-  // Not yet returned by the live get_trigger_config for that trigger (actions: []
-  // there as of this writing), so this key is a best-effort guess pending the
-  // backend seeding real action rows — update it if the real group_type differs.
-  copy_values_to_parent: 'copy_values',
-  // Mirror direction of copy_values_to_parent (e.g. "Child card is updated" triggers) —
-  // same 'copy_values' section/chip-list UI, its own has_child_filter flag drives the
-  // nested "if child card matches this filter" wording instead of "if parent".
-  copy_values_to_child: 'copy_values',
 };
 
 // Action groups the form cannot edit, so they are filtered out of the THEN column and dropped when
