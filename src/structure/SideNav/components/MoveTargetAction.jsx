@@ -11,7 +11,7 @@ const hasPosition = (position) => Boolean(position.boardId || position.workflowI
 
 // "Move card to / Choose where to move" card of the Move the card THEN action. The target is
 // picked on the Board Minimap; only ids are kept, the names shown here are looked up.
-function MoveTargetAction({ position, title = 'Move card to', defaultBoardId = '', embedded = false, startOpen = false, emptyLabel = 'Choose where to move', cellOnly = false, linkLabel = '', onChange }) {
+function MoveTargetAction({ position, title = 'Move card to', defaultBoardId = '', embedded = false, startOpen = false, emptyLabel = 'Choose where to move', cellOnly = false, labelPrefix = '', onEdit = null, onChange }) {
   const [isOpen, setIsOpen] = useState(startOpen);
   const [showMinimap, setShowMinimap] = useState(false);
   const [minimapBoardId, setMinimapBoardId] = useState(position.boardId);
@@ -67,8 +67,8 @@ function MoveTargetAction({ position, title = 'Move card to', defaultBoardId = '
   if (embedded) {
     return (
       <>
-        <button type="button" className="br-create-action-link br-create-action-link--btn" onClick={handleOpenMinimap}>
-          {linkLabel || (hasPosition(position) ? (label || 'Selected') : emptyLabel)}
+        <button type="button" className="br-create-action-link br-create-action-link--btn" onClick={hasPosition(position) && onEdit ? onEdit : handleOpenMinimap}>
+          {hasPosition(position) ? [labelPrefix, label || 'Selected'].filter(Boolean).join(' - ') : emptyLabel}
         </button>
         {minimap}
       </>
@@ -118,7 +118,8 @@ MoveTargetAction.propTypes = {
   startOpen: PropTypes.bool,
   emptyLabel: PropTypes.string,
   cellOnly: PropTypes.bool,
-  linkLabel: PropTypes.string,
+  labelPrefix: PropTypes.string,
+  onEdit: PropTypes.func,
   onChange: PropTypes.func.isRequired,
 };
 

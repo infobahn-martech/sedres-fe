@@ -109,12 +109,11 @@ function GenericActionFields({ action, value, defaultBoardId, startOpen = false,
         {cards.map((card, index) => (
           <CreateCardActionCard
             key={index}
-            action={{ label: 'Create card', title: card.title, position: card.position, fields: card.fields, copyKeys: [], templateId: card.templateId }}
+            action={{ label: 'Create card', title: card.title, position: card.position, fields: card.fields, copyKeys: [] }}
             catalog={entry}
             defaultBoardId={defaultBoardId}
-            templateSelectable
             copyable={false}
-            onChange={(next) => setCards(cards.map((c, i) => (i === index ? { ...c, title: next.title, position: next.position, fields: next.fields, templateId: next.templateId } : c)))}
+            onChange={(next) => setCards(cards.map((c, i) => (i === index ? { ...c, title: next.title, position: next.position, fields: next.fields } : c)))}
             onRemove={() => setCards(cards.filter((c, i) => i !== index))}
           />
         ))}
