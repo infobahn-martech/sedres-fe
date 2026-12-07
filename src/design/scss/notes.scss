@@ -587,14 +587,63 @@
     }
   }
 
-  &:hover {
-    background: var(--bg-secondary);
-    box-shadow: none;
+  /* Accent bar sits inset inside the rounded row instead of on its edge */
+  &::before {
+    left: 6px;
+    top: 14px;
+    bottom: 14px;
+    width: 3px;
+    border-radius: 3px;
+    background: transparent;
+    transition: background 0.15s ease, top 0.15s ease, bottom 0.15s ease;
+  }
+
+  &:hover,
+  &:focus-within {
+    background: rgba(0, 54, 140, 0.035);
+    box-shadow: inset 0 0 0 1px rgba(0, 54, 140, 0.1);
+
+    &::before {
+      background: rgba(0, 54, 140, 0.45);
+    }
+
+    .notes-tab-note-actions {
+      opacity: 1;
+      pointer-events: auto;
+    }
+  }
+
+  /* Hide the divider touching a highlighted row so the tint reads as one block */
+  &:hover::after,
+  &:hover + .notes-tab-note-card::after,
+  &--editing::after,
+  &--editing + .notes-tab-note-card::after {
+    opacity: 0;
   }
 }
 
 .notes-tab-list .notes-tab-note-card--editing {
-  background: var(--bg-secondary);
+  background: rgba(0, 54, 140, 0.06);
+  box-shadow: inset 0 0 0 1px rgba(0, 54, 140, 0.18);
+
+  &::before {
+    top: 10px;
+    bottom: 10px;
+    background: #00368c;
+  }
+}
+
+[data-theme="dark"] {
+  .notes-tab-list .notes-tab-note-card:hover,
+  .notes-tab-list .notes-tab-note-card:focus-within {
+    background: var(--cf-accent-tint-soft);
+    box-shadow: inset 0 0 0 1px var(--cf-accent-ring);
+  }
+
+  .notes-tab-list .notes-tab-note-card--editing {
+    background: var(--cf-accent-tint);
+    box-shadow: inset 0 0 0 1px var(--cf-accent-ring);
+  }
 }
 
 .notes-tab-list .notes-tab-note-body {
@@ -646,4 +695,9 @@
     background: var(--tint-danger-bg);
     color: var(--danger);
   }
+}
+
+/* Listing shown full-page: editor stays mounted but hidden until the listing closes. */
+.notes-tab-editor.is-hidden {
+  display: none;
 }

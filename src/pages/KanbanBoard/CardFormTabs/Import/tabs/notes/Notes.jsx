@@ -93,7 +93,7 @@ function Notes({ card }) {
     const [showDeleteModal, setShowDeleteModal] = useState(false);
     const [selectedNote, setSelectedNote] = useState(null);
     const [isDeleting, setIsDeleting] = useState(false);
-    const isListVisible = useListRevealShortcut();
+    const { isListVisible, hideList } = useListRevealShortcut();
 
     const cardId = getCardId(card);
     const hasNotes = notes.length > 0;
@@ -219,8 +219,9 @@ function Notes({ card }) {
             setEditingNoteId(note.id);
             setNoteText(note.content);
             closeMentionDropdown();
+            hideList();
         },
-        [closeMentionDropdown]
+        [closeMentionDropdown, hideList]
     );
 
     const handleEditCancel = useCallback(() => {
@@ -307,7 +308,11 @@ function Notes({ card }) {
         <div className="cardform-body cardform-body--feed-tab">
             <div className="notes-tab">
                 <div className={`notes-tab-layout${isListVisible ? "" : " notes-tab-layout--list-hidden"}`}>
-                    <section className="notes-tab-editor" aria-label="Write a note">
+                    <section
+                        className={`notes-tab-editor${isListVisible ? " is-hidden" : ""}`}
+                        aria-label="Write a note"
+                        aria-hidden={isListVisible}
+                    >
                         <div className="notes-tab-panel">
                             <div className="notes-tab-editor-body">                   
                                 {editingNoteId ? (
@@ -329,7 +334,7 @@ function Notes({ card }) {
                                 ) : null}
 
                                 <div className="notes-tab-mention-host">
-                                    <ListRevealHint label="notes" isListVisible={isListVisible} />
+                                    {!isListVisible && <ListRevealHint label="notes" />}
                                     <div className="react-quill-wrapper notes-tab-quill">
                                         <ReactQuill
                                             ref={quillRef}
@@ -418,6 +423,7 @@ function Notes({ card }) {
                                 {hasNotes ? (
                                     <span className="notes-tab-list-count">{notes.length}</span>
                                 ) : null}
+                                <ListRevealHint label="notes" isListVisible inline />
                             </div>
                             <div className="notes-tab-list-scroll">
                                 {isNotesLoading ? (

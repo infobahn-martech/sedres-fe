@@ -11,11 +11,11 @@ const HIDE_KEYS = ["Esc"];
  * hidden, "Press Esc to hide …" while shown. Positioned absolutely at the top-right
  * of the nearest positioned ancestor (the editor's mention host), over the toolbar.
  */
-function ListRevealHint({ label, isListVisible }) {
+function ListRevealHint({ label, isListVisible, inline }) {
     const keys = isListVisible ? HIDE_KEYS : SHOW_KEYS;
 
     return (
-        <div className="list-reveal-hint" aria-hidden="true">
+        <div className={`list-reveal-hint${inline ? " list-reveal-hint--inline" : ""}`} aria-hidden="true">
             <FiMessageSquare size={12} className="list-reveal-hint-icon" />
             <span>Press</span>
             <span className="list-reveal-hint-keys">
@@ -36,6 +36,8 @@ function ListRevealHint({ label, isListVisible }) {
 ListRevealHint.propTypes = {
     label: PropTypes.string.isRequired,
     isListVisible: PropTypes.bool,
+    /** Render in normal flow (pushed to the right of a flex row) instead of absolutely positioned. */
+    inline: PropTypes.bool,
 };
 
 export default ListRevealHint;

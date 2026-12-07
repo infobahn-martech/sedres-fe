@@ -354,7 +354,7 @@ function Comments({ card }) {
     const [commentFilter] = useState("");
     const [expandAll] = useState(false);
     const [sendAsEmail, setSendAsEmail] = useState(false);
-    const isListVisible = useListRevealShortcut();
+    const { isListVisible, hideList } = useListRevealShortcut();
     const [emailFrom, setEmailFrom] = useState("");
     const [emailTo, setEmailTo] = useState("");
 
@@ -541,8 +541,11 @@ function Comments({ card }) {
             const manager = managers.find((item) => item.user_name === comment.userName);
             if (manager) addMentionedUserId(manager.user_id);
             closeMentionDropdown();
+            // Editor is hidden while the listing is full-page; bring it back and refocus.
+            hideList();
+            requestAnimationFrame(() => editor.focus());
         },
-        [managers, addMentionedUserId, closeMentionDropdown]
+        [managers, addMentionedUserId, closeMentionDropdown, hideList]
     );
 
     const handleEditOpen = useCallback(
@@ -552,8 +555,9 @@ function Comments({ card }) {
             setSelectedMentionUserIds((comment.mentions || []).map((mention) => mention.user_id));
             setAttachmentFiles([]);
             closeMentionDropdown();
+            hideList();
         },
-        [closeMentionDropdown]
+        [closeMentionDropdown, hideList]
     );
 
     const handleEditCancel = useCallback(() => {
@@ -709,6 +713,7 @@ function Comments({ card }) {
                                 {!isCommentsLoading && hasComments && (
                                     <span className="comments-tab-list-count">{groupedComments.length}</span>
                                 )}
+                                <ListRevealHint label="comments" isListVisible inline />
                             </div>
                             <div className="comments-tab-list-scroll">
                                 {isCommentsLoading ? (
@@ -763,7 +768,11 @@ function Comments({ card }) {
                     </section>
                     )}
 
-                    <section className="comments-tab-editor" aria-label="Write a comment">
+                    <section
+                        className={`comments-tab-editor${isListVisible ? " is-hidden" : ""}`}
+                        aria-label="Write a comment"
+                        aria-hidden={isListVisible}
+                    >
                         <div
                             className={`comments-tab-card comments-tab-card--editor${isAttachmentDragging ? " is-dragging" : ""}`}
                             onDragEnter={(event) => {
@@ -817,7 +826,7 @@ function Comments({ card }) {
                                     </div>
                                 )}
                                 <div className="comments-tab-mention-host">
-                                    <ListRevealHint label="comments" isListVisible={isListVisible} />
+                                    {!isListVisible && <ListRevealHint label="comments" />}
                                     <div className="react-quill-wrapper comments-tab-quill">
                                         <ReactQuill
                                             ref={quillRef}

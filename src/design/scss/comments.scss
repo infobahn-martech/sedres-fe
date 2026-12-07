@@ -744,3 +744,9 @@
     }
   }
 }
+
+/* Listing shown full-page: composer stays mounted (edit/reply need the Quill
+   instance) but is hidden until the listing is closed. */
+.comments-tab-editor.is-hidden {
+  display: none;
+}

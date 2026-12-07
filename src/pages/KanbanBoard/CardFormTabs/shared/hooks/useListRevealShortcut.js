@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 const REVEAL_KEY_CODES = ["Space", "KeyE", "KeyA"];
 
@@ -9,6 +9,8 @@ const isTypingTarget = (target) =>
  * Feed listings (Comments, Notes) are hidden by default; holding Space + E + A
  * together toggles them, and Esc hides an open listing. The Space + E + A combo is
  * ignored while typing in an input/editor so normal text entry never triggers it.
+ * Returns { isListVisible, hideList } — call hideList when an action (edit/reply)
+ * needs the editor back.
  */
 const useListRevealShortcut = () => {
     const [isListVisible, setIsListVisible] = useState(false);
@@ -54,7 +56,9 @@ const useListRevealShortcut = () => {
         return () => window.removeEventListener("keydown", handleEscape, true);
     }, [isListVisible]);
 
-    return isListVisible;
+    const hideList = useCallback(() => setIsListVisible(false), []);
+
+    return { isListVisible, hideList };
 };
 
 export default useListRevealShortcut;
