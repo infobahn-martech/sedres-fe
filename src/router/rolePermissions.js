@@ -64,6 +64,7 @@ export const routePermissions = {
   [ROUTE_PATHS.MWP_HISTORY]: [ROLES.PORT_OPERATOR, ROLES.CEO],
   "/lh-services": [ROLES.PORT_OPERATOR, ROLES.CEO],
   "/transport-company": [ROLES.PORT_OPERATOR, ROLES.CEO],
+  "/rules-audit": [ROLES.PORT_OPERATOR, ROLES.CEO],
   "/hospital-management": [ROLES.PORT_OPERATOR, ROLES.CEO],
   "/medical-services": [ROLES.PORT_OPERATOR, ROLES.CEO],
   "/hospital-services": [ROLES.PORT_OPERATOR, ROLES.CEO],

@@ -88,6 +88,7 @@ import OrderManagement from "../pages/TransportPortal/OrderManagement";
 import HotelPortalDashboard from "../pages/HotelPortal/Dashboard";
 import HotelPortalInvoices from "../pages/HotelPortal/Invoices";
 import TransportCompany from "../pages/TransportCompany";
+import RulesAudit from "../pages/RulesAudit";
 import Hospital from "../pages/Hospital";
 import MedicalServices from "../pages/MedicalServices";
 import ThirdPartyService from "../pages/ThirdPartyService";
@@ -438,6 +439,8 @@ const router = createBrowserRouter(
                 { path: "/hotel-portal/invoices", element: <RouteGuard><HotelPortalInvoices /></RouteGuard> },
                 // Transport Company
                 { path: "/transport-company", element: <RouteGuard><TransportCompany /></RouteGuard> },
+                // Rules & audit
+                { path: "/rules-audit", element: <RouteGuard><RulesAudit /></RouteGuard> },
                 { path: "/hospital-management", element: <RouteGuard><Hospital /></RouteGuard> },
                 { path: "/medical-services", element: <RouteGuard><MedicalServices /></RouteGuard> },
                 { path: "/third-party-service", element: <RouteGuard><ThirdPartyService /></RouteGuard> },

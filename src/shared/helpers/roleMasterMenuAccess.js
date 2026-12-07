@@ -42,6 +42,7 @@ const MASTER_MENU_PATHS = {
     '/vehicle-management',
     '/driver-vehicle-mapping',
     '/transport-company',
+    '/rules-audit',
   ],
   'Trip Management': ['/trip-management'],
   'Order Management': ['/order-management'],
