@@ -1,0 +1,436 @@
+// Layout for the New / Edit Custom Field form. Scoped under the modal class so it
+// layers on top of the shared new-blocker-modal styles without affecting them.
+.new-blocker-modal.new-custom-field-modal {
+  .cf-header-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .cf-header-subtitle {
+    margin: 0;
+    font-size: 13px;
+    color: rgba(255, 255, 255, 0.75);
+    font-family: 'Manrope', sans-serif;
+  }
+
+  .cf-body {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    padding: 24px 28px;
+    background: var(--surface-primary);
+  }
+
+  .cf-optional {
+    font-weight: 400;
+    color: var(--text-muted);
+  }
+
+  .cf-options-block {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding-top: 18px;
+    border-top: 1px solid var(--border-primary);
+  }
+
+  .cf-options-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .cf-grid {
+    display: grid;
+    gap: 16px 20px;
+
+    &--name {
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: start;
+    }
+
+    &--options {
+      align-items: start;
+    }
+
+    &--2 {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    &--3 {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    @media (max-width: 640px) {
+      &--2,
+      &--3 {
+        grid-template-columns: 1fr;
+      }
+    }
+  }
+
+  .cf-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+
+    &--color {
+      align-items: center;
+    }
+
+    &--half {
+      max-width: calc(50% - 7px);
+
+      @media (max-width: 640px) {
+        max-width: none;
+      }
+    }
+  }
+
+  .cf-label {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-primary);
+    font-family: 'Manrope', sans-serif;
+  }
+
+  .cf-required {
+    color: var(--color-danger);
+  }
+
+  .cf-input {
+    width: 100%;
+    height: 42px;
+    padding: 0 14px;
+    border: 1px solid var(--border-primary);
+    border-radius: 8px;
+    font-size: 14px;
+    color: var(--text-primary);
+    background-color: var(--surface-primary);
+    font-family: 'Manrope', sans-serif;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+
+    &::placeholder {
+      color: var(--text-muted);
+    }
+
+    &:focus {
+      outline: none;
+      border-color: var(--color-primary);
+      box-shadow: 0 0 0 3px rgba(0, 54, 140, 0.1);
+    }
+
+    &:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    &--error {
+      border-color: var(--color-danger);
+    }
+  }
+
+  .cf-select {
+    padding-right: 36px;
+    appearance: none;
+    cursor: pointer;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23666' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 12px center;
+    background-size: 16px;
+    text-overflow: ellipsis;
+  }
+
+  // SearchableSelect trigger, matched to .cf-input.
+  .cf-searchable {
+    position: relative;
+    width: 100%;
+
+    .cf-multi-select-email-input {
+      box-sizing: border-box;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      height: 42px;
+      padding: 0 12px 0 14px;
+      border: 1px solid var(--border-primary);
+      border-radius: 8px;
+      background: var(--surface-primary);
+      cursor: pointer;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+
+      &:hover {
+        border-color: var(--color-primary);
+      }
+
+      &:focus-within {
+        border-color: var(--color-primary);
+        box-shadow: 0 0 0 3px rgba(0, 54, 140, 0.1);
+      }
+
+      &.disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+      }
+    }
+
+    .cf-multi-select-email-tags {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      align-items: center;
+    }
+
+    .cf-multi-select-selected-value,
+    .cf-multi-select-placeholder {
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+      font-size: 14px;
+      font-family: 'Manrope', sans-serif;
+    }
+
+    .cf-multi-select-selected-value {
+      color: var(--text-primary);
+    }
+
+    .cf-multi-select-placeholder {
+      color: var(--text-muted);
+    }
+
+    .cf-searchable-select-input {
+      width: 100%;
+      border: none;
+      outline: none;
+      background: transparent;
+      padding: 0;
+      font-size: 14px;
+      color: var(--text-primary);
+      font-family: 'Manrope', sans-serif;
+    }
+
+    // Replace the text ▼ glyph with the same chevron used by the inputs.
+    .cf-multi-select-arrow {
+      flex: 0 0 16px;
+      width: 16px;
+      height: 16px;
+      font-size: 0;
+      color: transparent;
+      background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23666' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat center / 16px;
+      transition: transform 0.2s ease;
+    }
+
+    &.is-invalid .cf-multi-select-email-input {
+      border-color: var(--color-danger);
+    }
+  }
+
+  .cf-color-swatch {
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    border: 2px solid var(--border-primary);
+    cursor: pointer;
+    padding: 0;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+    transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+
+    &:hover {
+      transform: scale(1.05);
+      border-color: var(--color-primary);
+      box-shadow: 0 0 0 3px rgba(0, 54, 140, 0.1);
+    }
+  }
+
+  .cf-error {
+    font-size: 12px;
+    color: var(--color-danger);
+    font-family: 'Manrope', sans-serif;
+  }
+
+  .cf-hint {
+    font-size: 12px;
+    color: var(--text-muted);
+    font-family: 'Manrope', sans-serif;
+  }
+
+  .cf-segmented {
+    display: inline-flex;
+    padding: 3px;
+    border-radius: 8px;
+    background: var(--surface-secondary, #f1f2f6);
+    border: 1px solid var(--border-primary);
+  }
+
+  .cf-segmented-btn {
+    border: none;
+    background: transparent;
+    padding: 6px 14px;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-muted);
+    cursor: pointer;
+    font-family: 'Manrope', sans-serif;
+    transition: background 0.15s ease, color 0.15s ease;
+
+    &.is-active {
+      background: var(--color-primary);
+      color: var(--text-inverse, #fff);
+      box-shadow: 0 2px 6px rgba(0, 54, 140, 0.25);
+    }
+  }
+
+  .cf-options {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .cf-option-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .cf-option-index {
+    flex: 0 0 26px;
+    height: 26px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--color-primary);
+    background: rgba(0, 54, 140, 0.08);
+  }
+
+  .cf-icon-btn {
+    flex: 0 0 36px;
+    height: 36px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: color 0.15s ease, background 0.15s ease;
+
+    &:hover:not(:disabled) {
+      color: var(--color-danger);
+      background: rgba(220, 38, 38, 0.08);
+    }
+
+    &:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+  }
+
+  .cf-add-option {
+    align-self: flex-start;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: 34px;
+    padding: 6px 12px;
+    border: 1px dashed var(--color-primary);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--color-primary);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: 'Manrope', sans-serif;
+
+    &:hover {
+      background: rgba(0, 54, 140, 0.06);
+    }
+  }
+
+  .cf-footer {
+    gap: 10px;
+  }
+
+  .cf-cancel-btn {
+    padding: 10px 20px;
+    border: 1px solid var(--border-primary);
+    border-radius: 8px;
+    background: var(--surface-primary);
+    color: var(--text-primary);
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: 'Manrope', sans-serif;
+
+    &:hover:not(:disabled) {
+      background: var(--surface-secondary, #f1f2f6);
+    }
+
+    &:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+  }
+}
+
+// Dropdown menu for the custom field selects — portaled to <body>, so it can't
+// be scoped under the modal.
+.cf-multi-select-dropdown.cf-custom-field-menu {
+  padding: 6px;
+  background: var(--surface-primary);
+  border: 1px solid var(--border-primary);
+  border-radius: 10px;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.16);
+
+  .cf-multi-select-option {
+    display: flex;
+    align-items: center;
+    padding: 9px 12px;
+    border-radius: 6px;
+    font-size: 14px;
+    color: var(--text-primary);
+    font-family: 'Manrope', sans-serif;
+    cursor: pointer;
+    transition: background 0.12s ease, color 0.12s ease;
+
+    span {
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+
+    &.is-highlighted {
+      background: rgba(0, 54, 140, 0.06);
+    }
+
+    &.selected {
+      background: rgba(0, 54, 140, 0.1);
+      color: var(--color-primary);
+      font-weight: 600;
+    }
+  }
+
+  .cf-multi-select-no-results {
+    padding: 10px 12px;
+    font-size: 13px;
+    color: var(--text-muted);
+    font-family: 'Manrope', sans-serif;
+  }
+
+  &::-webkit-scrollbar {
+    width: 6px;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    background: var(--border-primary);
+    border-radius: 3px;
+  }
+}

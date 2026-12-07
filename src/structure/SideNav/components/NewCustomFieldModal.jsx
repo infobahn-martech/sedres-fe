@@ -3,28 +3,56 @@ import { createPortal } from 'react-dom';
 import { FiX, FiPlus, FiTrash2 } from 'react-icons/fi';
 import { Modal } from 'react-bootstrap';
 import PropTypes from 'prop-types';
+import SearchableSelect from '../../../components/form/SearchableSelect';
 import SedresColorPicker from '../../../components/SedresColorPicker/SedresColorPicker';
 import { normalizeHexColor } from '../../../components/SedresColorPicker/sedresColorPickerConstants';
 import useFormTemplateReducer from '../../../store/FormTemplateReducer';
+import usePortReducer from '../../../store/PortReducer';
+import useBillingEntityReducer from '../../../store/BillingEntityReducer';
+import {
+  mapBillingEntitiesToOptions,
+  mapCallTypesToOptions,
+  mapPortsToOptions,
+} from '../../../shared/helpers/callFileFormOptions';
 import '../../../design/scss/new-blocker-modal.scss';
 import '../../../design/scss/structure/side-nav/BlockersListModal.scss';
+import '../../../design/scss/structure/side-nav/NewCustomFieldModal.scss';
 
 const COLOR_PICKER_PORTAL_Z = 10800;
 const DEFAULT_COLOR = '#ffffff';
 const OPTION_SOURCE_STATIC = 'static';
 const OPTION_SOURCE_MASTER = 'master';
 
-const isFlagTrue = (v) => v === true || v === 1 || v === '1';
+const ANY_OPTION = { value: '', label: 'Any' };
+// Menus are portaled to body so they aren't clipped by the scrollable modal body.
+const SELECT_PROPS = {
+  className: 'cf-searchable',
+  menuPortalTarget: typeof document !== 'undefined' ? document.body : null,
+  menuPlacement: 'auto',
+  menuZIndex: 10900,
+  menuClassName: 'cf-custom-field-menu',
+};
+
+const isFlagTrue =(v) => v === true || v === 1 || v === '1';
 const typeKeyOf = (ft) => String(ft?.type_key ?? '').toLowerCase();
 const toOptionValue = (label) => label.trim().toLowerCase().replace(/\s+/g, '_');
 
 // Same identification the template builder uses: the API has no flag for
-// "supports a master table source", so Dropdown is matched by key/label.
+// "supports a master module source", so Select/Dropdown and Multi Select are
+// matched by key/label.
 const isDropdownType = (ft) => {
   const key = typeKeyOf(ft);
   const label = String(ft?.type_label ?? '').toLowerCase();
   return key === 'select' || key === 'dropdown' || label.includes('dropdown');
 };
+
+const isMultiSelectType = (ft) => {
+  const key = typeKeyOf(ft).replace(/[\s_-]+/g, '');
+  const label = String(ft?.type_label ?? '').toLowerCase().replace(/[\s_-]+/g, '');
+  return key === 'multiselect' || label.includes('multiselect');
+};
+
+const supportsOptionSource = (ft) => Boolean(ft) && (isDropdownType(ft) || isMultiSelectType(ft));
 
 const NewCustomFieldModal = ({ show, onClose, onSave, editingField }) => {
   const fieldTypes = useFormTemplateReducer((s) => s.fieldTypes);
@@ -33,6 +61,15 @@ const NewCustomFieldModal = ({ show, onClose, onSave, editingField }) => {
   const masterLookups = useFormTemplateReducer((s) => s.masterLookups);
   const isLoadingMasterLookups = useFormTemplateReducer((s) => s.isLoadingMasterLookups);
   const getMasterLookups = useFormTemplateReducer((s) => s.getMasterLookups);
+  const callTypes = useFormTemplateReducer((s) => s.callTypes);
+  const isLoadingCallTypes = useFormTemplateReducer((s) => s.isLoadingCallTypes);
+  const getCallTypes = useFormTemplateReducer((s) => s.getCallTypes);
+  const ports = usePortReducer((s) => s.ports);
+  const isLoadingPorts = usePortReducer((s) => s.isLoading);
+  const getPorts = usePortReducer((s) => s.getPorts);
+  const billingEntities = useBillingEntityReducer((s) => s.billingEntities);
+  const isLoadingBillingEntities = useBillingEntityReducer((s) => s.isLoading);
+  const getBillingEntities = useBillingEntityReducer((s) => s.getBillingEntities);
 
   const [selectedColor, setSelectedColor] = useState(DEFAULT_COLOR);
   const [name, setName] = useState('');
@@ -43,6 +80,9 @@ const NewCustomFieldModal = ({ show, onClose, onSave, editingField }) => {
   const [options, setOptions] = useState(['']);
   const [defaultValue, setDefaultValue] = useState('');
   const [masterKey, setMasterKey] = useState('');
+  const [callTypeId, setCallTypeId] = useState('');
+  const [portId, setPortId] = useState('');
+  const [billingEntityId, setBillingEntityId] = useState('');
   const [errors, setErrors] = useState({});
   const [isColorPickerOpen, setIsColorPickerOpen] = useState(false);
   const [colorPickerPlacement, setColorPickerPlacement] = useState({ top: 0, left: 0 });
@@ -65,14 +105,29 @@ const NewCustomFieldModal = ({ show, onClose, onSave, editingField }) => {
     () => typeOptions.find((ft) => String(ft.field_type_id) === String(typeId)) ?? null,
     [typeOptions, typeId]
   );
-  const hasOptions = isFlagTrue(selectedType?.has_options);
-  const allowsMaster = hasOptions && isDropdownType(selectedType);
+  // Select / Multi Select always carry options (manual or master), even if the
+  // API doesn't flag has_options on them.
+  const allowsMaster = supportsOptionSource(selectedType);
+  const hasOptions = allowsMaster || isFlagTrue(selectedType?.has_options);
   const isMaster = allowsMaster && optionSource === OPTION_SOURCE_MASTER;
   const isStaticOptions = hasOptions && !isMaster;
 
   useEffect(() => {
     if (show && fieldTypes == null && !isLoadingFieldTypes) getFieldTypes();
   }, [show, fieldTypes, isLoadingFieldTypes, getFieldTypes]);
+
+  const callTypeOptions = useMemo(() => mapCallTypesToOptions(callTypes), [callTypes]);
+  const portOptions = useMemo(() => mapPortsToOptions(Array.isArray(ports) ? ports : []), [ports]);
+  const billingEntityOptions = useMemo(() => mapBillingEntitiesToOptions(billingEntities), [billingEntities]);
+
+  // Optional scope lists — fetched once per session, same params as the template builder.
+  useEffect(() => {
+    if (!show) return;
+    if (callTypes == null && !isLoadingCallTypes) getCallTypes();
+    if (ports == null) getPorts({ params: { limit: 1000 } });
+    if (billingEntities == null) getBillingEntities({ params: { page: 1, limit: 1000 } });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [show]);
 
   useEffect(() => {
     if (show && isMaster && masterLookups == null && !isLoadingMasterLookups) getMasterLookups();
@@ -88,6 +143,9 @@ const NewCustomFieldModal = ({ show, onClose, onSave, editingField }) => {
     setOptions(['']);
     setDefaultValue('');
     setMasterKey('');
+    setCallTypeId('');
+    setPortId('');
+    setBillingEntityId('');
     setErrors({});
     setIsColorPickerOpen(false);
     setSaveSubmitting(false);
@@ -109,6 +167,9 @@ const NewCustomFieldModal = ({ show, onClose, onSave, editingField }) => {
       setOptions(editingField.options?.length ? editingField.options.map((o) => o.option_label ?? '') : ['']);
       setDefaultValue(editingField.default_value ?? '');
       setMasterKey(editingField.master_key ?? '');
+      setCallTypeId(editingField.call_type_id != null ? String(editingField.call_type_id) : '');
+      setPortId(editingField.port_id != null ? String(editingField.port_id) : '');
+      setBillingEntityId(editingField.billing_entity_id != null ? String(editingField.billing_entity_id) : '');
     }
   }, [show, isEditMode, editingField, resetDefaults]);
 
@@ -167,6 +228,9 @@ const NewCustomFieldModal = ({ show, onClose, onSave, editingField }) => {
     };
     if (description.trim()) payload.description = description.trim();
     if (placeholder.trim()) payload.placeholder = placeholder.trim();
+    if (callTypeId) payload.call_type_id = Number(callTypeId);
+    if (portId) payload.port_id = Number(portId);
+    if (billingEntityId) payload.billing_entity_id = Number(billingEntityId);
     if (isMaster) {
       payload.option_source = OPTION_SOURCE_MASTER;
       payload.master_key = masterKey;
@@ -216,6 +280,25 @@ const NewCustomFieldModal = ({ show, onClose, onSave, editingField }) => {
 
   const previewHex = normalizeHexColor(selectedColor);
 
+  const typeSelectOptions = typeOptions.map((ft) => ({
+    value: String(ft.field_type_id),
+    label: ft.type_label ?? ft.type_key,
+  }));
+  const masterModuleOptions = (masterLookups ?? []).map((m) => ({
+    value: String(m.master_key ?? ''),
+    label: m.label ?? m.master_key,
+  }));
+  const defaultValueOptions = [
+    { value: '', label: 'None' },
+    ...filledOptions.map((label) => ({ value: toOptionValue(label), label })),
+  ];
+
+  const scopeSelects = [
+    { id: 'cf-call-type', label: 'Call type', value: callTypeId, onChange: setCallTypeId, options: callTypeOptions, loading: isLoadingCallTypes },
+    { id: 'cf-port', label: 'Port', value: portId, onChange: setPortId, options: portOptions, loading: isLoadingPorts },
+    { id: 'cf-billing-entity', label: 'Billing entity', value: billingEntityId, onChange: setBillingEntityId, options: billingEntityOptions, loading: isLoadingBillingEntities },
+  ];
+
   return (
     <Modal
       show={show}
@@ -224,222 +307,221 @@ const NewCustomFieldModal = ({ show, onClose, onSave, editingField }) => {
       backdropClassName="new-blocker-modal-backdrop new-custom-field-modal-backdrop"
       centered
       scrollable
-      size="md"
+      size="lg"
       dialogClassName="new-blocker-modal-dialog"
     >
       <Modal.Header className="new-blocker-modal-header">
-        <Modal.Title className="new-blocker-modal-title">
-          {isEditMode ? 'Edit Custom Field' : 'New Custom Field'}
-        </Modal.Title>
+        <div className="cf-header-text">
+          <Modal.Title className="new-blocker-modal-title">
+            {isEditMode ? 'Edit Custom Field' : 'New Custom Field'}
+          </Modal.Title>
+          <p className="cf-header-subtitle">Define a field that can be captured on cards</p>
+        </div>
         <button type="button" className="new-blocker-modal-close" onClick={onClose} aria-label="Close">
           <FiX size={20} />
         </button>
       </Modal.Header>
-      <Modal.Body className="new-blocker-modal-body">
-        <div className="new-blocker-form">
-          <div className="new-blocker-field">
-            <label className="new-blocker-label" htmlFor="new-custom-field-name-input">
-              Field name
+      <Modal.Body className="new-blocker-modal-body cf-body">
+        <div className="cf-grid cf-grid--name">
+          <div className="cf-field">
+            <label className="cf-label" htmlFor="cf-name">
+              Field name <span className="cf-required">*</span>
             </label>
             <input
-              id="new-custom-field-name-input"
+              id="cf-name"
               type="text"
-              className="new-blocker-input"
-              placeholder="Enter field name"
+              className={`cf-input${errors.name ? ' cf-input--error' : ''}`}
+              placeholder="e.g. Agent Reference No"
               value={name}
               onChange={(e) => {
                 setName(e.target.value);
                 clearError('name');
               }}
             />
-            {errors.name && <span className="new-blocker-error-text">Field name is required</span>}
+            {errors.name && <span className="cf-error">Field name is required</span>}
           </div>
+          <div className="cf-field cf-field--color">
+            <span className="cf-label">Color</span>
+            <button
+              ref={colorTriggerRef}
+              type="button"
+              className="cf-color-swatch"
+              style={{ backgroundColor: previewHex }}
+              onClick={() => (isColorPickerOpen ? closeColorPicker() : openColorPicker())}
+              aria-haspopup="dialog"
+              aria-expanded={isColorPickerOpen}
+              aria-label="Open color picker"
+            />
+          </div>
+        </div>
 
-          <div className="new-blocker-field">
-            <label className="new-blocker-label" htmlFor="new-custom-field-type-select">
-              Type
-            </label>
-            <select
-              id="new-custom-field-type-select"
-              className="new-blocker-input"
+        <div className="cf-grid cf-grid--2">
+          <div className="cf-field">
+            <span className="cf-label">
+              Type <span className="cf-required">*</span>
+            </span>
+            <SearchableSelect
+              {...SELECT_PROPS}
               value={typeId}
+              options={typeSelectOptions}
+              placeholder={isLoadingFieldTypes ? 'Loading...' : 'Select type'}
               disabled={isLoadingFieldTypes}
+              hasError={Boolean(errors.type)}
               onChange={(e) => {
                 setTypeId(e.target.value);
                 setOptionSource(OPTION_SOURCE_STATIC);
                 clearError('type');
               }}
-            >
-              {typeOptions.length === 0 && (
-                <option value="">{isLoadingFieldTypes ? 'Loading types...' : 'No field types available'}</option>
-              )}
-              {typeOptions.map((ft) => (
-                <option key={ft.field_type_id} value={String(ft.field_type_id)}>
-                  {ft.type_label ?? ft.type_key}
-                </option>
-              ))}
-            </select>
-            {errors.type && <span className="new-blocker-error-text">Type is required</span>}
+            />
+            {errors.type && <span className="cf-error">Type is required</span>}
           </div>
-
-          <div className="new-blocker-field">
-            <label className="new-blocker-label" htmlFor="new-custom-field-description-input">
-              Description
-            </label>
+          <div className="cf-field">
+            <label className="cf-label" htmlFor="cf-placeholder">Placeholder</label>
             <input
-              id="new-custom-field-description-input"
+              id="cf-placeholder"
               type="text"
-              className="new-blocker-input"
-              placeholder="Enter description"
+              className="cf-input"
+              placeholder="e.g. AGT-2026-001"
+              value={placeholder}
+              onChange={(e) => setPlaceholder(e.target.value)}
+            />
+          </div>
+          <div className="cf-field">
+            <label className="cf-label" htmlFor="cf-description">Description</label>
+            <input
+              id="cf-description"
+              type="text"
+              className="cf-input"
+              placeholder="Short help text shown with the field"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
             />
           </div>
 
-          <div className="new-blocker-field">
-            <label className="new-blocker-label" htmlFor="new-custom-field-placeholder-input">
-              Placeholder
-            </label>
-            <input
-              id="new-custom-field-placeholder-input"
-              type="text"
-              className="new-blocker-input"
-              placeholder="Enter placeholder"
-              value={placeholder}
-              onChange={(e) => setPlaceholder(e.target.value)}
-            />
-          </div>
-
-          {allowsMaster && (
-            <div className="new-blocker-field">
-              <label className="new-blocker-label" htmlFor="new-custom-field-source-select">
-                Options source
-              </label>
-              <select
-                id="new-custom-field-source-select"
-                className="new-blocker-input"
-                value={optionSource}
-                onChange={(e) => {
-                  setOptionSource(e.target.value);
-                  setErrors((prev) => ({ ...prev, options: false, masterKey: false }));
-                }}
-              >
-                <option value={OPTION_SOURCE_STATIC}>Static options</option>
-                <option value={OPTION_SOURCE_MASTER}>Master table</option>
-              </select>
-            </div>
-          )}
-
-          {isMaster && (
-            <div className="new-blocker-field">
-              <label className="new-blocker-label" htmlFor="new-custom-field-master-select">
-                Master table
-              </label>
-              <select
-                id="new-custom-field-master-select"
-                className="new-blocker-input"
-                value={masterKey}
-                disabled={isLoadingMasterLookups}
-                onChange={(e) => {
-                  setMasterKey(e.target.value);
-                  clearError('masterKey');
-                }}
-              >
-                <option value="">{isLoadingMasterLookups ? 'Loading...' : 'Select master table'}</option>
-                {(masterLookups ?? []).map((m) => (
-                  <option key={m.master_key} value={String(m.master_key ?? '')}>
-                    {m.label ?? m.master_key}
-                  </option>
-                ))}
-              </select>
-              {errors.masterKey && <span className="new-blocker-error-text">Master table is required</span>}
-            </div>
-          )}
-
-          {isStaticOptions && (
-            <>
-              <div className="new-blocker-field">
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <span className="new-blocker-label">Options</span>
-                  <button
-                    type="button"
-                    className="blockers-add-btn"
-                    style={{ width: 28, height: 28 }}
-                    aria-label="Add option"
-                    onClick={() => setOptions((prev) => [...prev, ''])}
-                  >
-                    <FiPlus size={14} />
-                  </button>
-                </div>
-                {options.map((opt, idx) => (
-                  <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <input
-                      type="text"
-                      className="new-blocker-input"
-                      placeholder={`Option ${idx + 1}`}
-                      value={opt}
-                      onChange={(e) => updateOption(idx, e.target.value)}
-                    />
-                    <button
-                      type="button"
-                      className="new-blocker-modal-close"
-                      style={{ color: 'var(--color-danger)', background: 'transparent' }}
-                      aria-label={`Remove option ${idx + 1}`}
-                      onClick={() => removeOption(idx)}
-                    >
-                      <FiTrash2 size={16} />
-                    </button>
-                  </div>
-                ))}
-                {errors.options && <span className="new-blocker-error-text">Add at least one option</span>}
+          {scopeSelects.map((scope) => {
+            const isLoading = scope.loading && scope.options.length === 0;
+            return (
+              <div key={scope.id} className="cf-field">
+                <span className="cf-label">{scope.label}</span>
+                <SearchableSelect
+                  {...SELECT_PROPS}
+                  value={scope.value}
+                  options={[ANY_OPTION, ...scope.options]}
+                  placeholder={isLoading ? 'Loading...' : 'Any'}
+                  disabled={isLoading}
+                  onChange={(e) => scope.onChange(String(e.target.value ?? ''))}
+                />
               </div>
-
-              <div className="new-blocker-field">
-                <label className="new-blocker-label" htmlFor="new-custom-field-default-select">
-                  Default value
-                </label>
-                <select
-                  id="new-custom-field-default-select"
-                  className="new-blocker-input"
-                  value={defaultValue}
-                  onChange={(e) => setDefaultValue(e.target.value)}
-                >
-                  <option value="">None</option>
-                  {filledOptions.map((label) => (
-                    <option key={label} value={toOptionValue(label)}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </>
-          )}
-
-          <div className="new-blocker-field">
-            <label className="new-blocker-label">Color</label>
-            <div className="new-blocker-color-wrapper">
-              <button
-                ref={colorTriggerRef}
-                type="button"
-                className="new-blocker-color-swatch"
-                style={{ backgroundColor: previewHex }}
-                onClick={() => (isColorPickerOpen ? closeColorPicker() : openColorPicker())}
-                aria-haspopup="dialog"
-                aria-expanded={isColorPickerOpen}
-                aria-label="Open color picker"
-              />
-            </div>
-          </div>
+            );
+          })}
         </div>
+
+        {hasOptions && (
+          <div className="cf-options-block">
+            <div className="cf-options-head">
+              <span className="cf-label">Options</span>
+              {allowsMaster && (
+                <div className="cf-segmented" role="tablist" aria-label="Options source">
+                  {[
+                    { value: OPTION_SOURCE_STATIC, label: 'Manual' },
+                    { value: OPTION_SOURCE_MASTER, label: 'Master module' },
+                  ].map((src) => (
+                    <button
+                      key={src.value}
+                      type="button"
+                      role="tab"
+                      aria-selected={optionSource === src.value}
+                      className={`cf-segmented-btn${optionSource === src.value ? ' is-active' : ''}`}
+                      onClick={() => {
+                        setOptionSource(src.value);
+                        setErrors((prev) => ({ ...prev, options: false, masterKey: false }));
+                      }}
+                    >
+                      {src.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {isMaster && (
+              <div className="cf-field cf-field--half">
+                <span className="cf-label">
+                  Master module <span className="cf-required">*</span>
+                </span>
+                <SearchableSelect
+                  {...SELECT_PROPS}
+                  value={masterKey}
+                  options={masterModuleOptions}
+                  placeholder={isLoadingMasterLookups ? 'Loading...' : 'Select master module'}
+                  disabled={isLoadingMasterLookups}
+                  hasError={Boolean(errors.masterKey)}
+                  onChange={(e) => {
+                    setMasterKey(e.target.value);
+                    clearError('masterKey');
+                  }}
+                />
+                {errors.masterKey && <span className="cf-error">Master module is required</span>}
+                <span className="cf-hint">Options are loaded from the selected master data.</span>
+              </div>
+            )}
+
+            {isStaticOptions && (
+              <div className="cf-grid cf-grid--2 cf-grid--options">
+                <div className="cf-options">
+                  {options.map((opt, idx) => (
+                    <div key={idx} className="cf-option-row">
+                      <span className="cf-option-index">{idx + 1}</span>
+                      <input
+                        type="text"
+                        className="cf-input"
+                        placeholder={`Option ${idx + 1}`}
+                        value={opt}
+                        onChange={(e) => updateOption(idx, e.target.value)}
+                      />
+                      <button
+                        type="button"
+                        className="cf-icon-btn"
+                        aria-label={`Remove option ${idx + 1}`}
+                        onClick={() => removeOption(idx)}
+                        disabled={options.length === 1 && !opt}
+                      >
+                        <FiTrash2 size={15} />
+                      </button>
+                    </div>
+                  ))}
+                  <button type="button" className="cf-add-option" onClick={() => setOptions((prev) => [...prev, ''])}>
+                    <FiPlus size={14} /> Add option
+                  </button>
+                  {errors.options && <span className="cf-error">Add at least one option</span>}
+                </div>
+
+                <div className="cf-field">
+                  <span className="cf-label">Default value</span>
+                  <SearchableSelect
+                    {...SELECT_PROPS}
+                    value={defaultValue}
+                    options={defaultValueOptions}
+                    placeholder="None"
+                    onChange={(e) => setDefaultValue(String(e.target.value ?? ''))}
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+        )}
       </Modal.Body>
-      <Modal.Footer className="new-blocker-modal-footer">
+      <Modal.Footer className="new-blocker-modal-footer cf-footer">
+        <button type="button" className="cf-cancel-btn" onClick={onClose} disabled={saveSubmitting}>
+          Cancel
+        </button>
         <button
           type="button"
           className="new-blocker-save-btn"
           onClick={handleSave}
           disabled={saveSubmitting || isLoadingFieldTypes}
         >
-          {saveSubmitting ? 'Saving...' : 'Save'}
+          {saveSubmitting ? 'Saving...' : isEditMode ? 'Update field' : 'Save field'}
         </button>
       </Modal.Footer>
 
@@ -487,6 +569,9 @@ NewCustomFieldModal.propTypes = {
     options: PropTypes.arrayOf(PropTypes.shape({ option_label: PropTypes.string })),
     default_value: PropTypes.string,
     master_key: PropTypes.string,
+    call_type_id: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+    port_id: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+    billing_entity_id: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
     color_code: PropTypes.string,
   }),
 };
