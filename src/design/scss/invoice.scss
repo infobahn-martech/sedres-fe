@@ -407,43 +407,40 @@
   width: 100%;
 }
 
+/* Stacked layout: editor on top, comment listing below; the listing scrolls internally. */
 .comments-tab-layout {
   display: flex;
-  flex-direction: row;
+  flex-direction: column;
   flex: 1;
   min-height: 0;
   gap: 12px;
   width: 100%;
+  overflow-y: auto;
 }
 
 .comments-tab-editor {
   order: 1;
-  flex: 1 1 auto;
+  flex: 0 0 auto;
   min-width: 0;
-  height: 100%;
+  width: 100%;
   display: flex;
   flex-direction: column;
 }
 
-.comments-tab-editor .comments-tab-card--editor {
-  flex: 1;
-}
-
 .comments-tab-editor .comments-tab-quill.react-quill-wrapper .ql-editor {
-  min-height: 90px;
+  min-height: 140px;
 }
 
 .comments-tab-list {
   order: 2;
-  flex: 0 0 720px;
-  max-width: 68%;
+  flex: 0 0 auto;
+  width: 100%;
   min-width: 0;
-  min-height: 0;
-  height: 100%;
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
+
 
 .comments-tab-toolbar-row {
   display: flex;
@@ -1016,23 +1013,6 @@
     flex: 1 1 100%;
   }
 
-  .comments-tab-layout {
-    flex-direction: column;
-  }
-
-  .comments-tab-editor {
-    order: 0;
-    flex: 0 0 auto;
-    max-width: 100%;
-    height: auto;
-  }
-
-  .comments-tab-list {
-    order: 0;
-    flex: 1 1 auto;
-    max-width: 100%;
-    height: auto;
-  }
 }
 
 /* Subtasks tab — 2-column layout (scoped, mirrors comments-tab) */

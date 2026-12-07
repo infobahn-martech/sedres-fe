@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import ReactQuill from "react-quill";
 import DOMPurify from "dompurify";
-import { FiEdit2, FiTrash2, FiCornerUpLeft, FiFile } from "react-icons/fi";
+import { FiEdit2, FiTrash2, FiCornerUpLeft, FiFile, FiPaperclip, FiMessageSquare, FiUploadCloud } from "react-icons/fi";
 import "react-quill/dist/quill.snow.css";
 import "@/design/scss/invoice.scss";
 import "@/design/scss/comments.scss";
@@ -211,7 +211,16 @@ const getMentionContext = (editor) => {
     };
 };
 
+// Heuristic for showing a "Show more" toggle: long text or many block elements
+// will exceed the 3-line clamp.
+const isLongContent = (html) =>
+    stripHtmlContent(html).length > 280 || (html?.match(/<(p|li|blockquote|br)\b/gi) || []).length > 3;
+
 function CommentCard({ group, isReply, expandAll, isSaving, mentionableNames, onReply, onEditOpen, onDeleteOpen }) {
+    const [isExpanded, setIsExpanded] = useState(false);
+    const canExpand = !expandAll && isLongContent(group.content);
+    const isClamped = canExpand && !isExpanded;
+
     return (
         <li
             className={`comments-tab-comment-card${isReply ? " comments-tab-comment-card--reply" : ""}`}
@@ -264,11 +273,20 @@ function CommentCard({ group, isReply, expandAll, isSaving, mentionableNames, on
                     </div>
                 </div>
                 <div
-                    className={`comments-tab-comment-bubble${expandAll ? "" : " comments-tab-comment-bubble--clamped"}`}
+                    className={`comments-tab-comment-bubble${isClamped ? " comments-tab-comment-bubble--clamped" : ""}`}
                     dangerouslySetInnerHTML={{
                         __html: highlightMentions(DOMPurify.sanitize(group.content), mentionableNames),
                     }}
                 />
+                {canExpand && (
+                    <button
+                        type="button"
+                        className="comments-tab-show-more"
+                        onClick={() => setIsExpanded((prev) => !prev)}
+                    >
+                        {isExpanded ? "Show less" : "Show more"}
+                    </button>
+                )}
                 {group.attachments.length > 0 && (
                     <div className="comments-tab-comment-attachments">
                         {group.attachments.map((attachment, attachmentIndex) =>
@@ -334,6 +352,7 @@ function Comments({ card }) {
     const [commentFilter] = useState("");
     const [expandAll] = useState(false);
     const [sendAsEmail, setSendAsEmail] = useState(false);
+    const [isListVisible, setIsListVisible] = useState(false);
     const [emailFrom, setEmailFrom] = useState("");
     const [emailTo, setEmailTo] = useState("");
 
@@ -397,6 +416,35 @@ function Comments({ card }) {
     useEffect(() => {
         loadComments();
     }, [loadComments]);
+
+    // Comment listing is hidden by default; holding Space + E + A together toggles it.
+    // Ignored while typing in an input/editor so normal text entry never triggers it.
+    useEffect(() => {
+        const pressedKeys = new Set();
+        const isTypingTarget = (target) =>
+            target?.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target?.tagName);
+
+        const handleKeyDown = (event) => {
+            if (isTypingTarget(event.target)) return;
+            pressedKeys.add(event.code);
+            if (["Space", "KeyE", "KeyA"].every((code) => pressedKeys.has(code))) {
+                event.preventDefault();
+                pressedKeys.clear();
+                setIsListVisible((prev) => !prev);
+            }
+        };
+        const handleKeyUp = (event) => pressedKeys.delete(event.code);
+        const handleBlur = () => pressedKeys.clear();
+
+        window.addEventListener("keydown", handleKeyDown);
+        window.addEventListener("keyup", handleKeyUp);
+        window.addEventListener("blur", handleBlur);
+        return () => {
+            window.removeEventListener("keydown", handleKeyDown);
+            window.removeEventListener("keyup", handleKeyUp);
+            window.removeEventListener("blur", handleBlur);
+        };
+    }, []);
 
     useEffect(() => {
         if (fromEmail && !emailFrom) setEmailFrom(fromEmail);
@@ -679,14 +727,29 @@ function Comments({ card }) {
     return (
         <div className="cardform-body cardform-body--feed-tab">
             <div className="comments-tab">
-                <div className="comments-tab-layout">
+                <div className={`comments-tab-layout${isListVisible ? "" : " comments-tab-layout--list-hidden"}`}>
+                    {isListVisible && (
                     <section className="comments-tab-list" aria-label="Comments">
                         <div className="comments-tab-card comments-tab-card--list">
+                            <div className="comments-tab-list-header">
+                                <h3 className="comments-tab-list-title">Comments</h3>
+                                {!isCommentsLoading && hasComments && (
+                                    <span className="comments-tab-list-count">{groupedComments.length}</span>
+                                )}
+                            </div>
                             <div className="comments-tab-list-scroll">
                                 {isCommentsLoading ? (
                                     <p className="comments-tab-empty">Loading comments...</p>
                                 ) : !hasComments ? (
-                                    <p className="comments-tab-empty">No comments added yet.</p>
+                                    <div className="comments-tab-empty-state">
+                                        <span className="comments-tab-empty-icon">
+                                            <FiMessageSquare size={20} />
+                                        </span>
+                                        <p className="comments-tab-empty-title">No comments yet</p>
+                                        <p className="comments-tab-empty-sub">
+                                            Start the conversation — use @ to mention a teammate.
+                                        </p>
+                                    </div>
                                 ) : groupedComments.length === 0 ? (
                                     <p className="comments-tab-empty">No comments match your filter.</p>
                                 ) : (
@@ -725,9 +788,36 @@ function Comments({ card }) {
                             </div>
                         </div>
                     </section>
+                    )}
 
                     <section className="comments-tab-editor" aria-label="Write a comment">
-                        <div className="comments-tab-card comments-tab-card--editor">
+                        <div
+                            className={`comments-tab-card comments-tab-card--editor${isAttachmentDragging ? " is-dragging" : ""}`}
+                            onDragEnter={(event) => {
+                                event.preventDefault();
+                                if (!isSaving) setIsAttachmentDragging(true);
+                            }}
+                            onDragOver={(event) => {
+                                event.preventDefault();
+                                if (!isSaving) setIsAttachmentDragging(true);
+                            }}
+                            onDragLeave={(event) => {
+                                if (!event.currentTarget.contains(event.relatedTarget)) {
+                                    setIsAttachmentDragging(false);
+                                }
+                            }}
+                            onDrop={(event) => {
+                                event.preventDefault();
+                                setIsAttachmentDragging(false);
+                                if (!isSaving) handleAttachFiles(event.dataTransfer.files);
+                            }}
+                        >
+                            {isAttachmentDragging && (
+                                <div className="comments-tab-drop-overlay" aria-hidden="true">
+                                    <FiUploadCloud size={22} />
+                                    <span>Drop files to attach</span>
+                                </div>
+                            )}
                             <div className="comments-tab-editor-body">
                                 {sendAsEmail && (
                                     <div className="comments-tab-email-fields">
@@ -819,109 +909,97 @@ function Comments({ card }) {
                                     )}
                                 </div>
 
-                                <div className="comments-tab-upload-wrapper">
-                                    <span className="comments-tab-upload-label">File</span>
-                                    <div
-                                        className={`document-upload-zone comments-tab-upload-zone${isAttachmentDragging ? " dragging" : ""}${isSaving ? " is-loading" : ""}`}
-                                        onClick={() => !isSaving && fileInputRef.current?.click()}
-                                        onDragEnter={(event) => {
-                                            event.preventDefault();
-                                            if (!isSaving) setIsAttachmentDragging(true);
-                                        }}
-                                        onDragOver={(event) => {
-                                            event.preventDefault();
-                                            if (!isSaving) setIsAttachmentDragging(true);
-                                        }}
-                                        onDragLeave={() => setIsAttachmentDragging(false)}
-                                        onDrop={(event) => {
-                                            event.preventDefault();
-                                            setIsAttachmentDragging(false);
-                                            if (!isSaving) handleAttachFiles(event.dataTransfer.files);
-                                        }}
-                                    >
-                                        <input
-                                            ref={fileInputRef}
-                                            type="file"
-                                            multiple
-                                            accept={ALLOWED_ATTACHMENT_EXTENSIONS.join(",")}
-                                            className="file-input-hidden"
-                                            onChange={(event) => {
-                                                handleAttachFiles(event.target.files);
-                                                event.target.value = "";
-                                            }}
-                                            disabled={isSaving}
-                                        />
-                                        <div className="upload-zone-content">
-                                            <div className="upload-text-content">
-                                                <p className="upload-main-text">
-                                                    Drag and drop your files here, or{" "}
-                                                    <span className="upload-link">click to browse</span>
-                                                </p>
-                                                <p className="upload-sub-text">
-                                                    Supports: PDF, DOC, DOCX, JPG, PNG, GIF, WEBP, BMP (Max 10MB per file)
-                                                </p>
+                                {attachmentFiles.length > 0 && (
+                                    <div className="comments-tab-doc-chip-list">
+                                        {attachmentFiles.map((file, index) => (
+                                            <div className="comments-tab-doc-chip" key={`${file.name}_${file.size}`}>
+                                                <FiFile size={13} className="comments-tab-attachment-icon" />
+                                                <span className="comments-tab-doc-name" title={file.name}>
+                                                    {file.name}
+                                                </span>
+                                                <button
+                                                    type="button"
+                                                    className="subtasks-tab-doc-remove"
+                                                    onClick={() => handleRemoveAttachment(index)}
+                                                    aria-label={`Remove ${file.name}`}
+                                                    disabled={isSaving}
+                                                >
+                                                    &times;
+                                                </button>
                                             </div>
-                                        </div>
+                                        ))}
                                     </div>
-
-                                    {attachmentFiles.length > 0 && (
-                                        <div className="comments-tab-doc-chip-list">
-                                            {attachmentFiles.map((file, index) => (
-                                                <div className="comments-tab-doc-chip" key={`${file.name}_${file.size}`}>
-                                                    <span className="comments-tab-doc-name" title={file.name}>
-                                                        {file.name}
-                                                    </span>
-                                                    <button
-                                                        type="button"
-                                                        className="subtasks-tab-doc-remove"
-                                                        onClick={() => handleRemoveAttachment(index)}
-                                                        aria-label="Remove attachment"
-                                                        disabled={isSaving}
-                                                    >
-                                                        &times;
-                                                    </button>
-                                                </div>
-                                            ))}
-                                        </div>
-                                    )}
-                                </div>
+                                )}
 
                                 <div className="comments-tab-action-row">
-                                    <label className="comments-tab-send-email-toggle">
-                                        <input
-                                            type="checkbox"
-                                            className="comments-tab-send-email-checkbox"
-                                            checked={sendAsEmail}
-                                            onChange={(event) => setSendAsEmail(event.target.checked)}
-                                        />
-                                        <span className="comments-tab-send-email-track">
-                                            <span className="comments-tab-send-email-thumb" />
-                                        </span>
-                                        <span className="comments-tab-send-email-text">Send as email</span>
-                                    </label>
-                                    {editingCommentId && (
-                                        <button
-                                            type="button"
-                                            className="comments-tab-cancel-btn"
-                                            onClick={handleEditCancel}
-                                            disabled={isSaving}
-                                        >
-                                            Cancel
-                                        </button>
-                                    )}
+                                    <input
+                                        ref={fileInputRef}
+                                        type="file"
+                                        multiple
+                                        accept={ALLOWED_ATTACHMENT_EXTENSIONS.join(",")}
+                                        className="file-input-hidden"
+                                        onChange={(event) => {
+                                            handleAttachFiles(event.target.files);
+                                            event.target.value = "";
+                                        }}
+                                        disabled={isSaving}
+                                    />
                                     <button
                                         type="button"
-                                        className="comments-tab-save-btn"
-                                        onClick={handleSave}
-                                        disabled={isSaving || isEmptyHtmlContent(commentText)}
+                                        className="comments-tab-attach-link"
+                                        onClick={() => fileInputRef.current?.click()}
+                                        disabled={isSaving}
+                                        title="PDF, DOC, DOCX, JPG, PNG, GIF, WEBP, BMP · Max 10MB per file"
                                     >
-                                        {editingCommentId
-                                            ? (isSaving ? "Updating..." : "Update")
-                                            : (isSaving ? "Adding..." : "Add Comment")}
+                                        <FiPaperclip size={14} />
+                                        Attach files
                                     </button>
+                                    <span className="comments-tab-attach-hint">
+                                        or drag &amp; drop · PDF, DOC, images · max 10MB
+                                    </span>
+
+                                    <div className="comments-tab-action-right">
+                                        <label className="comments-tab-send-email-toggle">
+                                            <input
+                                                type="checkbox"
+                                                className="comments-tab-send-email-checkbox"
+                                                checked={sendAsEmail}
+                                                onChange={(event) => setSendAsEmail(event.target.checked)}
+                                            />
+                                            <span className="comments-tab-send-email-track">
+                                                <span className="comments-tab-send-email-thumb" />
+                                            </span>
+                                            <span className="comments-tab-send-email-text">Send as email</span>
+                                        </label>
+                                        {editingCommentId && (
+                                            <button
+                                                type="button"
+                                                className="comments-tab-cancel-btn"
+                                                onClick={handleEditCancel}
+                                                disabled={isSaving}
+                                            >
+                                                Cancel
+                                            </button>
+                                        )}
+                                        <button
+                                            type="button"
+                                            className="comments-tab-save-btn"
+                                            onClick={handleSave}
+                                            disabled={isSaving || isEmptyHtmlContent(commentText)}
+                                        >
+                                            {editingCommentId
+                                                ? (isSaving ? "Updating..." : "Update")
+                                                : (isSaving ? "Adding..." : "Add Comment")}
+                                        </button>
+                                    </div>
                                 </div>
                             </div>
                         </div>
+                        {!isListVisible && (
+                            <p className="comments-tab-reveal-hint">
+                                Press <kbd>Space</kbd> + <kbd>E</kbd> + <kbd>A</kbd> to show comments
+                            </p>
+                        )}
                     </section>
                 </div>
             </div>
