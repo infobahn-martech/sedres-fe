@@ -3,7 +3,7 @@ import PropTypes from 'prop-types';
 
 // Read-only fallback for a saved THEN group whose properties have no reliable inverse
 // mapping back into the editable chip UI (update_parent_card/update_child_card,
-// copy_values_to_parent, execute_at, and create-subtask create actions — see the THEN
+// execute_at, and create-subtask create actions — see the THEN
 // routing effect in BusinessRuleFormModal.jsx). Shows exactly what the backend stored
 // instead of guessing at fields that don't exist in the UI yet.
 const ThenGroupRawSummary = ({ group }) => (

@@ -62,6 +62,17 @@ export const hasSetToPhrase = (field) => !isCustomGenericField(field)
   && String(field.field_key ?? '').startsWith('set_')
   && !SET_FIELD_KEYS_WITHOUT_TO.includes(field.field_key);
 
+// "Copy the values into the parent / child": a picked field is the whole choice, it takes no value.
+export const isCopyValuesAction = (action) => String(action?.group_type ?? '').startsWith('copy_');
+// Sent as copy_field + the field's key (custom fields as custom_field_id only); this one is its own property.
+const COPY_FIELD_PROPERTY_KEY = 'copy_field';
+const REMOVE_EXTRA_COMMENTS_KEY = 'remove_extra_comments';
+
+const copyFieldProperty = (key) => {
+  if (key.startsWith('custom-')) return { custom_field_id: Number(key.slice('custom-'.length)) };
+  return key === REMOVE_EXTRA_COMMENTS_KEY ? asProperty(key, NONE_FIELD_CHECKED) : asProperty(COPY_FIELD_PROPERTY_KEY, key);
+};
+
 // A card field (Create card) is sent under its own property_key; other fields under field_key.
 export const getGenericFieldKey = (field) => (isCustomGenericField(field) ? `custom-${field.custom_field_id}` : (field.property_key ?? field.field_key));
 
@@ -182,8 +193,9 @@ export const buildGenericThenActions = (triggerActions, genericActionValues) => 
     // An action can be added again (e.g. Move its parent card to, each with its own filter): the first
     // instance is the value itself, the others are in value.more.
     [value, ...(value.more ?? [])].forEach((instance) => {
-      const properties = [];
-      Object.entries(instance.fields).forEach(([key, fieldValue]) => {
+      const isCopy = isCopyValuesAction(action);
+      const properties = isCopy ? Object.keys(instance.fields).map(copyFieldProperty) : [];
+      Object.entries(isCopy ? {} : instance.fields).forEach(([key, fieldValue]) => {
         if (key === SET_DEADLINE_FIELD_KEY) {
           // Same properties as the Set deadline update action (deadline_mode / deadline_days /
           // deadline_date / non_working_days); the field value is the days or the date.
@@ -266,6 +278,8 @@ export const parseGenericThenAction = (savedAction, groupType) => {
       fields[`custom-${prop.custom_field_id}`] = String(prop.property_value ?? '');
       return;
     }
+    if (prop.property_key === COPY_FIELD_PROPERTY_KEY) fields[prop.property_value] = NONE_FIELD_CHECKED;
+    if (prop.property_key === REMOVE_EXTRA_COMMENTS_KEY && String(prop.property_value) === NONE_FIELD_CHECKED) fields[REMOVE_EXTRA_COMMENTS_KEY] = NONE_FIELD_CHECKED;
     if (prop.property_key === 'list_mode') listMode = String(prop.property_value ?? '') || listMode;
     if (prop.property_key === 'deadline_mode') deadline.mode = String(prop.property_value ?? '') || deadline.mode;
     if (prop.property_key === 'deadline_days') deadline.days = String(prop.property_value ?? '0');

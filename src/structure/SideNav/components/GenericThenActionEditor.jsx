@@ -11,7 +11,7 @@ import DeadlineActionValue, { DeadlineModeDropdown } from './DeadlineActionValue
 import InlineTextDropdown from './InlineTextDropdown';
 import CreateCardActionCard from './CreateCardActionCard';
 import '../../../design/scss/business-rule-generic-action.scss';
-import { DEFAULT_LIST_MODE, EMPTY_CREATE_CARD, EMPTY_DEADLINE, LIST_MODE_CHOICES, EMPTY_GENERIC_ACTION_VALUE, NONE_FIELD_CHECKED, getActionFilterKind, getGenericFieldKey, hasSetToPhrase, isCreateCardsAction, isCustomGenericField, isRemoveStickersField, isRepeatableAction, isSetColorField, isSetDeadlineField, isSetTagsField, isTitleInCardAction } from './genericThenAction';
+import { DEFAULT_LIST_MODE, EMPTY_CREATE_CARD, EMPTY_DEADLINE, LIST_MODE_CHOICES, EMPTY_GENERIC_ACTION_VALUE, NONE_FIELD_CHECKED, getActionFilterKind, getGenericFieldKey, hasSetToPhrase, isCopyValuesAction, isCreateCardsAction, isCustomGenericField, isRemoveStickersField, isRepeatableAction, isSetColorField, isSetDeadlineField, isSetTagsField, isTitleInCardAction } from './genericThenAction';
 
 const OPTION_FIELD_TYPES = ['dropdown', 'radio', 'multiselect', 'checkbox'];
 
@@ -24,13 +24,15 @@ function GenericActionFields({ action, value, defaultBoardId, startOpen = false,
   const { thenActionFieldsByType, getThenActionFieldsByType, fieldDetailsByKey, getFieldDetails } = useBusinessRuleReducer((s) => s);
   const entry = thenActionFieldsByType[String(action.action_type_id)];
   const [showFieldPicker, setShowFieldPicker] = useState(false);
+  const [selectedFieldKey, setSelectedFieldKey] = useState(null);
   const { cardStickers, cardStickersLoading, fetchKanbanCardStickers } = useKanbanManagementReducer((s) => s);
 
   useEffect(() => {
     if (action.action_type_id != null) getThenActionFieldsByType(action.action_type_id);
   }, [action.action_type_id]);
 
-  const fields = entry && !entry.isLoading ? [...entry.regularFields, ...entry.customFields] : [];
+  const catalogFields = entry && !entry.isLoading ? [...entry.regularFields, ...entry.customFields] : [];
+  const fields = isCopyValuesAction(action) ? catalogFields.map((f) => ({ ...f, field_type: 'none', property_key: undefined })) : catalogFields;
   const hasRemoveStickersField = fields.some(isRemoveStickersField);
 
   useEffect(() => {
@@ -172,8 +174,14 @@ function GenericActionFields({ action, value, defaultBoardId, startOpen = false,
 
   const getInitialFieldValue = (f) => (f.field_type === 'none' && !isRemoveStickersField(f) ? NONE_FIELD_CHECKED : '');
 
+  const openFieldPicker = (changingKey = null) => {
+    setSelectedFieldKey(changingKey);
+    setShowFieldPicker(true);
+  };
+
   const handleAddFields = (picked) => {
     const next = { ...value.fields };
+    if (selectedFieldKey) delete next[selectedFieldKey];
     picked.forEach((f) => {
       next[getGenericFieldKey(f)] = getInitialFieldValue(f);
     });
@@ -230,7 +238,7 @@ function GenericActionFields({ action, value, defaultBoardId, startOpen = false,
                 <button
                   type="button"
                   className="business-rule-form-condition-label-btn br-sticker-action-label"
-                  onClick={() => setShowFieldPicker(true)}
+                  onClick={() => openFieldPicker(isCopyValuesAction(action) ? key : null)}
                 >
                   {field.field_label}
                 </button>
@@ -289,9 +297,9 @@ function GenericActionFields({ action, value, defaultBoardId, startOpen = false,
       })}
 
       <div className="br-link-footer-actions">
-        <button type="button" className="business-rule-form-add-link" onClick={() => setShowFieldPicker(true)}>
+        <button type="button" className="business-rule-form-add-link" onClick={() => openFieldPicker()}>
           <FiPlus size={14} aria-hidden />
-          Add new action
+          {isCopyValuesAction(action) ? 'Add new field' : 'Add new action'}
         </button>
         {addedFields.length > 1 && (
           <button type="button" className="business-rule-form-add-link" onClick={() => onChange({ ...value, fields: {}, extraValues: {}, deadlines: {}, listModes: {} })}>
@@ -304,6 +312,8 @@ function GenericActionFields({ action, value, defaultBoardId, startOpen = false,
         show={showFieldPicker}
         fields={fields}
         addedKeys={addedKeys}
+        changingKey={selectedFieldKey}
+        isCopy={isCopyValuesAction(action)}
         onClose={() => setShowFieldPicker(false)}
         onAdd={handleAddFields}
       />
