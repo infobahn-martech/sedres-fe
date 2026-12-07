@@ -1608,6 +1608,23 @@
   gap: 8px;
 }
 
+/* @mentions + attachments: dropdown anchors to the editor host, drop overlay to the editor */
+.gro-card-view .gro-comments-editor {
+  position: relative;
+
+  &.is-dragging {
+    background: rgba(0, 54, 140, 0.03);
+  }
+}
+
+.gro-card-view .gro-comments-mention-host {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
 .gro-card-view .gro-comments-history {
   display: flex;
   flex-direction: column;
