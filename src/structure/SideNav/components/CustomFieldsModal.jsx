@@ -5,6 +5,7 @@ import { Modal } from 'react-bootstrap';
 import PropTypes from 'prop-types';
 import NewCustomFieldModal from './NewCustomFieldModal';
 import DeleteConfirmationModal from '../../../components/DeleteConfirmationModal';
+import useCustomFieldReducer from '../../../store/CustomFieldReducer';
 import '../../../design/scss/blockers-modal.scss';
 import '../../../design/scss/structure/side-nav/BlockersListModal.scss';
 
@@ -24,9 +25,10 @@ function computeActionMenuPlacement(rect) {
   };
 }
 
-// TODO: Custom fields are kept in local state until the backend exposes
-// list/create/update/delete endpoints — wire them in here (or a store) then.
+// Create is wired to custom_field/save. TODO: list/update/delete still live in
+// local state until the backend exposes those endpoints.
 const CustomFieldsModal = ({ show, onClose }) => {
+  const saveCustomField = useCustomFieldReducer((s) => s.saveCustomField);
   const [fields, setFields] = useState([]);
   const [searchValue, setSearchValue] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
@@ -107,12 +109,17 @@ const CustomFieldsModal = ({ show, onClose }) => {
     setEditingField(null);
   };
 
-  const handleFormSave = async (payload) => {
-    const { mode, id, ...values } = payload;
+  const handleFormSave = async ({ mode, id, payload, typeLabel, color_code }) => {
+    const row = { ...payload, name: payload.field_label, type: typeLabel, color_code };
     if (mode === 'create') {
-      setFields((prev) => [...prev, { id: `cf-${Date.now()}`, ...values }]);
+      const response = await saveCustomField(payload);
+      // Throwing keeps the form open; the reducer has already shown the error.
+      if (!response) throw new Error('Failed to save custom field');
+      const savedId = response?.data?.custom_field_id ?? `cf-${Date.now()}`;
+      setFields((prev) => [...prev, { ...row, id: savedId }]);
     } else {
-      setFields((prev) => prev.map((f) => (f.id === id ? { ...f, ...values } : f)));
+      // TODO: no update endpoint yet — edits stay local until one is provided.
+      setFields((prev) => prev.map((f) => (f.id === id ? { ...f, ...row } : f)));
     }
   };
 
