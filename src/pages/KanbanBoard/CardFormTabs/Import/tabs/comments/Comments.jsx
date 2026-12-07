@@ -844,6 +844,20 @@ function Comments({ card }) {
                                     </div>
                                 )}
                                 <div className="comments-tab-mention-host">
+                                    {!isListVisible && (
+                                        <div className="comments-tab-reveal-hint" aria-hidden="true">
+                                            <FiMessageSquare size={12} className="comments-tab-reveal-icon" />
+                                            <span>Press</span>
+                                            <span className="comments-tab-reveal-keys">
+                                                <kbd>Space</kbd>
+                                                <span className="comments-tab-reveal-plus">+</span>
+                                                <kbd>E</kbd>
+                                                <span className="comments-tab-reveal-plus">+</span>
+                                                <kbd>A</kbd>
+                                            </span>
+                                            <span>to view comments</span>
+                                        </div>
+                                    )}
                                     <div className="react-quill-wrapper comments-tab-quill">
                                         <ReactQuill
                                             ref={quillRef}
@@ -995,11 +1009,6 @@ function Comments({ card }) {
                                 </div>
                             </div>
                         </div>
-                        {!isListVisible && (
-                            <p className="comments-tab-reveal-hint">
-                                Press <kbd>Space</kbd> + <kbd>E</kbd> + <kbd>A</kbd> to show comments
-                            </p>
-                        )}
                     </section>
                 </div>
             </div>
