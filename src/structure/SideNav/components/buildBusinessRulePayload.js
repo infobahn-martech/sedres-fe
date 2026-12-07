@@ -326,6 +326,12 @@ const buildThenActions = (formState, ctx) => {
   // field_value, since the example only documents a single scalar value.
   const updateActionTypeId = findActionTypeId(triggerActions, 'update');
   updateActions.forEach((action) => {
+    // A form (custom) field is sent by id, as in the other actions (guide 5.4), not as a field_key pair.
+    if (action.customFieldId != null) {
+      const properties = [{ custom_field_id: action.customFieldId, property_value: action.value ?? '' }];
+      thenActions.push(withThenActionId({ action_type_id: updateActionTypeId ?? action.actionTypeId ?? null, properties }, action));
+      return;
+    }
     const fieldValue = Array.isArray(action.values)
       ? action.values.map((v) => v.userId ?? v.stickerId).filter(Boolean).join(', ')
       : Array.isArray(action.tagIds)

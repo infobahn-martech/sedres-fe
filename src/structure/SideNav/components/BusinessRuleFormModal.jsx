@@ -10,7 +10,7 @@ import 'react-quill-new/dist/quill.snow.css';
 import 'quill-table-better/dist/quill-table-better.css';
 import {
   ACTION_GROUP_TYPE_TO_SECTION_ID, LINK_ACTION_OPTIONS, LINK_REMOVE_OTHERS_OPTIONS, NOTIFY_ACTION_OPTIONS, UPDATE_ACTION_OPTIONS, STICKER_ACTION_FREQUENCY_OPTIONS,
-  LIST_UPDATE_MODE_OPTIONS, DEADLINE_MODE_OPTIONS, WEEKDAY_OPTIONS, PRIORITY_OPTIONS, classifyCustomFieldUiKind,
+  LIST_UPDATE_MODE_OPTIONS, DEADLINE_MODE_OPTIONS, WEEKDAY_OPTIONS, PRIORITY_OPTIONS,
   INVOKE_ACTION_OPTIONS, DUMMY_INVOKE_METHOD_OPTIONS, DUMMY_INVOKE_AUTH_OPTIONS, INVOKE_METHODS_WITH_BODY,
   TRIGGER_CODE_TO_ICON, UNSUPPORTED_ACTION_GROUP_TYPES, CHILD_CARD_MOVED_TRIGGER_PATTERN,
   NOTIFICATION_DEFAULT_TEMPLATES, NOTIFICATION_DEFAULT_BODY_FIELDS, NOTIFICATION_HIDDEN_CARD_FIELDS,
@@ -5695,6 +5695,24 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
 
       if (sectionId === 'update') {
         actions.forEach((action) => {
+          const customProp = (action.properties ?? []).find((p) => p.custom_field_id != null);
+          if (customProp) {
+            const rawLabel = customProp.property_label ?? resolveEditFieldLabel('custom', customProp.custom_field_id);
+            const value = String(customProp.property_value ?? '');
+            nextUpdateActions.push({
+              id: `update-${action.then_action_id}`,
+              thenActionId: action.then_action_id ?? null,
+              actionTypeId: action.action_type_id ?? group.action_type_id ?? null,
+              category: 'custom',
+              customFieldId: customProp.custom_field_id,
+              key: `custom-${customProp.custom_field_id}`,
+              label: `Set ${rawLabel}`,
+              field: rawLabel,
+              rawLabel,
+              value,
+            });
+            return;
+          }
           const fieldKey = propVal(action, 'field_key');
           const fieldValue = propVal(action, 'field_value');
           const savedValueLabel = (action.properties ?? []).find((pr) => pr.property_key === 'field_value')?.property_value_label ?? null;
@@ -5946,6 +5964,15 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
     setRawSummaryBySectionId(nextRawSummaryBySectionId);
     setGenericActionValues(nextGenericActionValues);
   }, [isEditMode, businessRuleDetailsReady, businessRuleDetails, triggerConfig, users, cardStickers]);
+
+  // A form field's value box is drawn from its own details (field_type and options).
+  useEffect(() => {
+    updateActions.forEach(({ customFieldId }) => {
+      const key = `custom-${customFieldId}`;
+      if (customFieldId == null || fieldDetailsByKey[key] !== undefined || isLoadingFieldDetails[key]) return;
+      getFieldDetails('custom', customFieldId);
+    });
+  }, [updateActions]);
 
   // The THEN-column notify card shows the actual saved subject (as pills) instead of a
   // generic "Configured" label — needs each restored notify action's subject fetched up
@@ -6908,7 +6935,7 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
       const rawLabel = getFieldLabel(item);
       setUpdateActions((prev) => [
         ...prev,
-        { id, category: 'custom', key: `custom-${item.custom_field_id}`, label: `Set ${rawLabel}`, rawLabel, field: rawLabel },
+        { id, category: 'custom', customFieldId: item.custom_field_id, key: `custom-${item.custom_field_id}`, label: `Set ${rawLabel}`, rawLabel, field: rawLabel },
       ]);
     } else if (USER_REFERENCE_UPDATE_KEYS.includes(item.key)) {
       setUpdateActions((prev) => {
@@ -8386,6 +8413,32 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
                     )}
 
                     {section.id === 'update' && updateActions.map((action) => {
+                      if (action.customFieldId != null) {
+                        const details = fieldDetailsByKey[`custom-${action.customFieldId}`];
+                        return (
+                          <div key={action.id} className="br-link-card">
+                            <button
+                              type="button"
+                              className="business-rule-form-action-detail-close"
+                              onClick={() => handleRemoveUpdateAction(action.id)}
+                              aria-label="Remove action"
+                            >
+                              <FiX size={14} />
+                            </button>
+                            <span className="br-sticker-action-label">{action.label} to</span>
+                            {details === undefined ? (
+                              <div className="br-property-picker-empty">Loading...</div>
+                            ) : (
+                              <BusinessRuleFieldValue
+                                details={details}
+                                value={action.value ?? ''}
+                                label={action.rawLabel}
+                                onChange={(next) => handleChangeUpdateActionValue(action.id, next)}
+                              />
+                            )}
+                          </div>
+                        );
+                      }
                       if (USER_REFERENCE_UPDATE_KEYS.includes(action.key)) {
                         return (
                           <div key={action.id} className="br-link-card">
@@ -9426,174 +9479,11 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
                           </div>
                         );
                       }
-                      // Custom fields carry no confirmed field_type, so which value UI they get
-                      // is guessed from the field's own label (classifyCustomFieldUiKind) —
-                      // best-effort, see the comment on that function.
-                      const customFieldKind = action.category === 'custom' ? classifyCustomFieldUiKind(action.rawLabel) : null;
-                      if (customFieldKind === 'date') {
-                        const customNonWorkingDayKeys = action.nonWorkingDays ?? [];
-                        const isCustomNonWorkingOpen = openUpdateNonWorkingActionId === action.id;
-                        const customNonWorkingFilterQuery = updateNonWorkingFilterText.trim().toLowerCase();
-                        const customNonWorkingFilteredOptions = customNonWorkingFilterQuery
-                          ? WEEKDAY_OPTIONS.filter((d) => d.label.toLowerCase().includes(customNonWorkingFilterQuery))
-                          : WEEKDAY_OPTIONS;
-                        const customRecentlySelectedDays = customNonWorkingFilteredOptions.filter((d) => customNonWorkingDayKeys.includes(d.key));
-                        const customOtherDays = customNonWorkingFilteredOptions.filter((d) => !customNonWorkingDayKeys.includes(d.key));
-                        return (
-                          <div key={action.id} className="br-link-card">
-                            <button
-                              type="button"
-                              className="business-rule-form-action-detail-close"
-                              onClick={() => handleRemoveUpdateAction(action.id)}
-                              aria-label="Remove action"
-                            >
-                              <FiX size={14} />
-                            </button>
-                            <span className="br-sticker-action-label">{action.label} to</span>
-                            <div className="br-deadline-relative-row">
-                              <input
-                                type="number"
-                                className="br-deadline-days-input"
-                                value={action.deadlineDays ?? 0}
-                                onChange={(e) => handleSetUpdateActionField(action.id, 'deadlineDays', e.target.value)}
-                              />
-                              <span className="br-deadline-days-label">days in the future</span>
-                            </div>
-                            <div className="br-deadline-nonworking">
-                              <span className="br-deadline-nonworking-label">
-                                Non-working days
-                                <FiInfo size={13} aria-hidden />
-                              </span>
-                              <div className="board-minimap-picker-wrap br-update-user-wrap">
-                                <div
-                                  role="button"
-                                  tabIndex={0}
-                                  ref={isCustomNonWorkingOpen ? updateNonWorkingTriggerRef : undefined}
-                                  className="business-rule-form-input business-rule-form-control business-rule-form-tags-input br-nonworking-trigger"
-                                  onClick={() => {
-                                    setOpenUpdateNonWorkingActionId((prev) => (prev === action.id ? null : action.id));
-                                    setUpdateNonWorkingFilterText('');
-                                  }}
-                                  onKeyDown={(e) => {
-                                    if (e.key === 'Enter' || e.key === ' ') {
-                                      e.preventDefault();
-                                      setOpenUpdateNonWorkingActionId((prev) => (prev === action.id ? null : action.id));
-                                      setUpdateNonWorkingFilterText('');
-                                    }
-                                  }}
-                                  aria-haspopup="listbox"
-                                  aria-expanded={isCustomNonWorkingOpen}
-                                >
-                                  {customNonWorkingDayKeys.length === 0 ? (
-                                    <span className="br-nonworking-placeholder">Not Set</span>
-                                  ) : (
-                                    WEEKDAY_OPTIONS.filter((d) => customNonWorkingDayKeys.includes(d.key)).map((day) => (
-                                      <span key={day.key} className="business-rule-form-tag-pill">
-                                        {day.label}
-                                        <button
-                                          type="button"
-                                          onClick={(e) => {
-                                            e.stopPropagation();
-                                            handleToggleUpdateNonWorkingDay(action.id, day);
-                                          }}
-                                          aria-label={`Remove ${day.label}`}
-                                        >
-                                          <FiX size={12} />
-                                        </button>
-                                      </span>
-                                    ))
-                                  )}
-                                </div>
-
-                                {isCustomNonWorkingOpen && (
-                                  <div className="br-owner-picker-panel" ref={updateNonWorkingPanelRef}>
-                                    <div className="br-owner-picker-search">
-                                      <FiFilter size={14} className="br-owner-picker-search-icon" aria-hidden />
-                                      <input
-                                        type="text"
-                                        placeholder="Filter"
-                                        value={updateNonWorkingFilterText}
-                                        onChange={(e) => setUpdateNonWorkingFilterText(e.target.value)}
-                                        autoFocus
-                                      />
-                                    </div>
-                                    <div className="br-owner-picker-list">
-                                      {customRecentlySelectedDays.length > 0 && (
-                                        <>
-                                          <div className="br-nonworking-section-title">Recently selected</div>
-                                          {customRecentlySelectedDays.map((day) => (
-                                            <label key={day.key} className="br-nonworking-toggle-row">
-                                              <span className="br-toggle-switch">
-                                                <input
-                                                  type="checkbox"
-                                                  checked
-                                                  onChange={() => handleToggleUpdateNonWorkingDay(action.id, day)}
-                                                />
-                                                <span className="br-toggle-slider" />
-                                              </span>
-                                              {day.label}
-                                            </label>
-                                          ))}
-                                        </>
-                                      )}
-                                      {customOtherDays.length > 0 && (
-                                        <>
-                                          <div className="br-nonworking-section-title">Other</div>
-                                          {customOtherDays.map((day) => (
-                                            <label key={day.key} className="br-nonworking-toggle-row">
-                                              <span className="br-toggle-switch">
-                                                <input
-                                                  type="checkbox"
-                                                  checked={false}
-                                                  onChange={() => handleToggleUpdateNonWorkingDay(action.id, day)}
-                                                />
-                                                <span className="br-toggle-slider" />
-                                              </span>
-                                              {day.label}
-                                            </label>
-                                          ))}
-                                        </>
-                                      )}
-                                      {customRecentlySelectedDays.length === 0 && customOtherDays.length === 0 && (
-                                        <div className="br-property-picker-empty">No matches</div>
-                                      )}
-                                    </div>
-                                  </div>
-                                )}
-                              </div>
-                            </div>
-                          </div>
-                        );
-                      }
-                      if (customFieldKind === 'card') {
-                        return (
-                          <div key={action.id} className="br-link-card">
-                            <button
-                              type="button"
-                              className="business-rule-form-action-detail-close"
-                              onClick={() => handleRemoveUpdateAction(action.id)}
-                              aria-label="Remove action"
-                            >
-                              <FiX size={14} />
-                            </button>
-                            <span className="br-sticker-action-label">{action.label}</span>
-                            <input
-                              type="text"
-                              className="br-update-user-trigger br-card-picker-input"
-                              placeholder="Pick a card"
-                              value={action.value ?? ''}
-                              onChange={(e) => handleChangeUpdateActionValue(action.id, e.target.value)}
-                            />
-                          </div>
-                        );
-                      }
-                      // Plain scalar "Set X to [value]" fields (title, description, size, and
-                      // most custom fields) with no dedicated picker — same vertical card as
+                      // Plain scalar "Set X to [value]" fields (title, description, size)
+                      // with no dedicated picker — same vertical card as
                       // every other special-cased action above, just a plain text value.
-                      // customFieldKind === 'none' custom fields (best-effort guessed as
-                      // file/document-like) get no value control at all, same as unblock_card.
                       const isSetPhrase = action.category === 'custom' || action.key.startsWith('set_');
-                      const hasValueControl = action.key !== 'unblock_card' && customFieldKind !== 'none';
+                      const hasValueControl = action.key !== 'unblock_card';
                       return (
                         <div key={action.id} className="br-link-card">
                           <button
