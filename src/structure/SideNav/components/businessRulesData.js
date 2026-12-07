@@ -158,27 +158,6 @@ export const PRIORITY_OPTIONS = [
   { key: 'low', label: 'Low', color: '#2f80ed' },
 ];
 
-// Custom fields carry no confirmed field_type anywhere in this app yet (nothing in the
-// codebase branches on get_custom_fields'/get_then_action_fields' field_type today), so
-// which value UI a "Set {custom field}" update action gets is guessed from the field's
-// own label instead — best-effort, easy to swap for a real field_type check once the
-// backend shape is confirmed.
-export const CUSTOM_FIELD_DATE_LABEL_HINTS = ['date', 'atd', 'ata', 'etd', 'eta'];
-export const CUSTOM_FIELD_NO_VALUE_LABEL_HINTS = ['copy', 'document', 'acknowledgment', 'acknowledgement', 'certificate', 'permit'];
-export const CUSTOM_FIELD_CARD_PICKER_LABEL = 'card picker';
-
-// Resolves which value UI a custom-field update action should render: 'date' (relative-
-// days + non-working-days, same as Set deadline minus the relative/absolute toggle),
-// 'card' (a "Pick a card" reference picker), 'none' (no settable value — e.g. a file/
-// document field), or the 'text' default.
-export function classifyCustomFieldUiKind(label) {
-  const l = String(label ?? '').trim().toLowerCase();
-  if (l === CUSTOM_FIELD_CARD_PICKER_LABEL) return 'card';
-  if (CUSTOM_FIELD_DATE_LABEL_HINTS.some((hint) => l === hint || l.includes(hint))) return 'date';
-  if (CUSTOM_FIELD_NO_VALUE_LABEL_HINTS.some((hint) => l.includes(hint))) return 'none';
-  return 'text';
-}
-
 export const NOTIFY_ACTION_OPTIONS = [
   { key: 'send_notification', label: 'Send notification' },
 ];
