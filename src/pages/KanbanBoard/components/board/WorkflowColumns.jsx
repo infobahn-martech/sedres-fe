@@ -337,6 +337,18 @@ export default function WorkflowColumns({
   const expandLane = (laneId) =>
     setExpandedLaneIds((prev) => (prev.has(laneId) ? prev : new Set(prev).add(laneId)));
 
+  /* Client label stage summary: scroll the board so the lane's cell for that stage sits just right
+     of the sticky label. Row children are [label cell, ...one cell per columnOrder entry]. */
+  const scrollToLaneCell = (event, colIndex) => {
+    const container = scrollContainerRef.current;
+    const row = event.currentTarget.closest(".kanban-swimlane__columns");
+    const label = row?.children[0];
+    const cell = row?.children[colIndex + 1];
+    if (!container || !label || !cell) return;
+    const delta = cell.getBoundingClientRect().left - label.getBoundingClientRect().right - 8;
+    container.scrollBy({ left: delta, behavior: "smooth" });
+  };
+
   /* Manage Clients: hidden rows (presentation only, independent of expanded/collapsed). */
   const { hiddenLaneIds, setHiddenLaneIds } = useHiddenLaneIds(boardId, workflow.id);
   const hiddenLaneSet = useMemo(() => new Set(hiddenLaneIds), [hiddenLaneIds]);
@@ -1032,7 +1044,10 @@ export default function WorkflowColumns({
                 <div className="kanban-swimlane__columns" style={boardRowGridStyle}>
                   {isMatrixLayout && (
                     /* Sticky client column: the lane title doubles as the expand/collapse toggle. */
-                    <div className="kanban-swimlane__label-cell">
+                    <div
+                      className="kanban-swimlane__label-cell"
+                      style={hasLaneColor ? { "--lane-color": laneColorHex } : undefined}
+                    >
                       <button
                         type="button"
                         className={`kanban-swimlane__title ${hasLaneColor ? "kanban-swimlane__title--colored" : ""}`}
@@ -1043,7 +1058,6 @@ export default function WorkflowColumns({
                             ? `${lane.title} · ${laneCardCount} card${laneCardCount === 1 ? "" : "s"}`
                             : lane.title
                         }
-                        style={hasLaneColor ? { "--lane-color": laneColorHex } : undefined}
                       >
                         <span className="kanban-swimlane__title-text">{lane.title}</span>
                         <span className="kanban-swimlane__title-meta">
@@ -1057,6 +1071,30 @@ export default function WorkflowColumns({
                           <FiChevronDown className="kanban-swimlane__title-icon" aria-hidden="true" />
                         </span>
                       </button>
+                      {/* Expanded row: every stage listed vertically with this client's card count; click scrolls to the stage. */}
+                      {!isLaneCollapsed && canViewCards && (
+                        <ul className="kanban-swimlane__summary">
+                          {workflow.columnOrder.map((colKey, colIndex) => {
+                            const count = laneCardsByColumn[colKey].length;
+                            const column = workflow.columns[colKey];
+                            return (
+                              <li key={colKey}>
+                                <button
+                                  type="button"
+                                  className={`kanban-swimlane__summary-item ${count === 0 ? "kanban-swimlane__summary-item--empty" : ""}`}
+                                  onClick={(event) => scrollToLaneCell(event, colIndex)}
+                                  title={`${count} card${count === 1 ? "" : "s"} in ${column.title}`}
+                                  style={column.color ? { "--stage-color": column.color } : undefined}
+                                >
+                                  <span className="kanban-swimlane__summary-dot" aria-hidden="true" />
+                                  <span className="kanban-swimlane__summary-label">{column.title}</span>
+                                  <span className="kanban-swimlane__summary-count">{count}</span>
+                                </button>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      )}
                       {/* Hover / focus action on the client label: hides the whole row. */}
                       <button
                         type="button"

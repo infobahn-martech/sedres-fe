@@ -245,7 +245,7 @@
   }
 }
 
-/* Lane title = expand/collapse toggle; fills the label cell, which stretches to the row height. */
+/* Lane title = expand/collapse toggle; fills the label cell when collapsed, content height when expanded. */
 .kanban-swimlane__title {
   box-sizing: border-box;
   flex: 1;
@@ -321,6 +321,158 @@
   flex-shrink: 0;
   font-size: 15px;
   transition: transform 0.2s ease;
+}
+
+/* Expanded lane: the label is a card running the full row height — the title on top, then the
+   workflow as a vertical stage rail (stages top-to-bottom in board order, sharing the height). A
+   stage holding this client's cards gets a filled node + count; the rest stay hollow and muted. */
+.kanban-swimlane:not(.kanban-swimlane--collapsed) .kanban-swimlane__label-cell {
+  flex-direction: column;
+
+  .kanban-swimlane__title {
+    flex: 0 0 auto;
+  }
+
+  /* Title + rail read as one card: the title's bottom border is the divider. */
+  .kanban-swimlane__title:has(+ .kanban-swimlane__summary) {
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+
+  &:has(.kanban-swimlane__title--colored) .kanban-swimlane__summary {
+    border-left: 4px solid var(--lane-color);
+  }
+}
+
+.kanban-swimlane__summary {
+  --rail-x: 17px; /* node centre: list padding + item padding + half the node */
+  --rail-color: var(--kanban-wallpaper-border, var(--border-primary));
+
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  list-style: none;
+  margin: 0;
+  padding: 6px;
+  background: var(--surface-primary, #fff);
+  border: 1px solid var(--kanban-wallpaper-border, var(--border-primary));
+  border-top: none;
+  border-radius: 0 0 8px 8px;
+
+  > li {
+    position: relative;
+    flex: 1 1 0;
+    min-height: 24px;
+    display: flex;
+
+    /* Rail segment through the node; trimmed at the first / last node so the line ends on them. */
+    &::before {
+      content: "";
+      position: absolute;
+      left: calc(var(--rail-x) - 6px - 1px);
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      background: var(--rail-color);
+    }
+
+    &:first-child::before {
+      top: 50%;
+    }
+
+    &:last-child::before {
+      bottom: 50%;
+    }
+
+    &:only-child::before {
+      display: none;
+    }
+  }
+}
+
+.kanban-swimlane__summary-item {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 6px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  font-family: "Manrope", sans-serif;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+
+  &:hover {
+    background: var(--surface-hover, #f2f4f7);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: -2px;
+  }
+}
+
+/* Node on the rail: filled stage colour with a soft halo where this client has cards. */
+.kanban-swimlane__summary-dot {
+  flex-shrink: 0;
+  width: 10px;
+  height: 10px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  background: var(--stage-color, var(--color-primary));
+  box-shadow:
+    0 0 0 2px var(--surface-primary, #fff),
+    0 0 0 4px color-mix(in srgb, var(--stage-color, var(--color-primary)) 25%, transparent);
+}
+
+.kanban-swimlane__summary-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kanban-swimlane__summary-count {
+  flex-shrink: 0;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--text-primary);
+  background: color-mix(in srgb, var(--stage-color, var(--color-primary)) 18%, transparent);
+}
+
+/* Stage with no cards for this client: hollow node, muted name, no count (the title has the total). */
+.kanban-swimlane__summary-item--empty {
+  font-weight: 500;
+  color: var(--text-muted, var(--text-secondary));
+
+  .kanban-swimlane__summary-dot {
+    background: var(--surface-primary, #fff);
+    border: 2px solid color-mix(in srgb, var(--stage-color, var(--color-primary)) 45%, var(--rail-color));
+    box-shadow: none;
+  }
+
+  .kanban-swimlane__summary-count {
+    display: none;
+  }
 }
 
 /* Collapsed lane: compact row; cards are not rendered, populated cells show a count instead. */
@@ -563,6 +715,42 @@
   background: #1f1f23;
 }
 
+.kanban-dark-mode .kanban-swimlane__summary {
+  background: #18181b;
+  border-color: var(--kanban-wallpaper-border);
+}
+
+.kanban-dark-mode .kanban-swimlane__label-cell:has(.kanban-swimlane__title--colored) .kanban-swimlane__summary {
+  border-left-color: var(--lane-color);
+}
+
+.kanban-dark-mode .kanban-swimlane__summary-item {
+  color: #fafafa;
+
+  &:hover {
+    background: #1f1f23;
+  }
+}
+
+.kanban-dark-mode .kanban-swimlane__summary-item--empty {
+  color: #71717a;
+}
+
+.kanban-dark-mode .kanban-swimlane__summary-count {
+  color: #fafafa;
+}
+
+.kanban-dark-mode .kanban-swimlane__summary-dot {
+  box-shadow:
+    0 0 0 2px #18181b,
+    0 0 0 4px color-mix(in srgb, var(--stage-color, var(--color-primary)) 30%, transparent);
+}
+
+.kanban-dark-mode .kanban-swimlane__summary-item--empty .kanban-swimlane__summary-dot {
+  background: #18181b;
+  box-shadow: none;
+}
+
 .kanban-dark-mode .kanban-swimlane__title--colored {
   border-left-color: var(--lane-color);
 }
@@ -598,6 +786,42 @@
   &.kanban-swimlane__title--colored {
     border-left-color: var(--lane-color);
   }
+}
+
+[data-theme="dark"] .kanban-swimlane__summary {
+  background: var(--bg-card);
+  border-color: var(--kanban-wallpaper-border, var(--border));
+}
+
+[data-theme="dark"] .kanban-swimlane__label-cell:has(.kanban-swimlane__title--colored) .kanban-swimlane__summary {
+  border-left-color: var(--lane-color);
+}
+
+[data-theme="dark"] .kanban-swimlane__summary-item {
+  color: var(--text-heading);
+
+  &:hover {
+    background: color-mix(in srgb, var(--bg-tile-hover) 65%, var(--bg-card));
+  }
+}
+
+[data-theme="dark"] .kanban-swimlane__summary-item--empty {
+  color: var(--text-muted, var(--text-secondary));
+}
+
+[data-theme="dark"] .kanban-swimlane__summary-count {
+  color: var(--text-heading);
+}
+
+[data-theme="dark"] .kanban-swimlane__summary-dot {
+  box-shadow:
+    0 0 0 2px var(--bg-card),
+    0 0 0 4px color-mix(in srgb, var(--stage-color, var(--brand-bright)) 30%, transparent);
+}
+
+[data-theme="dark"] .kanban-swimlane__summary-item--empty .kanban-swimlane__summary-dot {
+  background: var(--bg-card);
+  box-shadow: none;
 }
 
 [data-theme="dark"] .kanban-board--swimlanes .column--swimlane-cell {
