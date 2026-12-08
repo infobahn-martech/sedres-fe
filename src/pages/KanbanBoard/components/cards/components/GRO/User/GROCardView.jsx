@@ -32,11 +32,13 @@ import PassRequestsView from "./PassRequestsView";
 import GroPassUploadPopoverForm from "./GroPassUploadPopoverForm";
 import GroPopoverStageExtraFields from "./GroPopoverStageExtraFields";
 import GroDynamicPopoverFields from "./GroDynamicPopoverFields";
+import GroTaskFieldsPage from "./GroTaskFieldsPage";
 import {
   buildGroTaskFieldValues,
   buildGroTaskFieldExistingFiles,
   validateGroTaskFields,
   appendGroTaskFieldsToFormData,
+  isGroDateTimeFieldType,
 } from "./groDynamicTaskFields";
 import CrewImmigrationPanel from "./CrewImmigrationPanel";
 import GroTaskDocumentsPanel from "./GroTaskDocumentsPanel";
@@ -738,10 +740,49 @@ const GROCardView = forwardRef(function GROCardView(
     });
   }, []);
 
+  /**
+   * Clock / save icon next to a task field: saves just that field (its value, or "now" from the
+   * clock) via arrival/save_arrival_document, like the time-object clock does.
+   */
+  const saveTaskField = useCallback(
+    async (field, value) => {
+      const key = field?.field_key;
+      if (!key || isSavingArrivalDocument) return;
+      if (callId == null || callId === "" || !taskId) {
+        notify("Call id or task id is missing.", "error");
+        return;
+      }
+      const formData = new FormData();
+      formData.append("call_id", String(callId));
+      formData.append("task_id", String(taskId));
+      appendGroTaskFieldsToFormData(formData, [field], { [key]: value });
+      if (!formData.has(key)) {
+        notify(`Enter ${field.label || "a value"} before saving.`, "warn");
+        return;
+      }
+      setCapturingTimeObjectKey(key);
+      try {
+        await saveArrivalDocument({ formData });
+        handleTaskFieldChange(key, value);
+        await refreshTaskDetails();
+        const label = String(field.label ?? "").trim() || "Field";
+        notify(`${label} ${isGroDateTimeFieldType(field.field_type) ? "captured" : "saved"}.`, "success");
+      } catch (err) {
+        notify(groApiErrorMessage(err, "Failed to save."), "error");
+      } finally {
+        setCapturingTimeObjectKey(null);
+      }
+    },
+    [callId, taskId, saveArrivalDocument, refreshTaskDetails, isSavingArrivalDocument, handleTaskFieldChange]
+  );
+
   const inwardTimeObjectFieldsByKey = useMemo(
     () => Object.fromEntries(inwardTimeObjectFields.map((field) => [field.fieldKey, field])),
     [inwardTimeObjectFields]
   );
+
+  // Task cards with many fields (more than the compact two) open as a tabbed page, not a popover.
+  const usesTaskFieldsPage = hasDynamicFields && taskFieldOrder.length > 2;
 
   // Every task-card popover, built from `task.fields` (task fields + time objects, in API order).
   const dynamicFieldsContent = hasDynamicFields ? (
@@ -754,6 +795,8 @@ const GROCardView = forwardRef(function GROCardView(
       existingFiles={taskFieldExistingFiles}
       onChange={handleTaskFieldChange}
       fileInputRefs={extraStageFileInputRefs}
+      onSaveTaskField={saveTaskField}
+      savingKey={capturingTimeObjectKey}
     />
   ) : null;
 
@@ -2196,8 +2239,30 @@ const GROCardView = forwardRef(function GROCardView(
       isSavingInward={isSavingInwardForm}
       // Only the popover's Save button shows the busy state; the toolbar button stays enabled.
       isGroLoadingDisabled={false}
+      opensPage={usesTaskFieldsPage}
     />
   );
+
+  // Open task fields page — shown in place of the documents list.
+  const taskFieldsPage =
+    usesTaskFieldsPage && showInwardClearance ? (
+      <GroTaskFieldsPage
+        title={taskPanelTitle}
+        order={taskFieldOrder}
+        timeObjectFieldsByKey={inwardTimeObjectFieldsByKey}
+        timeObjectsLoading={timeObjectsLoading}
+        values={taskFieldValues}
+        errors={taskFieldErrors}
+        existingFiles={taskFieldExistingFiles}
+        onChange={handleTaskFieldChange}
+        fileInputRefs={extraStageFileInputRefs}
+        onSaveTaskField={saveTaskField}
+        savingKey={capturingTimeObjectKey}
+        onCancel={handleInwardCancel}
+        onSubmit={handleInwardSubmit}
+        isSaving={isSavingInwardForm}
+      />
+    ) : null;
 
   return (
     <div className="gro-card-view">
@@ -2398,7 +2463,10 @@ const GROCardView = forwardRef(function GROCardView(
             showDocumentVerifyActions={!isFirstColumn}
             onApproveClick={handleApproveClick}
             onRejectClick={handleRejectClick}
+            content={taskFieldsPage}
           />
+        ) : groMainView === GRO_MAIN_VIEWS.inward && taskFieldsPage ? (
+          taskFieldsPage
         ) : groMainView === GRO_MAIN_VIEWS.inward ? (
           <InwardClearanceView
             documents={documents}

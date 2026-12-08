@@ -6620,6 +6620,75 @@ $gro-supervisor-control-border: #d0d5dd;
   }
 }
 
+/* Fields with API `row_no` / `col_no` — one grid column per `col_no`, each field in its row.
+   On narrow screens placement is dropped; DOM order (column by column) keeps groups together. */
+.gro-dynamic-popover-grid.gro-dynamic-popover-grid--positioned {
+  grid-template-columns: repeat(var(--gro-dyn-cols, 4), minmax(0, 1fr));
+}
+
+.gro-dynamic-popover-grid--positioned > .gro-dynamic-popover-cell {
+  grid-row: var(--gro-dyn-row);
+  grid-column: var(--gro-dyn-col);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.gro-dynamic-popover-cell > .gro-inward-popover-field {
+  margin: 0;
+  min-width: 0;
+  gap: 8px;
+}
+
+@media (max-width: 900px) {
+  .gro-dynamic-popover-grid.gro-dynamic-popover-grid--positioned {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .gro-dynamic-popover-grid--positioned > .gro-dynamic-popover-cell {
+    grid-row: auto;
+    grid-column: auto;
+  }
+}
+
+@media (max-width: 560px) {
+  .gro-dynamic-popover-grid.gro-dynamic-popover-grid--positioned {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Task fields page (task cards with many `task.fields`, e.g. Inward Clearance) — the popover form
+   shown in place of the documents list: in the page flow, full width, no floating shadow. */
+.gro-inward-popover.gro-inward-popover--page {
+  position: relative;
+  top: auto;
+  right: auto;
+  width: 100%;
+  z-index: 1;
+  box-shadow: none;
+  /* Fill the panel: fields scroll, Cancel / Submit stay visible. */
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.gro-inward-popover.gro-inward-popover--page > .gro-inward-popover-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.gro-inward-popover.gro-inward-popover--page > .gro-inward-popover-footer {
+  flex-shrink: 0;
+}
+
+/* Field + its save button on one row; textareas keep the button at their top. */
+.gro-inward-popover-datetime-row.gro-inward-popover-datetime-row--top {
+  align-items: flex-start;
+}
+
 /* Two fields or fewer (e.g. Custom Bayan) — one under another in a compact popover. */
 .gro-inward-popover:has(.gro-dynamic-popover-grid--stacked) {
   width: min(420px, calc(100vw - 40px));

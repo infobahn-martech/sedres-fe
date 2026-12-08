@@ -60,6 +60,7 @@ export default function GroTaskDocumentsPanel({
   showDocumentVerifyActions = false,
   onApproveClick,
   onRejectClick,
+  content = null,
 }) {
   const [search, setSearch] = useState("");
   const [selectedKey, setSelectedKey] = useState(null);
@@ -182,7 +183,7 @@ export default function GroTaskDocumentsPanel({
         </div>
 
         <div className="gro-crew-imm-toolbar-group gro-crew-imm-toolbar-group--end">
-          {total > 0 ? (
+          {total > 0 && !content ? (
           <label className="gro-crew-imm-search">
             <FiSearch aria-hidden />
             <input
@@ -208,7 +209,10 @@ export default function GroTaskDocumentsPanel({
         </div>
       </div>
 
-      {!isGroLoading && total === 0 ? (
+      {/* `content` (e.g. the task fields page) takes the documents list's place. */}
+      {content ? (
+        content
+      ) : !isGroLoading && total === 0 ? (
         <div className="gro-docs-lib-none">
           <TabEmptyState
             variant="documents"
@@ -303,4 +307,5 @@ GroTaskDocumentsPanel.propTypes = {
   showDocumentVerifyActions: PropTypes.bool,
   onApproveClick: PropTypes.func.isRequired,
   onRejectClick: PropTypes.func.isRequired,
+  content: PropTypes.node,
 };

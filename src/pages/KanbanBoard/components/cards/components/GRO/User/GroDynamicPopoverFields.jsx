@@ -1,9 +1,10 @@
+import { Fragment } from "react";
 import PropTypes from "prop-types";
-import { FiClock } from "react-icons/fi";
+import { FiClock, FiSave } from "react-icons/fi";
 import DateTimePickerField from "@/pages/KanbanBoard/CardFormTabs/shared/components/DateTimePickerField";
 import { PopoverFileUploadField } from "./GroPopoverStageExtraFields";
 import { GRO_FIELD_SOURCE, isGroDateTimeFieldType, isGroFileFieldType } from "./groDynamicTaskFields";
-import { resolveGroTimeObjectValueKey } from "./groCardUtils";
+import { groDynamicEntryKey, resolveGroNowDateTimeParts, resolveGroTimeObjectValueKey } from "./groCardUtils";
 import CustomSelect from "@/components/CommonSelect";
 
 /** react-select styles for popover dropdowns — matches the 44px popover controls. */
@@ -127,10 +128,73 @@ GroPopoverTimeObjectField.propTypes = {
   disabled: PropTypes.bool,
 };
 
-function GroTaskFieldInput({ field, value, error, existingFile, disabled, fileInputRefs, onChange }) {
+/** Blue square button beside a field (clock or save) — saves just that field. */
+function FieldSaveButton({ icon, title, disabled, saving, onClick }) {
+  return (
+    <button
+      type="button"
+      className="gro-inward-time-capture-btn"
+      title={title}
+      aria-label={title}
+      disabled={disabled || saving}
+      aria-busy={saving || undefined}
+      onClick={onClick}
+    >
+      {saving ? (
+        <span className="spinner-border spinner-border-sm gro-inward-time-capture-spinner" aria-hidden="true" />
+      ) : (
+        icon
+      )}
+    </button>
+  );
+}
+
+FieldSaveButton.propTypes = {
+  icon: PropTypes.node.isRequired,
+  title: PropTypes.string.isRequired,
+  disabled: PropTypes.bool,
+  saving: PropTypes.bool,
+  onClick: PropTypes.func.isRequired,
+};
+
+/** Control + its save button on one row (`top`: align the button to the control's top, for textareas). */
+const ControlRow = ({ top = false, children }) => (
+  <div className={`gro-inward-popover-datetime-row${top ? " gro-inward-popover-datetime-row--top" : ""}`}>
+    {children}
+  </div>
+);
+
+ControlRow.propTypes = { top: PropTypes.bool, children: PropTypes.node };
+
+const hasText = (value) => String(value ?? "").trim() !== "";
+
+function GroTaskFieldInput({
+  field,
+  value,
+  error,
+  existingFile,
+  disabled,
+  fileInputRefs,
+  onChange,
+  onSaveField,
+  saving = false,
+}) {
   const key = field.field_key;
   const type = field.field_type;
   const placeholder = field.placeholder || `Enter ${field.label.toLowerCase()}`;
+
+  // Save icon beside every non-datetime field: saves the field's current value on its own.
+  // Without a save handler (none passed) no button is shown.
+  const saveButton = (canSave) =>
+    onSaveField ? (
+      <FieldSaveButton
+        icon={<FiSave size={16} />}
+        title={`Save ${field.label}`}
+        disabled={disabled || !canSave}
+        saving={saving}
+        onClick={() => onSaveField(field, value)}
+      />
+    ) : null;
 
   if (isGroFileFieldType(type)) {
     return (
@@ -144,6 +208,7 @@ function GroTaskFieldInput({ field, value, error, existingFile, disabled, fileIn
         fileInputRefs={fileInputRefs}
         onFileChange={onChange}
         required={field.is_required}
+        action={saveButton(Boolean(value))}
       />
     );
   }
@@ -151,7 +216,7 @@ function GroTaskFieldInput({ field, value, error, existingFile, disabled, fileIn
   if (isGroDateTimeFieldType(type)) {
     return (
       <FieldShell label={field.label} required={field.is_required} error={error} className="gro-inward-popover-datetime-full">
-        <div className="gro-inward-popover-datetime-row">
+        <ControlRow>
           <DateTimePickerField
             dateValue={value?.date ?? ""}
             timeValue={value?.time ?? ""}
@@ -163,7 +228,20 @@ function GroTaskFieldInput({ field, value, error, existingFile, disabled, fileIn
             disabled={disabled}
             hasError={Boolean(error)}
           />
-        </div>
+          {/* Clock: stamps "now" and saves just this field (as time objects do); without a
+              save handler it only fills the form. */}
+          <FieldSaveButton
+            icon={<FiClock size={16} />}
+            title={`Set ${field.label} to now`}
+            disabled={disabled}
+            saving={saving}
+            onClick={() => {
+              const now = resolveGroNowDateTimeParts();
+              if (onSaveField) onSaveField(field, now);
+              else onChange(key, now);
+            }}
+          />
+        </ControlRow>
       </FieldShell>
     );
   }
@@ -171,12 +249,15 @@ function GroTaskFieldInput({ field, value, error, existingFile, disabled, fileIn
   if (type === "checkbox" || type === "boolean") {
     return (
       <FieldShell label={field.label} required={field.is_required} error={error}>
-        <input
-          type="checkbox"
-          checked={value === true}
-          disabled={disabled}
-          onChange={(e) => onChange(key, e.target.checked)}
-        />
+        <ControlRow>
+          <input
+            type="checkbox"
+            checked={value === true}
+            disabled={disabled}
+            onChange={(e) => onChange(key, e.target.checked)}
+          />
+          {saveButton(true)}
+        </ControlRow>
       </FieldShell>
     );
   }
@@ -184,18 +265,21 @@ function GroTaskFieldInput({ field, value, error, existingFile, disabled, fileIn
   if (type === "select" || type === "dropdown" || type === "radio" || field.options.length > 0) {
     return (
       <FieldShell label={field.label} required={field.is_required} error={error}>
-        <CustomSelect
-          showIndicator
-          className="gro-dyn-select"
-          classNamePrefix="gro-dyn-select"
-          options={field.options}
-          value={value ?? ""}
-          placeholder={`Select ${field.label.toLowerCase()}`}
-          isDisabled={disabled}
-          isSearchable={false}
-          styles={groDynSelectStyles(Boolean(error))}
-          onChange={(opt) => onChange(key, opt?.value ?? "")}
-        />
+        <ControlRow>
+          <CustomSelect
+            showIndicator
+            className="gro-dyn-select"
+            classNamePrefix="gro-dyn-select"
+            options={field.options}
+            value={value ?? ""}
+            placeholder={`Select ${field.label.toLowerCase()}`}
+            isDisabled={disabled}
+            isSearchable={false}
+            styles={groDynSelectStyles(Boolean(error))}
+            onChange={(opt) => onChange(key, opt?.value ?? "")}
+          />
+          {saveButton(hasText(value))}
+        </ControlRow>
       </FieldShell>
     );
   }
@@ -203,14 +287,17 @@ function GroTaskFieldInput({ field, value, error, existingFile, disabled, fileIn
   if (type === "textarea" || type === "remarks" || type === "longtext") {
     return (
       <FieldShell label={field.label} required={field.is_required} error={error}>
-        <textarea
-          className="gro-inward-popover-textarea"
-          rows={3}
-          placeholder={placeholder}
-          value={value ?? ""}
-          disabled={disabled}
-          onChange={(e) => onChange(key, e.target.value)}
-        />
+        <ControlRow top>
+          <textarea
+            className="gro-inward-popover-textarea"
+            rows={3}
+            placeholder={placeholder}
+            value={value ?? ""}
+            disabled={disabled}
+            onChange={(e) => onChange(key, e.target.value)}
+          />
+          {saveButton(hasText(value))}
+        </ControlRow>
       </FieldShell>
     );
   }
@@ -218,14 +305,17 @@ function GroTaskFieldInput({ field, value, error, existingFile, disabled, fileIn
   const inputType = ["number", "date", "time", "email"].includes(type) ? type : "text";
   return (
     <FieldShell label={field.label} required={field.is_required} error={error}>
-      <input
-        type={inputType}
-        className="gro-inward-popover-input"
-        placeholder={placeholder}
-        value={value ?? ""}
-        disabled={disabled}
-        onChange={(e) => onChange(key, e.target.value)}
-      />
+      <ControlRow>
+        <input
+          type={inputType}
+          className="gro-inward-popover-input"
+          placeholder={placeholder}
+          value={value ?? ""}
+          disabled={disabled}
+          onChange={(e) => onChange(key, e.target.value)}
+        />
+        {saveButton(hasText(value))}
+      </ControlRow>
     </FieldShell>
   );
 }
@@ -238,6 +328,55 @@ GroTaskFieldInput.propTypes = {
   disabled: PropTypes.bool,
   fileInputRefs: PropTypes.shape({ current: PropTypes.object }),
   onChange: PropTypes.func.isRequired,
+  onSaveField: PropTypes.func,
+  saving: PropTypes.bool,
+};
+
+/** One `task.fields` entry: a time object (via its built field) or a task field input. */
+export function GroDynamicField({
+  entry,
+  timeObjectFieldsByKey,
+  values,
+  errors,
+  existingFiles,
+  onChange,
+  fileInputRefs,
+  onSaveTaskField,
+  savingKey = null,
+  disabled = false,
+}) {
+  const { source, item } = entry;
+  if (source === GRO_FIELD_SOURCE.TIME_OBJECT) {
+    const field = timeObjectFieldsByKey?.[resolveGroTimeObjectValueKey(item)];
+    return field ? <GroPopoverTimeObjectField field={field} disabled={disabled} /> : null;
+  }
+  const key = item.field_key;
+  return (
+    <GroTaskFieldInput
+      field={item}
+      value={values?.[key]}
+      error={errors?.[key]}
+      existingFile={existingFiles?.[key]}
+      disabled={disabled}
+      fileInputRefs={fileInputRefs}
+      onChange={onChange}
+      onSaveField={onSaveTaskField}
+      saving={savingKey != null && savingKey === key}
+    />
+  );
+}
+
+GroDynamicField.propTypes = {
+  entry: PropTypes.shape({ source: PropTypes.string, item: PropTypes.object }).isRequired,
+  timeObjectFieldsByKey: PropTypes.object,
+  values: PropTypes.object,
+  errors: PropTypes.object,
+  existingFiles: PropTypes.object,
+  onChange: PropTypes.func.isRequired,
+  fileInputRefs: PropTypes.shape({ current: PropTypes.object }),
+  onSaveTaskField: PropTypes.func,
+  savingKey: PropTypes.string,
+  disabled: PropTypes.bool,
 };
 
 /**
@@ -253,6 +392,8 @@ function GroDynamicPopoverFields({
   existingFiles,
   onChange,
   fileInputRefs,
+  onSaveTaskField,
+  savingKey = null,
   disabled = false,
 }) {
   if (timeObjectsLoading) {
@@ -265,39 +406,58 @@ function GroDynamicPopoverFields({
 
   // Multi-column grid; the parent popover widens via `:has(.gro-dynamic-popover-grid)`.
   // With two fields or fewer, stack them one under another in a narrower popover.
+  // When every field carries `row_no` / `col_no`, each is placed at that grid cell.
   const fieldOrder = Array.isArray(order) ? order : [];
-  const gridClassName =
-    fieldOrder.length <= 2 ? "gro-dynamic-popover-grid gro-dynamic-popover-grid--stacked" : "gro-dynamic-popover-grid";
+  const isStacked = fieldOrder.length <= 2;
+  const isPositioned = !isStacked && fieldOrder.every((entry) => entry.row && entry.col);
+  const columnCount = isPositioned ? Math.max(...fieldOrder.map((entry) => entry.col)) : 0;
+  const gridClassName = [
+    "gro-dynamic-popover-grid",
+    isStacked ? "gro-dynamic-popover-grid--stacked" : "",
+    isPositioned ? "gro-dynamic-popover-grid--positioned" : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+
+  const fieldProps = {
+    timeObjectFieldsByKey,
+    values,
+    errors,
+    existingFiles,
+    onChange,
+    fileInputRefs,
+    onSaveTaskField,
+    savingKey,
+    disabled,
+  };
+  const renderField = (entry) => <GroDynamicField entry={entry} {...fieldProps} />;
+
   return (
-    <div className={gridClassName}>
-      {fieldOrder.map(({ source, item }) => {
-        if (source === GRO_FIELD_SOURCE.TIME_OBJECT) {
-          const valueKey = resolveGroTimeObjectValueKey(item);
-          const field = timeObjectFieldsByKey?.[valueKey];
-          return field ? (
-            <GroPopoverTimeObjectField key={`to-${valueKey}`} field={field} disabled={disabled} />
-          ) : null;
-        }
-        const key = item.field_key;
-        return (
-          <GroTaskFieldInput
-            key={`tf-${key}`}
-            field={item}
-            value={values?.[key]}
-            error={errors?.[key]}
-            existingFile={existingFiles?.[key]}
-            disabled={disabled}
-            fileInputRefs={fileInputRefs}
-            onChange={onChange}
-          />
-        );
-      })}
+    <div
+      className={gridClassName}
+      style={isPositioned ? { "--gro-dyn-cols": columnCount } : undefined}
+    >
+      {fieldOrder.map((entry) =>
+        isPositioned ? (
+          <div
+            key={groDynamicEntryKey(entry)}
+            className="gro-dynamic-popover-cell"
+            style={{ "--gro-dyn-row": entry.row, "--gro-dyn-col": entry.col }}
+          >
+            {renderField(entry)}
+          </div>
+        ) : (
+          <Fragment key={groDynamicEntryKey(entry)}>{renderField(entry)}</Fragment>
+        )
+      )}
     </div>
   );
 }
 
 GroDynamicPopoverFields.propTypes = {
-  order: PropTypes.arrayOf(PropTypes.shape({ source: PropTypes.string, item: PropTypes.object })),
+  order: PropTypes.arrayOf(
+    PropTypes.shape({ source: PropTypes.string, item: PropTypes.object, row: PropTypes.number, col: PropTypes.number })
+  ),
   timeObjectFieldsByKey: PropTypes.object,
   timeObjectsLoading: PropTypes.bool,
   values: PropTypes.object,
@@ -305,6 +465,8 @@ GroDynamicPopoverFields.propTypes = {
   existingFiles: PropTypes.object,
   onChange: PropTypes.func.isRequired,
   fileInputRefs: PropTypes.shape({ current: PropTypes.object }),
+  onSaveTaskField: PropTypes.func,
+  savingKey: PropTypes.string,
   disabled: PropTypes.bool,
 };
 

@@ -35,6 +35,7 @@ export function InwardClearanceToolbar(props) {
       onSubmit={props.onInwardSubmit}
       isSaving={props.isSavingInward}
       isDisabled={props.isGroLoadingDisabled}
+      opensPage={props.opensPage}
     />
   );
 }
@@ -61,6 +62,7 @@ InwardClearanceToolbar.propTypes = {
   onInwardSubmit: PropTypes.func.isRequired,
   isSavingInward: PropTypes.bool.isRequired,
   isGroLoadingDisabled: PropTypes.bool.isRequired,
+  opensPage: PropTypes.bool,
 };
 
 const GRO_DOC_MODAL_CLASS = "modal change-pass fade employee-modal logout-modal gro-doc-action-modal";

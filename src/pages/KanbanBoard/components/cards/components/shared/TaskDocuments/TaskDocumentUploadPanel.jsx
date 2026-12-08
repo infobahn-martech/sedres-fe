@@ -24,6 +24,7 @@ function TaskDocumentUploadPanel({
   onSubmit,
   isSaving,
   isDisabled,
+  opensPage = false,
 }) {
   const fallbackFileInputRef = useRef(null);
   const effectiveFileInputRef = fileInputRef ?? fallbackFileInputRef;
@@ -40,7 +41,8 @@ function TaskDocumentUploadPanel({
       >
         {actionLabel}
       </button>
-      {isOpen ? (
+      {/* `opensPage`: the button only toggles; the parent renders the form as a page. */}
+      {isOpen && !opensPage ? (
         <div className="gro-inward-popover" role="dialog" aria-label={panelTitle}>
           <div className="gro-inward-popover-header">{panelTitle}</div>
           <div className="gro-inward-popover-body">
@@ -170,6 +172,7 @@ TaskDocumentUploadPanel.propTypes = {
   onSubmit: PropTypes.func.isRequired,
   isSaving: PropTypes.bool.isRequired,
   isDisabled: PropTypes.bool.isRequired,
+  opensPage: PropTypes.bool,
 };
 
 export default TaskDocumentUploadPanel;

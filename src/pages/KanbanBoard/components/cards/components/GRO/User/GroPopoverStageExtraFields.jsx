@@ -15,13 +15,9 @@ export function PopoverFileUploadField({
   fileInputRefs,
   onFileChange,
   required = false,
+  action = null,
 }) {
-  return (
-    <div className={`gro-inward-popover-field${error ? " gro-inward-popover-field--error" : ""}`}>
-      <span className="gro-inward-popover-label" title={label}>
-        {label}
-        {required ? <span className="text-danger"> *</span> : null}
-      </span>
+  const upload = (
       <div className="gro-premium-upload">
         <input
           ref={(el) => {
@@ -62,6 +58,22 @@ export function PopoverFileUploadField({
           <span className="gro-premium-upload-filename">No file chosen</span>
         )}
       </div>
+  );
+  return (
+    <div className={`gro-inward-popover-field${error ? " gro-inward-popover-field--error" : ""}`}>
+      <span className="gro-inward-popover-label" title={label}>
+        {label}
+        {required ? <span className="text-danger"> *</span> : null}
+      </span>
+      {/* `action`: optional button beside the upload (e.g. save this field). */}
+      {action ? (
+        <div className="gro-inward-popover-datetime-row">
+          {upload}
+          {action}
+        </div>
+      ) : (
+        upload
+      )}
       {error ? <span className="gro-inward-popover-field-error">{error}</span> : null}
     </div>
   );
@@ -80,6 +92,7 @@ PopoverFileUploadField.propTypes = {
   fileInputRefs: PropTypes.shape({ current: PropTypes.object }),
   onFileChange: PropTypes.func.isRequired,
   required: PropTypes.bool,
+  action: PropTypes.node,
 };
 
 function GroPopoverStageExtraFields({

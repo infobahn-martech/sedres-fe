@@ -1,6 +1,6 @@
 // GRO Board card view helpers (no JSX)
 
-import { parseGroTaskFields } from "./groDynamicTaskFields";
+import { GRO_FIELD_SOURCE, parseGroTaskFields } from "./groDynamicTaskFields";
 
 export const GRO_MAIN_VIEWS = {
   inward: "inward",
@@ -706,6 +706,10 @@ export const resolveGroTimeObjectValueKey = (item) => {
   const batch = resolveGroTimeObjectBatch(item);
   return baseKey && batch ? `${baseKey}@${batch}` : baseKey;
 };
+
+/** Stable React key of a `task.fields` order entry ({ source, item }). */
+export const groDynamicEntryKey = ({ source, item }) =>
+  source === GRO_FIELD_SOURCE.TIME_OBJECT ? `to-${resolveGroTimeObjectValueKey(item)}` : `tf-${item.field_key}`;
 
 // Batch names and labels are compared alphanumerics-only and case-insensitively, so
 // "BATCH 1", "Batch-1", "batch1" and non-breaking spaces all match.

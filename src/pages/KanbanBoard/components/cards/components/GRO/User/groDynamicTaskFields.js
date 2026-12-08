@@ -53,21 +53,30 @@ const normalizeGroFieldOptions = (raw) => {
     .filter(Boolean);
 };
 
+/** Positive integer grid position (`row_no` / `col_no`), else null. */
+const toGridPosition = (value) => {
+  const n = Number(value);
+  return Number.isInteger(n) && n > 0 ? n : null;
+};
+
 /**
  * Splits `task.fields` into time objects (shaped like the old `stage_time_objects`, so the
- * existing time-object helpers keep working) and task fields, plus the API's display order.
+ * existing time-object helpers keep working) and task fields, plus the display order.
+ * Each order entry carries its `row` / `col` (from `row_no` / `col_no`). When every field has
+ * a position, `order` is sorted column by column (col, then row) so narrow layouts keep each
+ * column's fields together; otherwise the API order is kept.
  */
 export const parseGroTaskFields = (rawFields) => {
   const list = Array.isArray(rawFields) ? rawFields : [];
   const timeObjects = [];
   const taskFields = [];
-  const order = [];
+  const entries = [];
 
   list.forEach((field) => {
     if (!field || typeof field !== "object") return;
     const source = trimText(field.source).toLowerCase();
     const fieldKey = trimText(field.field_key);
-
+    const position = { row: toGridPosition(field.row_no), col: toGridPosition(field.col_no) };
     if (source === GRO_FIELD_SOURCE.TIME_OBJECT || (field.time_object_id != null && source !== GRO_FIELD_SOURCE.TASK_FIELD)) {
       const item = {
         ...field,
@@ -77,7 +86,7 @@ export const parseGroTaskFields = (rawFields) => {
         time_object_value: field.value ?? field.time_object_value ?? null,
       };
       timeObjects.push(item);
-      order.push({ source: GRO_FIELD_SOURCE.TIME_OBJECT, item });
+      entries.push({ source: GRO_FIELD_SOURCE.TIME_OBJECT, item, ...position });
       return;
     }
 
@@ -96,10 +105,15 @@ export const parseGroTaskFields = (rawFields) => {
       sort_order: field.sort_order,
     };
     taskFields.push(item);
-    order.push({ source: GRO_FIELD_SOURCE.TASK_FIELD, item });
+    entries.push({ source: GRO_FIELD_SOURCE.TASK_FIELD, item, ...position });
   });
 
-  return { timeObjects, taskFields, order };
+  const isPositioned = entries.length > 0 && entries.every((entry) => entry.row && entry.col);
+  const order = isPositioned
+    ? [...entries].sort((a, b) => a.col - b.col || a.row - b.row)
+    : entries;
+
+  return { timeObjects, taskFields, order, isPositioned };
 };
 
 /** "YYYY-MM-DD HH:MM[:SS]" → { date, time } */
