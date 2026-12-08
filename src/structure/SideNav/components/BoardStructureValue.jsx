@@ -162,8 +162,12 @@ BoardStructureControls.propTypes = valuePropTypes;
 function PositionValue({ value, savedLabel = '', defaultBoardId = '', allowLaneOnly = false, onChange }) {
   const [showMinimap, setShowMinimap] = useState(false);
   const [minimapBoardId, setMinimapBoardId] = useState('');
-  const { boardPickerWorkspaces: workspaces, boardWorkflowsByBoard, swimlanesByWorkflow, getBoardWorkflows } = useBusinessRuleReducer((s) => s);
+  const { boardPickerWorkspaces: workspaces, getBoardPickerWorkspaces, boardWorkflowsByBoard, swimlanesByWorkflow, getBoardWorkflows } = useBusinessRuleReducer((s) => s);
   const entries = splitMultiValue(value);
+
+  useEffect(() => {
+    getBoardPickerWorkspaces();
+  }, []);
 
   // The minimap follows the board chosen in the AND "Board is" row (not the first board of the list);
   // a board picked inside the minimap stays until that row changes.
@@ -199,7 +203,7 @@ function PositionValue({ value, savedLabel = '', defaultBoardId = '', allowLaneO
       place: [workspace?.workspace_name, board?.board_name].filter(Boolean).map((name) => `[${name}]`).join(''),
       workflow: found ? `[${found.wf.workflow_name}]` : '',
       column: columnId ? (column?.column_name ?? (nameFromSavedLabel || `Column #${columnId}`)) : ANY_CELL_LABEL,
-      lane: laneId ? (lane?.swimlane_name ?? `Lane #${laneId}`) : ANY_LANE_LABEL,
+      lane: laneId ? (lane?.swimlane_name ?? ((!columnId && nameFromSavedLabel) || `Lane #${laneId}`)) : ANY_LANE_LABEL,
     };
   };
 
@@ -303,11 +307,15 @@ const MINIMAP_LEVEL_PROPS = {
   workflow: { workflowOnly: true },
 };
 
-function MinimapStructureValue({ level, value, defaultBoardId = '', onChange }) {
+function MinimapStructureValue({ level, value, savedLabel = '', defaultBoardId = '', onChange }) {
   const [showMinimap, setShowMinimap] = useState(false);
   const [minimapBoardId, setMinimapBoardId] = useState('');
-  const { boardPickerWorkspaces: workspaces, boardWorkflowsByBoard, getBoardWorkflows } = useBusinessRuleReducer((s) => s);
+  const { boardPickerWorkspaces: workspaces, getBoardPickerWorkspaces, boardWorkflowsByBoard, getBoardWorkflows } = useBusinessRuleReducer((s) => s);
   const entries = splitMultiValue(value);
+
+  useEffect(() => {
+    getBoardPickerWorkspaces();
+  }, []);
 
   useEffect(() => {
     if (!defaultBoardId) return;
@@ -322,11 +330,12 @@ function MinimapStructureValue({ level, value, defaultBoardId = '', onChange }) 
         if (level === 'lane') return (wf.swimlanes ?? []).some((lane) => String(lane.swimlane_id) === id);
         return (wf.stages ?? []).some((stage) => flattenAllColumns(stage.columns ?? []).some((col) => String(col.column_id) === id));
       });
-    if (!located) return { workflowId: '', boardId: '', text: `#${id}` };
+    // The backend's saved name covers a board that is not loaded.
+    if (!located) return { workflowId: '', boardId: '', text: (entries.length === 1 && savedLabel !== id && savedLabel) || `#${id}` };
     const { boardId, wf } = located;
     const workspace = (workspaces ?? []).find((w) => (w.boards ?? []).some((bd) => String(bd.board_id) === boardId));
     const board = workspace?.boards.find((bd) => String(bd.board_id) === boardId);
-    const place = `[${workspace?.workspace_name ?? ''}][${board?.board_name ?? ''}]`;
+    const place = [workspace?.workspace_name, board?.board_name].filter(Boolean).map((part) => `[${part}]`).join('');
     let name = wf.workflow_name;
     if (level === 'lane') name = (wf.swimlanes ?? []).find((lane) => String(lane.swimlane_id) === id)?.swimlane_name;
     if (level === 'column') {
@@ -389,6 +398,7 @@ function MinimapStructureValue({ level, value, defaultBoardId = '', onChange }) 
 
 MinimapStructureValue.propTypes = {
   ...valuePropTypes,
+  savedLabel: PropTypes.string,
   defaultBoardId: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
 };
 
@@ -416,7 +426,7 @@ BoardStructureToggle.propTypes = valuePropTypes;
 
 function BoardStructureValue({ level, value, savedLabel, defaultBoardId, allowLaneOnlyPosition = false, onChange }) {
   if (level === 'position') return <PositionValue value={value} savedLabel={savedLabel} defaultBoardId={defaultBoardId} allowLaneOnly={allowLaneOnlyPosition} onChange={onChange} />;
-  if (MINIMAP_LEVEL_PROPS[level]) return <MinimapStructureValue level={level} value={value} defaultBoardId={defaultBoardId} onChange={onChange} />;
+  if (MINIMAP_LEVEL_PROPS[level]) return <MinimapStructureValue level={level} value={value} savedLabel={savedLabel} defaultBoardId={defaultBoardId} onChange={onChange} />;
   return <BoardStructureToggle level={level} value={value} onChange={onChange} />;
 }
 
