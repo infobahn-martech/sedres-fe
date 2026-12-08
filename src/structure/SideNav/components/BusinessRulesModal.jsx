@@ -31,7 +31,7 @@ const OwnerCell = ({ owner }) => {
   );
 };
 
-const BusinessRulesModal = ({ show, onClose, boardName }) => {
+const BusinessRulesModal = ({ show, onClose, boardName, pickerOnly = false }) => {
   const [searchValue, setSearchValue] = useState('');
   const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'enabled' | 'disabled'
   const [triggerSearch, setTriggerSearch] = useState('');
@@ -41,6 +41,10 @@ const BusinessRulesModal = ({ show, onClose, boardName }) => {
 
   // view: 'table' | 'picker'
   const [view, setView] = useState('table');
+  // pickerOnly: the opener already shows the rule list, so only the rule types are shown here.
+  useEffect(() => {
+    if (show && pickerOnly) setView('picker');
+  }, [show, pickerOnly]);
   const [selectedRule, setSelectedRule] = useState(null);
   const [showFormModal, setShowFormModal] = useState(false);
   const [selectedRuleId, setSelectedRuleId] = useState(null);
@@ -155,6 +159,7 @@ const BusinessRulesModal = ({ show, onClose, boardName }) => {
       const isEnabled = statusFilter === 'enabled' ? 1 : statusFilter === 'disabled' ? 0 : undefined;
       getBusinessRules({ params: { page, per_page: limit, search: searchValue || undefined, is_enabled: isEnabled } });
       getBusinessRuleStats();
+      if (pickerOnly) onClose();
     };
     if (selectedRuleId) {
       updateBusinessRule(selectedRuleId, payload, { cb: onSaved });
@@ -183,6 +188,11 @@ const BusinessRulesModal = ({ show, onClose, boardName }) => {
 
   const handleCancelFormModal = () => {
     const wasEditing = Boolean(selectedRuleId);
+    // Copy already created the rule, so closing without Save removes it.
+    if (isCopyMode && !isUpdatingBusinessRule) {
+      deleteBusinessRule(selectedRuleId, { cb: () => { fetchBusinessRules(); getBusinessRuleStats(); } });
+      setHighlightedRuleId(null);
+    }
     setShowFormModal(false);
     setSelectedRule(null);
     setSelectedRuleId(null);

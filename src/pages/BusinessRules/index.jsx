@@ -344,6 +344,14 @@ const BusinessRules = () => {
               <button
                 className="br-page-btn"
                 type="button"
+                onClick={() => setPage((p) => Math.max(p - 1, 1))}
+                disabled={page <= 1}
+              >
+                &lt;
+              </button>
+              <button
+                className="br-page-btn"
+                type="button"
                 onClick={() => setPage((p) => Math.min(p + 1, totalPages))}
                 disabled={page >= totalPages}
               >
@@ -359,7 +367,8 @@ const BusinessRules = () => {
 
       <BusinessRulesModal
         show={showAddModal}
-        onClose={() => setShowAddModal(false)}
+        onClose={() => { setShowAddModal(false); fetchBusinessRules(); }}
+        pickerOnly
       />
 
       <BusinessRuleFormModal
@@ -375,7 +384,12 @@ const BusinessRules = () => {
         show={showCopyModal}
         businessRuleId={copyRuleId}
         isCopyMode
-        onClose={() => { setShowCopyModal(false); setCopyRuleId(null); }}
+        onClose={() => {
+          // Copy already created the rule, so closing without Save removes it.
+          if (!isUpdatingBusinessRule) deleteBusinessRule(copyRuleId, { cb: fetchBusinessRules });
+          setShowCopyModal(false);
+          setCopyRuleId(null);
+        }}
         onSave={handleSaveCopyModal}
         isSaving={isUpdatingBusinessRule}
       />

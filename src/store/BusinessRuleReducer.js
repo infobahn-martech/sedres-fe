@@ -489,7 +489,7 @@ const useBusinessRuleReducer = create((set, get) => ({
     getBlinkCustomFields: async (triggerTypeId) => {
         try {
             const { data } = await businessRuleService.getCustomFields({ params: { trigger_type_id: triggerTypeId } });
-            set({ blinkCustomFields: data?.data ?? [] });
+            set({ blinkCustomFields: (data?.data ?? []).filter((field) => field.task_field_id == null) });
         } catch {
             set({ blinkCustomFields: [] });
         }

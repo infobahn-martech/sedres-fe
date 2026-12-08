@@ -1,10 +1,11 @@
 import { useEffect } from 'react';
 import useBusinessRuleReducer from '../../../store/BusinessRuleReducer';
+import { isTaskField } from './businessRuleFieldUtils';
 
 // Shared by every picker that scopes custom fields to a trigger type (card property
 // match, refine update criteria, ...) so the trigger_type_id filtering logic lives in
 // one place instead of being duplicated per modal.
-function useCustomFieldsByTrigger({ show, triggerTypeId, boardId, templateId, showDisabled, narrowDisabled = true, search }) {
+function useCustomFieldsByTrigger({ show, triggerTypeId, boardId, templateId, showDisabled, narrowDisabled = true, search, includeTaskFields = false }) {
   const { customFields, isLoadingCustomFields, getCustomFields } = useBusinessRuleReducer((s) => s);
 
   // A single effect (instead of a separate "on open" + "on filter change" pair) so
@@ -25,7 +26,8 @@ function useCustomFieldsByTrigger({ show, triggerTypeId, boardId, templateId, sh
     ? customFields.filter((field) => Number(field.disabled) === 1)
     : customFields;
 
-  return { customFields: scopedCustomFields, isLoadingCustomFields };
+  // Task card fields only work as WHEN / AND fields, so other pickers never get them.
+  return { customFields: includeTaskFields ? scopedCustomFields : scopedCustomFields.filter((field) => !isTaskField(field)), isLoadingCustomFields };
 }
 
 export default useCustomFieldsByTrigger;

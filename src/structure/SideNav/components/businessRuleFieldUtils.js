@@ -74,8 +74,13 @@ export const splitMultiValue = (value) =>
 export const joinMultiValue = (values) => values.join(',');
 
 // "Already added" key of a picker field. Custom form fields repeat names across templates, so they match on id.
-export const getUsedFieldKey = (customFieldId, label) =>
-  (customFieldId != null ? `custom-${customFieldId}` : String(label ?? '').trim().toLowerCase());
+export const getUsedFieldKey = (customFieldId, label, taskFieldId) => {
+  if (taskFieldId != null) return `task-${taskFieldId}`;
+  return customFieldId != null ? `custom-${customFieldId}` : String(label ?? '').trim().toLowerCase();
+};
+
+// GRO task card field: has task_field_id and no custom_field_id.
+export const isTaskField = (field) => field?.task_field_id != null;
 
 // Text of an empty dropdown / board-structure value in a condition row.
 export const NOT_SET_LABEL = 'Not Set';

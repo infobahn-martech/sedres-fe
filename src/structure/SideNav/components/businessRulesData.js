@@ -12,6 +12,7 @@ export const TRIGGER_CODE_TO_ICON = {
   time_based: 'time-based',
   recurring_created: 'time-based',
   recurring_create_cards: 'time-based',
+  recurring_batch_cards: 'time-based',
   time_based_rule: 'time-based',
   // Best-effort guess for the "Deadline is in/was more than N day(s)" trigger — not
   // confirmed against a real get_trigger_types response yet.
@@ -189,6 +190,4 @@ export const UPDATE_ACTION_OPTIONS = [
   { key: 'set_title', label: 'Set title', field: 'Title' },
   { key: 'set_type', label: 'Set type', field: 'Type' },
   { key: 'unblock_card', label: 'Unblock card', field: 'Card' },
-  // Kept after unblock_card: both use field 'Card', and old saved data matches the first one.
-  { key: 'stop_blinking', label: 'Stop blinking', field: 'Card' },
 ];

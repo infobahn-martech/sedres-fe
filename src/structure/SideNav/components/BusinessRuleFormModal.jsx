@@ -29,7 +29,7 @@ import BoardFilterPicker from './BoardFilterPicker';
 import FormTemplateFilter from './FormTemplateFilter';
 import DisabledFieldsToggle from './DisabledFieldsToggle';
 import useCustomFieldsByTrigger from './useCustomFieldsByTrigger';
-import { getConditionOperators, isSubqueryField, fieldTakesValue, getOperatorId, operatorTakesValue, operatorNeedsTimeUnit, isYesNoOptions, getDateFieldEmptyLabel, getDateFieldEmptyOperatorKey, getOperatorKey, normalizeConnector, splitNoValueOperatorLabel, getUsedFieldKey, fieldNeedsTimeUnit, getDatePeriods, BETWEEN_SEPARATOR } from './businessRuleFieldUtils';
+import { getConditionOperators, isSubqueryField, fieldTakesValue, getOperatorId, operatorTakesValue, operatorNeedsTimeUnit, isYesNoOptions, getDateFieldEmptyLabel, getDateFieldEmptyOperatorKey, getOperatorKey, normalizeConnector, splitNoValueOperatorLabel, getUsedFieldKey, isTaskField, fieldNeedsTimeUnit, getDatePeriods, BETWEEN_SEPARATOR } from './businessRuleFieldUtils';
 import DynamicIcon from './DynamicIcon';
 import useBusinessRuleReducer from '../../../store/BusinessRuleReducer';
 import useAlertReducer from '../../../store/AlertReducer';
@@ -410,13 +410,10 @@ const PROPERTY_DOT_COLORS = [...PRIMARY_PRESET_COLORS, ...SECONDARY_PRESET_COLOR
 const getFieldLabel = (field) =>
   field.field_label ?? field.unit_label ?? field.field_name ?? field.custom_field_name ?? field.unit_name ?? '';
 
-const getCustomPillLabel = (field) => {
-  if (field.templates?.length > 1) return `${getFieldLabel(field)} · ${field.templates.length} templates`;
-  const templateName = field.templates?.[0]?.template_name ?? field.template_name;
-  return templateName ? `${getFieldLabel(field)} (${templateName})` : getFieldLabel(field);
-};
-
-const getTemplateNames = (field) => field.templates?.map((t) => t.template_name).join(', ');
+// Hover text of a custom-field pill: the tasks of a task card field, else its templates.
+const getFieldHint = (field) => (isTaskField(field)
+  ? `Task card field: ${(field.tasks ?? []).map((t) => t.task_name).join(', ')}`
+  : field.templates?.map((t) => t.template_name).join(', ') ?? field.template_name);
 
 // A library field is listed once, so a saved id can be another template's id of the same field.
 const isSameCustomField = (field, id) =>
@@ -618,7 +615,7 @@ function PropertyPill({ pillKey, label, title, selected, dotColor, disabled, onC
   );
 }
 
-function CardPropertyMatchModal({ show, onClose, onSelect, existingFieldLabels, triggerTypeId, showTimeUnit = true, showCustomFields = true, pickColumnForField = null, defaultBoardId = '', list = '' }) {
+function CardPropertyMatchModal({ show, onClose, onSelect, existingFieldLabels, triggerTypeId, showTimeUnit = true, showCustomFields = true, pickColumnForField = null, defaultBoardId = '', list = '', allowTaskFields = false }) {
   const [selectedRegularFields, setSelectedRegularFields] = useState([]);
   const [selectedTimeUnits, setSelectedTimeUnits] = useState([]);
   const [selectedCustomFields, setSelectedCustomFields] = useState([]);
@@ -654,10 +651,15 @@ function CardPropertyMatchModal({ show, onClose, onSelect, existingFieldLabels, 
     .filter((f) => getFieldLabel(f).toLowerCase().includes(debouncedSearch.toLowerCase()));
   const displayRegularFields = list ? listFields('regular_fields') : regularFields;
   const displayTimeUnits = timeUnits;
-  const displayCustomFields = list ? listFields('custom_fields') : customFields;
+  // Task card fields come from get_fields (not sent while a template filter is picked).
+  const listedCustomFields = listFields('custom_fields');
+  const displayCustomFields = [
+    ...(list ? listedCustomFields.filter((f) => !isTaskField(f)) : customFields),
+    ...(allowTaskFields && !selectedTemplateId ? listedCustomFields.filter(isTaskField) : []),
+  ];
 
   const isFieldUsed = (field) =>
-    (existingFieldLabels ?? []).includes(getUsedFieldKey(field.custom_field_id, getFieldLabel(field)));
+    (existingFieldLabels ?? []).includes(getUsedFieldKey(field.custom_field_id, getFieldLabel(field), field.task_field_id));
 
   const filteredCustomFields = displayCustomFields;
 
@@ -686,10 +688,10 @@ function CardPropertyMatchModal({ show, onClose, onSelect, existingFieldLabels, 
   }, [show, debouncedSearch, triggerTypeId]);
 
   useEffect(() => {
-    if (!show || !list) return;
+    if (!show || (!list && !allowTaskFields)) return;
     // Same board / template as the custom-field list it narrows, or the two never overlap.
-    getSubqueryFields({ params: { trigger_type_id: triggerTypeId, list, board_ids: selectedBoardId || defaultBoardId || undefined, template_id: selectedTemplateId || undefined } });
-  }, [show, list, triggerTypeId, defaultBoardId, selectedBoardId, selectedTemplateId]);
+    getSubqueryFields({ params: { trigger_type_id: triggerTypeId, list: list || undefined, board_ids: selectedBoardId || defaultBoardId || undefined, template_id: selectedTemplateId || undefined } });
+  }, [show, list, allowTaskFields, triggerTypeId, defaultBoardId, selectedBoardId, selectedTemplateId]);
 
   useEffect(() => {
     if (!show || !showTimeUnit) return;
@@ -918,13 +920,13 @@ function CardPropertyMatchModal({ show, onClose, onSelect, existingFieldLabels, 
                       <div className="br-property-picker-empty">No custom fields found</div>
                     ) : (
                       filteredCustomFields.map((field, idx) => {
-                        const key = `custom-${field.custom_field_id ?? idx}`;
+                        const key = isTaskField(field) ? `task-${field.task_field_id}` : `custom-${field.custom_field_id ?? idx}`;
                         return (
                           <PropertyPill
                             key={key}
                             pillKey={key}
-                            label={getCustomPillLabel(field)}
-                            title={getTemplateNames(field)}
+                            label={getFieldLabel(field)}
+                            title={getFieldHint(field)}
                             selected={selectedCustomFields.some((item) => item.key === key)}
                             dotColor={field.color_code || getPropertyDotColor(idx)}
                             disabled={isFieldUsed(field)}
@@ -1816,8 +1818,8 @@ function RefineUpdateCriteriaModal({ show, onClose, onSelect, existingFieldLabel
                         <PropertyPill
                           key={key}
                           pillKey={key}
-                          label={getCustomPillLabel(field)}
-                          title={getTemplateNames(field)}
+                          label={getFieldLabel(field)}
+                          title={getFieldHint(field)}
                           selected={selectedCustomFields.some((item) => item.key === key)}
                           dotColor={field.color_code || getPropertyDotColor(idx)}
                           disabled={isFieldUsed(field)}
@@ -2128,8 +2130,8 @@ function CustomFieldPickerModal({ show, onClose, onApply, triggerTypeId }) {
                         <PropertyPill
                           key={key}
                           pillKey={key}
-                          label={getCustomPillLabel(field)}
-                          title={getTemplateNames(field)}
+                          label={getFieldLabel(field)}
+                          title={getFieldHint(field)}
                           selected={selectedFieldKeys.includes(key)}
                           dotColor={field.color_code || getPropertyDotColor(idx)}
                           onClick={() => handleToggleField(key)}
@@ -2468,8 +2470,8 @@ function CardFieldPickerModal({ show, onClose, onApply, triggerTypeId, actionTyp
                         <PropertyPill
                           key={key}
                           pillKey={key}
-                          label={getCustomPillLabel(field)}
-                          title={getTemplateNames(field)}
+                          label={getFieldLabel(field)}
+                          title={getFieldHint(field)}
                           selected={selectedKeys.includes(key)}
                           dotColor={field.color_code || getPropertyDotColor(idx)}
                           onClick={() => handleToggleKey(key)}
@@ -4899,6 +4901,7 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [tags, setTags] = useState([]);
+  const [executionOrder, setExecutionOrder] = useState('');
   const [owner, setOwner] = useState('');
   const [ownerUserId, setOwnerUserId] = useState(null);
   const [saveError, setSaveError] = useState('');
@@ -5174,7 +5177,7 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
   // label — the create flow never needs this at the top level since CardPropertyMatchModal
   // (below) fetches its own copy lazily, scoped to whichever picker the user has open.
   const { customFields: editModeCustomFields } = useCustomFieldsByTrigger({
-    show: show && isEditMode, triggerTypeId: rule?.id, boardId: null, showDisabled: true, narrowDisabled: false, search: '',
+    show: show && isEditMode, triggerTypeId: rule?.id, boardId: null, showDisabled: true, narrowDisabled: false, search: '', includeTaskFields: true,
   });
 
   useEffect(() => {
@@ -5344,6 +5347,7 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
     setName(rule.name ?? '');
     setDescription(rule.description ?? '');
     setTags([]);
+    setExecutionOrder('');
     setOwner(loggedInUserName);
     setOwnerUserId(loggedInUserId);
     setIsOwnerPickerOpen(false);
@@ -5467,9 +5471,10 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
     : null;
 
   useEffect(() => {
-    if (!show || !rule?.id || (!isWhenDeadlineTrigger && !isWhenAnyChangeTrigger)) return;
+    // Edit mode also needs it to name saved task card fields.
+    if (!show || !rule?.id || (!isEditMode && !isWhenDeadlineTrigger && !isWhenAnyChangeTrigger)) return;
     getFields({ params: { trigger_type_id: rule.id, list: 'when' } });
-  }, [show, rule?.id, isWhenDeadlineTrigger, isWhenAnyChangeTrigger]);
+  }, [show, rule?.id, isEditMode, isWhenDeadlineTrigger, isWhenAnyChangeTrigger]);
 
   // Preselects the saved field when reopening a rule, otherwise the first one in the list.
   useEffect(() => {
@@ -5521,6 +5526,7 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
     const details = businessRuleDetails;
     setName(details.rule_name ?? '');
     setDescription(details.description ?? '');
+    setExecutionOrder(String(details.execution_order ?? ''));
     const tagsText = Array.isArray(details.tags) ? details.tags.join(', ') : (details.tags ?? '');
     setTags(tagsText.split(',').map((t) => t.trim()).filter(Boolean));
     setOwnerUserId(details.owner_user_id ?? null);
@@ -5546,6 +5552,11 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
   // lazily when a user opens it interactively.
   const resolveEditFieldLabel = (fieldType, fieldId) => {
     if (fieldId == null) return '';
+    if (fieldType === 'task') {
+      const match = [...whenFieldCategories.flatMap((category) => category.fields ?? []), ...editModeCustomFields]
+        .find((f) => String(f.task_field_id) === String(fieldId));
+      return match ? getFieldLabel(match) : `Task field #${fieldId}`;
+    }
     if (fieldType === 'custom') {
       const match = editModeCustomFields.find((f) => isSameCustomField(f, fieldId));
       return match ? getFieldLabel(match) : `Custom field #${fieldId}`;
@@ -5556,10 +5567,27 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
     return match ? getFieldLabel(match) : `Field #${fieldId}`;
   };
 
+  // The field lists reload whenever a picker opens, so a second restore would drop unsaved rows.
+  // The saved rule is restored once per load; later runs only name fields that were still unnamed.
+  const restoredWhenRef = useRef([]);
+  const restoredConditionsRef = useRef([]);
+  const isRestored = (ref) => ref.current[0] === businessRuleDetails && ref.current[1] === triggerConfig;
+  const fillFieldName = (row) => {
+    if (!row.fieldLabel.endsWith(`#${row.fieldId}`)) return row;
+    const fieldLabel = resolveEditFieldLabel(row.fieldType, row.fieldId);
+    const isColor = row.fieldType === 'regular' && fieldLabel.trim().toLowerCase() === 'color';
+    return { ...row, fieldLabel, ...(isColor ? { valueType: 'color' } : {}) };
+  };
+
   useEffect(() => {
     if (!isEditMode || !businessRuleDetailsReady) return;
+    if (isRestored(restoredWhenRef)) {
+      setWhenFields((prev) => prev.map(fillFieldName));
+      return;
+    }
+    restoredWhenRef.current = [businessRuleDetails, triggerConfig];
     const realWhenFields = (businessRuleDetails.when_fields ?? [])
-      .filter((wf) => wf.regular_field_id != null || wf.custom_field_id != null)
+      .filter((wf) => wf.regular_field_id != null || wf.custom_field_id != null || isTaskField(wf))
       // Recurring-schedule marker fields (every_day/every_workday/advanced_schedule/
       // predefined_interval) are restored separately into recurrenceSchedule state below —
       // they aren't real "watch this field" chips, so must not leak into whenFields here.
@@ -5568,8 +5596,8 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
       .filter(() => !isWhenDeadlineTrigger)
       .sort((a, b) => Number(a.display_order ?? 0) - Number(b.display_order ?? 0))
       .map((wf) => {
-        const fieldType = wf.regular_field_id != null ? 'regular' : 'custom';
-        const fieldId = wf.regular_field_id ?? wf.custom_field_id;
+        const fieldType = isTaskField(wf) ? 'task' : wf.regular_field_id != null ? 'regular' : 'custom';
+        const fieldId = wf.task_field_id ?? wf.regular_field_id ?? wf.custom_field_id;
         return {
           id: `when-${wf.when_id}`,
           fieldLabel: resolveEditFieldLabel(fieldType, fieldId),
@@ -5580,7 +5608,7 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
         };
       });
     setWhenFields(realWhenFields);
-  }, [isEditMode, businessRuleDetailsReady, businessRuleDetails, regularFields, whenFieldCategories, editModeCustomFields, isWhenDeadlineTrigger]);
+  }, [isEditMode, businessRuleDetailsReady, businessRuleDetails, regularFields, whenFieldCategories, editModeCustomFields, isWhenDeadlineTrigger, triggerConfig]);
 
   // Board restriction rows carry no field id of their own in the saved rule's flat
   // conditions[] list — best-effort split against this trigger's own default_conditions
@@ -5590,6 +5618,11 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
   // board-structure value control.
   useEffect(() => {
     if (!isEditMode || !businessRuleDetailsReady) return;
+    if (isRestored(restoredConditionsRef)) {
+      setConditions((prev) => prev.map(fillFieldName));
+      return;
+    }
+    restoredConditionsRef.current = [businessRuleDetails, triggerConfig];
     const rawConditions = businessRuleDetails.conditions ?? [];
     const defaultConditionFor = (label) =>
       (triggerConfig?.default_conditions ?? []).find((c) => String(c.field_label ?? '').trim().toLowerCase() === label);
@@ -5616,8 +5649,8 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
     // values[] — the inverse of how the create-side payload flattens boxes back into rows.
     const boxesByField = new Map();
     plainConditions.forEach((cond) => {
-      const fieldType = cond.regular_field_id != null ? 'regular' : cond.custom_field_id != null ? 'custom' : null;
-      const fieldId = cond.regular_field_id ?? cond.custom_field_id ?? null;
+      const fieldType = isTaskField(cond) ? 'task' : cond.regular_field_id != null ? 'regular' : cond.custom_field_id != null ? 'custom' : null;
+      const fieldId = cond.task_field_id ?? cond.regular_field_id ?? cond.custom_field_id ?? null;
       if (!fieldType || fieldId == null) return; // time-unit / unresolvable conditions — best-effort skip
       const key = `${fieldType}-${fieldId}`;
       if (!boxesByField.has(key)) {
@@ -5660,7 +5693,7 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
       if (fieldDetailsByKey[key] !== undefined || isLoadingFieldDetails[key]) return;
       getFieldDetails(box.fieldType, box.fieldId);
     });
-  }, [isEditMode, businessRuleDetailsReady, businessRuleDetails, triggerConfig, regularFields, editModeCustomFields]);
+  }, [isEditMode, businessRuleDetailsReady, businessRuleDetails, triggerConfig, regularFields, whenFieldCategories, editModeCustomFields]);
 
   // Column names of "Last date moved to"-type conditions come from the picked board's workflows.
   const boardIdsKey = boardConditionRows.map((row) => row.boardId).filter(Boolean).join(',');
@@ -6413,6 +6446,7 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
       name: name.trim(),
       description: description.trim(),
       tags,
+      executionOrder,
       ownerUserId,
       sharePermissions,
       disallowTriggerChain,
@@ -6543,8 +6577,8 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
 
   const handleSelectProperty = (field, category) => {
     const pickedColumns = category.positionColumns ?? [];
-    const fieldType = category.category_key === 'custom' ? 'custom' : category.category_key === 'regular' ? 'regular' : null;
-    const fieldId = field.regular_field_id ?? field.custom_field_id ?? null;
+    const fieldType = isTaskField(field) ? 'task' : category.category_key === 'custom' ? 'custom' : category.category_key === 'regular' ? 'regular' : null;
+    const fieldId = field.task_field_id ?? field.regular_field_id ?? field.custom_field_id ?? null;
     const isRegularColorField = category.category_key === 'regular' && getFieldLabel(field).trim().toLowerCase() === 'color';
     const fieldProps = {
       fieldLabel: getFieldLabel(field),
@@ -6604,8 +6638,8 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
   };
 
   const handleSelectWhenField = (field, category) => {
-    const fieldType = category.category_key === 'custom' ? 'custom' : category.category_key === 'regular' ? 'regular' : null;
-    const fieldId = field.regular_field_id ?? field.custom_field_id ?? null;
+    const fieldType = isTaskField(field) ? 'task' : category.category_key === 'custom' ? 'custom' : category.category_key === 'regular' ? 'regular' : null;
+    const fieldId = field.task_field_id ?? field.regular_field_id ?? field.custom_field_id ?? null;
     setWhenFields((prev) => [...prev, {
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
       fieldLabel: getFieldLabel(field),
@@ -7430,6 +7464,19 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
               />
             </div>
 
+            <div className="business-rule-form-field">
+              <label htmlFor="br-form-execution-order" className="business-rule-form-label business-rule-form-label--hint">Execution order</label>
+              <input
+                id="br-form-execution-order"
+                type="number"
+                min="1"
+                step="1"
+                className="business-rule-form-input"
+                value={executionOrder}
+                onChange={(e) => setExecutionOrder(e.target.value.replace(/\D/g, ''))}
+              />
+            </div>
+
             <div className="business-rule-form-secondary-grid">
               <div className="business-rule-form-field br-owner-picker-wrap">
                 <label htmlFor="br-form-owner" className="business-rule-form-label business-rule-form-label--hint">Owner</label>
@@ -7829,22 +7876,24 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
                         >
                           {field.fieldLabel}
                         </button>
-                        <button
-                          type="button"
-                          className="business-rule-form-or-btn"
-                          onClick={() => handleToggleWhenFieldJoinWord(field.id)}
-                          aria-label={`Connector of ${field.fieldLabel}`}
-                        >
-                          {normalizeConnector(field.joinWord)}
-                        </button>
-                        <button
-                          type="button"
-                          className="business-rule-form-condition-remove"
-                          onClick={() => handleRemoveWhenField(field.id)}
-                          aria-label="Remove field"
-                        >
-                          <FiTrash2 size={14} />
-                        </button>
+                        <div className="business-rule-form-filter-row-actions ms-auto">
+                          <button
+                            type="button"
+                            className="business-rule-form-or-btn"
+                            onClick={() => handleToggleWhenFieldJoinWord(field.id)}
+                            aria-label={`Connector of ${field.fieldLabel}`}
+                          >
+                            {normalizeConnector(field.joinWord)}
+                          </button>
+                          <button
+                            type="button"
+                            className="business-rule-form-filter-row-delete"
+                            onClick={() => handleRemoveWhenField(field.id)}
+                            aria-label="Remove field"
+                          >
+                            <FiTrash2 size={14} />
+                          </button>
+                        </div>
                       </div>
                     ))
                   )}
@@ -8855,7 +8904,7 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
                                   </optgroup>
                                   <optgroup label="Custom fields">
                                     {blinkCustomFields.map((f) => (
-                                      <option key={f.custom_field_id} value={`custom:${f.custom_field_id}`} title={getTemplateNames(f)}>{getCustomPillLabel(f)}</option>
+                                      <option key={f.custom_field_id} value={`custom:${f.custom_field_id}`} title={getFieldHint(f)}>{getFieldLabel(f)}</option>
                                     ))}
                                   </optgroup>
                                 </select>
@@ -9523,7 +9572,7 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
                       // with no dedicated picker — same vertical card as
                       // every other special-cased action above, just a plain text value.
                       const isSetPhrase = action.category === 'custom' || action.key.startsWith('set_');
-                      const hasValueControl = action.key !== 'unblock_card' && action.key !== 'stop_blinking';
+                      const hasValueControl = action.key !== 'unblock_card';
                       return (
                         <div key={action.id} className="br-link-card">
                           <button
@@ -10001,13 +10050,14 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
       show={showPropertyPicker}
       onClose={() => { setShowPropertyPicker(false); editingConditionIdRef.current = null; }}
       onSelect={handleSelectProperty}
+      allowTaskFields
       pickColumnForField={(field) => isPositionColumnField(field.regular_field_id, getFieldLabel(field))}
       defaultBoardId={boardConditionRows.find((row) => row.boardId)?.boardId}
       existingFieldLabels={[
         'board',
         ...conditions
           .filter((c) => c.id !== editingConditionIdRef.current)
-          .map((c) => getUsedFieldKey(c.fieldType === 'custom' ? c.fieldId : null, c.fieldLabel)),
+          .map((c) => getUsedFieldKey(c.fieldType === 'custom' ? c.fieldId : null, c.fieldLabel, c.fieldType === 'task' ? c.fieldId : null)),
       ]}
       triggerTypeId={rule.id}
       showTimeUnit={false}
@@ -10027,7 +10077,8 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
       show={showWhenFieldPicker}
       onClose={() => setShowWhenFieldPicker(false)}
       onSelect={isWhenDeadlineTrigger ? handleSelectWhenDeadlineField : handleSelectWhenField}
-      existingFieldLabels={isWhenDeadlineTrigger ? [] : whenFields.map((f) => getUsedFieldKey(f.fieldType === 'custom' ? f.fieldId : null, f.fieldLabel))}
+      allowTaskFields={!isWhenDeadlineTrigger}
+      existingFieldLabels={isWhenDeadlineTrigger ? [] : whenFields.map((f) => getUsedFieldKey(f.fieldType === 'custom' ? f.fieldId : null, f.fieldLabel, f.fieldType === 'task' ? f.fieldId : null))}
       triggerTypeId={rule.id}
       showTimeUnit={false}
       list={isWhenDeadlineTrigger || isWhenAnyChangeTrigger ? 'when' : ''}

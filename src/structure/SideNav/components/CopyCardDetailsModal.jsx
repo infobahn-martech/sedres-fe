@@ -68,7 +68,7 @@ function CopyCardDetailsModal({ show, copyFields, copyKeys, onClose, onContinue 
       show={show}
       onHide={onClose}
       className="card-property-match-modal"
-      dialogClassName="card-property-match-modal-dialog card-property-match-modal-dialog--full"
+      dialogClassName="card-property-match-modal-dialog"
       backdropClassName="card-property-match-modal-backdrop"
       centered
       scrollable

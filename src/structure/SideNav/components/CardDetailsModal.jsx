@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { Modal } from 'react-bootstrap';
 import { FiChevronDown, FiCheck, FiX } from 'react-icons/fi';
-import { Tag, Layers3, AlertTriangle, Sticker, LayoutTemplate } from 'lucide-react';
+import { AlertTriangle } from 'lucide-react';
 import useBusinessRuleReducer from '../../../store/BusinessRuleReducer';
 import BusinessRuleFieldValue from './BusinessRuleFieldValue';
 import BoardMinimapModal from './BoardMinimapModal';
@@ -11,8 +11,6 @@ import { normalizeHexColor } from '../../../components/SedresColorPicker/sedresC
 import { buildBoardMinimapWorkflows } from './boardMinimap.utils';
 import { getGenericFieldKey, isCopiedCardField, isCustomGenericField } from './genericThenAction';
 import EmailPreviewPanel from '../../../pages/KanbanBoard/CardFormTabs/Import/tabs/appointment/EmailPreviewPanel';
-import { FormField, FormInput, FormSelect, OwnerField, DocumentUpload } from '../../../pages/KanbanBoard/CardFormTabs/Import/tabs/appointment/GeneralFormFields';
-import DateTimePickerField from '../../../pages/KanbanBoard/CardFormTabs/shared/components/DateTimePickerField';
 import ColorPickerIcon from '../../../assets/images/ColorPicker.png';
 // Header and stepper use the card form's common classes.
 import '../../../design/css/common/CardForm.css';
@@ -21,40 +19,17 @@ import '../../../design/scss/business-rule-card-details.scss';
 
 const OPTION_FIELD_TYPES = ['dropdown', 'radio', 'multiselect', 'checkbox'];
 const EMPTY_LIST = [];
-// The rows the client's card shows without pressing "+", matched on the catalog's labels.
-// The Add Card form's rows the backend does not offer yet (not in get_then_action_fields) are drawn disabled.
-const CLIENT_FIELDS = [
-  'Owner', 'Assigned Operator', 'Appointment Email', 'Appointment Received', 'Port', 'Call Type', 'Billing Entity', 'Project Code',
-  'PO No', 'Project Name', 'SRN No', 'Appointment Type', 'Last Port', 'Expected Time of Arrival', 'Expected Time of Departure',
-  'Checklist', 'Vessel Type', 'Vessel Name', 'Vessel Owner', 'Vessel Charterer',
-  'Service Requestor Name', 'Service Requestor Email', 'Captain Email', 'Daily Report Emails',
-];
-// Marked required in the Add Card form.
-const REQUIRED_PLACEHOLDER_FIELDS = ['Assigned Operator', 'Appointment Email', 'Appointment Received', 'Port', 'Call Type', 'Checklist', 'Service Requestor Name', 'Service Requestor Email'];
-// Disabled stand-ins, drawn with the Add Card form's own controls: label -> placeholder text.
-const SELECT_PLACEHOLDERS = {
-  Port: 'Not Set',
-  'Call Type': 'Not Set',
-  'Billing Entity': 'Not Set',
-  'Appointment Type': 'Select option...',
-  Checklist: 'Select checklist...',
-  'Vessel Type': 'Select vessel type...',
-  'Vessel Name': 'Select vessel name...',
-  'Daily Report Emails': 'Select emails...',
-};
-const DATETIME_PLACEHOLDER_FIELDS = ['Appointment Received', 'Expected Time of Arrival', 'Expected Time of Departure'];
 // Without the email preview the form is laid out as this many boxes side by side.
 const FORM_ONLY_COLUMNS = 4;
 const NOOP = () => {};
 // Same letter the real owner avatar shows while no user is picked.
-const AVATAR_FIELDS = ['Owner', 'Assigned Operator'];
+const AVATAR_FIELDS = ['Owner'];
 const OWNER_AVATAR_FALLBACK = 'U';
 // Tells browser autofill and password-manager extensions to leave a field alone (they draw an icon inside inputs).
 const AUTOFILL_OFF_ATTRIBUTES = { autocomplete: 'off', 'data-lpignore': 'true', 'data-1p-ignore': 'true', 'data-bwignore': 'true', 'data-form-type': 'other' };
 const TOPBAR_ICON_SIZE = 20;
 const getEmptyFieldValue = () => '';
 const getNoopHandler = () => NOOP;
-const NOT_OFFERED_HINT = 'Not available yet: the backend does not offer this field';
 const COPIED_HINT = 'Copied from the originator card';
 
 // "Co-owners" / "Co owner" / "co_owners" all match.
@@ -107,9 +82,7 @@ function CardDetailsModal({ show, action, cardFields, titleCopied, copyFields = 
 
   // The title is typed in the header (saved as card_title), so it is not a row here.
   const findField = (label) => allFields.find((f) => labelOf(f) === labelKey(label));
-  const defaults = CLIENT_FIELDS.map(findField).filter(Boolean);
-  // Offered fields the client's card has no row for (Description, Deadline ...) follow its rows.
-  const extraFields = allFields.filter((f) => !defaults.includes(f) && labelOf(f) !== labelKey('Title'));
+  const rowFields = allFields.filter((f) => labelOf(f) !== labelKey('Title'));
   const isCopied = (field) => Boolean(field) && isCopiedCardField(field, copyFields, action.copyKeys ?? EMPTY_LIST);
 
   const priorityField = findField('Priority');
@@ -132,31 +105,13 @@ function CardDetailsModal({ show, action, cardFields, titleCopied, copyFields = 
 
   const openMinimap = () => { setMinimapBoardId(position.boardId); setShowMinimap(true); };
 
-  // A field the client's card shows but the backend does not offer yet: same look, disabled.
-  const renderPlaceholder = (label) => {
-    if (label === 'Assigned Operator') {
-      return <OwnerField label="Assigned Operator *" options={[]} placeholder="Select assigned operator..." disabled />;
-    }
-    if (label === 'Appointment Email') {
-      return <DocumentUpload attachments={[]} onAdd={NOOP} onRemove={NOOP} allowMultiple={false} disabled />;
-    }
-    if (DATETIME_PLACEHOLDER_FIELDS.includes(label)) {
-      return <DateTimePickerField dateValue="" timeValue="" onDateTimeChange={NOOP} placeholder="DD/MM/YYYY hh:mm" disabled />;
-    }
-    if (label in SELECT_PLACEHOLDERS) {
-      return <FormSelect value="" onChange={NOOP} options={[]} placeholder={SELECT_PLACEHOLDERS[label]} disabled />;
-    }
-    return <FormInput type="text" placeholder={label} disabled />;
-  };
-
-
-  const renderField = (field, full = true) => {
+  const renderField = (field) => {
     const key = getGenericFieldKey(field);
     return (
-      <div key={key} className={`cf-field br-card-details-field${full ? ' br-card-details-field--full' : ''}${field.field_label in SELECT_PLACEHOLDERS ? ' br-card-details-field--select' : ''}`}>
+      <div key={key} className="cf-field br-card-details-field br-card-details-field--full">
         <div className="br-card-details-field-head">
-          <label>{REQUIRED_PLACEHOLDER_FIELDS.includes(field.field_label) ? <>{field.field_label} <span className="cf-required">*</span></> : field.field_label}</label>
-          {!defaults.includes(field) && key in fields && (
+          <label>{field.field_label}</label>
+          {key in fields && (
             <button type="button" className="br-card-details-section-action" onClick={() => removeField(key)} aria-label={`Remove ${field.field_label}`}>
               <FiX size={12} />
             </button>
@@ -179,23 +134,7 @@ function CardDetailsModal({ show, action, cardFields, titleCopied, copyFields = 
     );
   };
 
-  const formRows = [
-    ...CLIENT_FIELDS.map((label) => {
-      const field = findField(label);
-      // A file upload: the rule has no file control for it, so it is drawn like the Add Card dropzone.
-      if (field && label !== 'Appointment Email') return renderField(field, false);
-      return (
-        <div key={label} className="cf-field br-card-details-field" title={NOT_OFFERED_HINT}>
-          {label === 'Assigned Operator' ? renderPlaceholder(label) : (
-            <FormField label={REQUIRED_PLACEHOLDER_FIELDS.includes(label) ? `${label} *` : label}>
-              {renderPlaceholder(label)}
-            </FormField>
-          )}
-        </div>
-      );
-    }),
-    ...extraFields.filter((f) => !isHeaderField(f)).map((field) => renderField(field)),
-  ];
+  const formRows = rowFields.filter((f) => !isHeaderField(f)).map(renderField);
 
   return (
     <>
@@ -232,42 +171,30 @@ function CardDetailsModal({ show, action, cardFields, titleCopied, copyFields = 
               )}
             </div>
             <div className="cardform-topbar-right">
-              <button type="button" className="topbar-icon-btn" disabled title={NOT_OFFERED_HINT} aria-label="Tag">
-                <Tag size={TOPBAR_ICON_SIZE} aria-hidden />
-              </button>
-              <button type="button" className="topbar-icon-btn" disabled title={NOT_OFFERED_HINT} aria-label="Type">
-                <Layers3 size={TOPBAR_ICON_SIZE} aria-hidden />
-              </button>
-              <button
+              {priorityField && <button
                 type="button"
                 className="topbar-icon-btn"
-                disabled={!priorityField || isCopied(priorityField)}
-                title={priorityField ? (isCopied(priorityField) ? COPIED_HINT : 'Priority') : NOT_OFFERED_HINT}
+                disabled={isCopied(priorityField)}
+                title={isCopied(priorityField) ? COPIED_HINT : 'Priority'}
                 aria-label="Priority"
                 aria-expanded={showPriority}
                 onClick={() => { setShowColorPicker(false); setShowPriority((v) => !v); }}
               >
                 <AlertTriangle size={TOPBAR_ICON_SIZE} aria-hidden />
-              </button>
-              <button type="button" className="topbar-icon-btn" disabled title={NOT_OFFERED_HINT} aria-label="Sticker">
-                <Sticker size={TOPBAR_ICON_SIZE} aria-hidden />
-              </button>
-              <div className="topbar-color-picker-wrapper">
+              </button>}
+              {colorField && <div className="topbar-color-picker-wrapper">
                 <button
                   type="button"
                   className="topbar-color-picker-label"
-                  disabled={!colorField || isCopied(colorField)}
-                  title={colorField ? (isCopied(colorField) ? COPIED_HINT : 'Change header color') : NOT_OFFERED_HINT}
+                  disabled={isCopied(colorField)}
+                  title={isCopied(colorField) ? COPIED_HINT : 'Change header color'}
                   aria-label="Card color"
                   aria-expanded={showColorPicker}
                   onClick={() => { setShowPriority(false); setShowColorPicker((v) => !v); }}
                 >
                   <img src={ColorPickerIcon} alt="" className="topbar-color-picker-icon" />
                 </button>
-              </div>
-              <button type="button" className="topbar-icon-btn" disabled title={NOT_OFFERED_HINT} aria-label="Select template">
-                <LayoutTemplate size={TOPBAR_ICON_SIZE} aria-hidden />
-              </button>
+              </div>}
               <button type="button" className="cardform-close-btn" onClick={onClose} aria-label="Close">
                 ✕
               </button>
