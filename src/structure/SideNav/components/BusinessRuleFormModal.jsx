@@ -13,7 +13,7 @@ import {
   LIST_UPDATE_MODE_OPTIONS, DEADLINE_MODE_OPTIONS, WEEKDAY_OPTIONS, PRIORITY_OPTIONS,
   INVOKE_ACTION_OPTIONS, DUMMY_INVOKE_METHOD_OPTIONS, DUMMY_INVOKE_AUTH_OPTIONS, INVOKE_METHODS_WITH_BODY,
   TRIGGER_CODE_TO_ICON, UNSUPPORTED_ACTION_GROUP_TYPES, CHILD_CARD_MOVED_TRIGGER_PATTERN,
-  NOTIFICATION_DEFAULT_TEMPLATES, NOTIFICATION_DEFAULT_BODY_FIELDS, NOTIFICATION_HIDDEN_CARD_FIELDS,
+  NOTIFICATION_DEFAULT_TEMPLATES, NOTIFICATION_DEFAULT_BODY_FIELDS, NOTIFICATION_HIDDEN_CARD_FIELDS, NOTIFICATION_BATCH_FIELDS,
 } from './businessRulesData';
 import { buildCreateBusinessRulePayload, buildUpdateBusinessRulePayload, getUnconfiguredActionLabels, isCreateSubtaskAction, RECURRENCE_REGULAR_FIELD_IDS, buildAdvancedScheduleFields } from './buildBusinessRulePayload';
 import ThenGroupRawSummary from './ThenGroupRawSummary';
@@ -397,10 +397,10 @@ NotificationPillBlot.className = 'notification-pill';
 Quill.register(NotificationPillBlot, true);
 const QuillDelta = Quill.import('delta');
 
-const buildDefaultNotificationBody = (heading) => NOTIFICATION_DEFAULT_BODY_FIELDS.reduce(
+const buildDefaultNotificationBody = ({ heading, actorField = 'Updated By' }) => NOTIFICATION_DEFAULT_BODY_FIELDS.reduce(
   (delta, [label, field]) => delta.insert(`${label}: `).insert({ pill: field }).insert('\n', { list: 'bullet' }),
   new QuillDelta()
-    .insert(heading, { bold: true }).insert({ pill: 'Author' }).insert('\n\n')
+    .insert(heading, { bold: true }).insert({ pill: actorField }).insert('\n\n')
     .insert({ pill: 'Card URL' }).insert('\n\n')
     .insert('Card details', { bold: true }).insert('\n'),
 );
@@ -2175,7 +2175,7 @@ CustomFieldPickerModal.propTypes = {
 // separate board-filterable custom-fields lookup. Used for then-action contexts
 // (e.g. "Invoke web service") where the available fields are scoped to that action,
 // not to the rule's trigger.
-function CardFieldPickerModal({ show, onClose, onApply, triggerTypeId, actionTypeId, hiddenFields = [] }) {
+function CardFieldPickerModal({ show, onClose, onApply, triggerTypeId, actionTypeId, hiddenFields = [], extraFields = [], showTimeUnits = true }) {
   const [selectedKeys, setSelectedKeys] = useState([]);
   const [expandedRegularFields, setExpandedRegularFields] = useState(true);
   const [expandedTimeUnit, setExpandedTimeUnit] = useState(true);
@@ -2209,10 +2209,11 @@ function CardFieldPickerModal({ show, onClose, onApply, triggerTypeId, actionTyp
     ? list.filter((field) => getFieldLabel(field).toLowerCase().includes(filterQuery))
     : list;
 
-  const displayRegularFields = (isActionMode
-    ? applyClientFilter(thenActionRegularFields)
-    : regularFields
-  ).filter((field) => !hiddenFields.includes(getFieldLabel(field).trim().toLowerCase()));
+  const displayRegularFields = [
+    ...(isActionMode ? applyClientFilter(thenActionRegularFields) : regularFields)
+      .filter((field) => !hiddenFields.includes(getFieldLabel(field).trim().toLowerCase())),
+    ...applyClientFilter(extraFields.map((name) => ({ regular_field_id: name, field_label: name }))),
+  ];
   const displayTimeUnits = isActionMode
     ? applyClientFilter(thenActionTimeUnits)
     : timeUnits;
@@ -2377,40 +2378,42 @@ function CardFieldPickerModal({ show, onClose, onApply, triggerTypeId, actionTyp
           </div>
 
           <>
-          <div className="br-property-section">
-            <button
-              type="button"
-              className="br-property-section-toggle"
-              onClick={() => setExpandedTimeUnit((v) => !v)}
-            >
-              <span className="br-property-section-toggle-icon">
-                {expandedTimeUnit ? <FiChevronUp size={14} /> : <FiChevronDown size={14} />}
-              </span>
-              Time unit
-            </button>
-            {expandedTimeUnit && (
-              <div className="br-property-pill-grid">
-                {timeUnitsLoading ? (
-                  <div className="br-property-picker-empty">Loading...</div>
-                ) : displayTimeUnits.length === 0 ? (
-                  <div className="br-property-picker-empty">No fields found</div>
-                ) : (
-                  displayTimeUnits.map((field, idx) => {
-                    const key = `time_unit-${field.time_unit_id ?? idx}`;
-                    return (
-                      <PropertyPill
-                        key={key}
-                        pillKey={key}
-                        label={getFieldLabel(field)}
-                        selected={selectedKeys.includes(key)}
-                        onClick={() => handleToggleTimeUnitKey(key)}
-                      />
-                    );
-                  })
-                )}
-              </div>
-            )}
-          </div>
+          {showTimeUnits && (
+            <div className="br-property-section">
+              <button
+                type="button"
+                className="br-property-section-toggle"
+                onClick={() => setExpandedTimeUnit((v) => !v)}
+              >
+                <span className="br-property-section-toggle-icon">
+                  {expandedTimeUnit ? <FiChevronUp size={14} /> : <FiChevronDown size={14} />}
+                </span>
+                Time unit
+              </button>
+              {expandedTimeUnit && (
+                <div className="br-property-pill-grid">
+                  {timeUnitsLoading ? (
+                    <div className="br-property-picker-empty">Loading...</div>
+                  ) : displayTimeUnits.length === 0 ? (
+                    <div className="br-property-picker-empty">No fields found</div>
+                  ) : (
+                    displayTimeUnits.map((field, idx) => {
+                      const key = `time_unit-${field.time_unit_id ?? idx}`;
+                      return (
+                        <PropertyPill
+                          key={key}
+                          pillKey={key}
+                          label={getFieldLabel(field)}
+                          selected={selectedKeys.includes(key)}
+                          onClick={() => handleToggleTimeUnitKey(key)}
+                        />
+                      );
+                    })
+                  )}
+                </div>
+              )}
+            </div>
+          )}
 
           <div className="br-property-section">
             <button
@@ -2503,6 +2506,8 @@ CardFieldPickerModal.propTypes = {
   triggerTypeId: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
   actionTypeId: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
   hiddenFields: PropTypes.arrayOf(PropTypes.string),
+  extraFields: PropTypes.arrayOf(PropTypes.string),
+  showTimeUnits: PropTypes.bool,
 };
 
 const NOTIFICATION_EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -2607,7 +2612,11 @@ function NotificationSettingsModal({
   const realFromOptions = (users ?? [])
     .filter((u) => u.email)
     .map((u) => ({ value: u.email, label: u.name ? `${u.name} (${u.email})` : u.email }));
-  const fromOptions = realFromOptions;
+  const loggedInEmail = useAuthReducer((s) => s.userProfile?.email) || '';
+  const fromOptions = loggedInEmail && !realFromOptions.some((o) => o.value === loggedInEmail)
+    ? [{ value: loggedInEmail, label: loggedInEmail }, ...realFromOptions]
+    : realFromOptions;
+  const defaultFrom = loggedInEmail || (fromOptions[0]?.value ?? '');
 
   const resolveEmailTokens = (emails) => emails.map((email) => ({ label: email, id: null, type: 'email' }));
 
@@ -2616,7 +2625,7 @@ function NotificationSettingsModal({
     ? undefined
     : NOTIFICATION_DEFAULT_TEMPLATES.find((t) => t.triggerPattern.test(triggerName ?? ''))
       ?? (triggerName ? {
-        subject: `{Title} - {{Board Name}}{{Internal Card Id}} ${triggerName}`,
+        subject: `{Title} - {Board Name} {Card ID} ${triggerName}`,
         heading: `${triggerName} by `,
       } : undefined);
 
@@ -2628,7 +2637,7 @@ function NotificationSettingsModal({
     } else {
       setFrom(initialSettings?.from ?? '');
       setBodyContent(initialSettings?.bodyContent
-        ?? (defaultTemplate ? buildDefaultNotificationBody(defaultTemplate.heading) : new QuillDelta()));
+        ?? (defaultTemplate ? buildDefaultNotificationBody(defaultTemplate) : new QuillDelta()));
     }
     setToRecipientError(false);
     setCcRecipientError(false);
@@ -2985,12 +2994,12 @@ function NotificationSettingsModal({
       const id = rawId ? (Number.isNaN(Number(rawId)) ? rawId : Number(rawId)) : null;
       acc.push({ label: node.dataset.label ?? node.textContent, id, type: node.dataset.tokenType });
     });
-    Array.from(el.childNodes).forEach((node) => {
-      if (node.nodeType === Node.TEXT_NODE) {
-        const trimmed = node.textContent.trim().replace(/,+$/, '').trim();
-        if (trimmed && NOTIFICATION_EMAIL_REGEX.test(trimmed) && !acc.some((t) => t.label === trimmed)) {
-          acc.push({ label: trimmed, id: null, type: 'email' });
-        }
+    // A pasted address can sit inside a wrapper element or next to others, so all non-pill text is read.
+    const typed = el.cloneNode(true);
+    typed.querySelectorAll('.notification-user-pill').forEach((node) => node.replaceWith(' '));
+    typed.textContent.split(/[\s,;<>]+/).forEach((email) => {
+      if (NOTIFICATION_EMAIL_REGEX.test(email) && !acc.some((t) => t.label === email)) {
+        acc.push({ label: email, id: null, type: 'email' });
       }
     });
     return acc;
@@ -3018,7 +3027,7 @@ function NotificationSettingsModal({
 
   const handleSave = () => {
     const subjectParts = parseSubjectParts(subjectBoxRef.current);
-    const fromEmail = from || (fromOptions[0]?.value ?? '');
+    const fromEmail = from || defaultFrom;
     const toTokens = parseRecipientTokens(toBoxRef.current);
     const ccTokens = parseRecipientTokens(ccBoxRef.current);
     const payload = {
@@ -3130,7 +3139,7 @@ function NotificationSettingsModal({
             <div className="business-rule-form-select-wrap">
               <select
                 className="business-rule-form-select"
-                value={from || (fromOptions[0]?.value ?? '')}
+                value={from || defaultFrom}
                 onChange={(e) => setFrom(e.target.value)}
               >
                 {fromOptions.map((option) => (
@@ -3274,6 +3283,8 @@ function NotificationSettingsModal({
       onApply={handleApplyCardField}
       triggerTypeId={triggerTypeId}
       hiddenFields={NOTIFICATION_HIDDEN_CARD_FIELDS}
+      extraFields={NOTIFICATION_BATCH_FIELDS}
+      showTimeUnits={false}
     />
     </>
   );
@@ -5650,6 +5661,13 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
       getFieldDetails(box.fieldType, box.fieldId);
     });
   }, [isEditMode, businessRuleDetailsReady, businessRuleDetails, triggerConfig, regularFields, editModeCustomFields]);
+
+  // Column names of "Last date moved to"-type conditions come from the picked board's workflows.
+  const boardIdsKey = boardConditionRows.map((row) => row.boardId).filter(Boolean).join(',');
+  useEffect(() => {
+    if (!show) return;
+    boardIdsKey.split(',').filter(Boolean).forEach((id) => useBusinessRuleReducer.getState().getBoardWorkflows(id));
+  }, [show, boardIdsKey]);
 
   // Routes each saved then_groups[] entry into whichever of the 9 THEN action arrays it
   // belongs to (via ACTION_GROUP_TYPE_TO_SECTION_ID, the same map the live THEN column

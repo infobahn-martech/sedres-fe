@@ -94,7 +94,11 @@ const positionFromProperties = (properties) => {
   const position = { ...EMPTY_BOARD_POSITION };
   properties.forEach((prop) => {
     const stateKey = Object.keys(POSITION_PROPERTY_KEY).find((k) => POSITION_PROPERTY_KEY[k] === prop.property_key);
-    if (stateKey) position[stateKey] = String(prop.property_value ?? '');
+    if (!stateKey) return;
+    position[stateKey] = String(prop.property_value ?? '');
+    // Names saved with the ids, shown when the board cannot be loaded. Not sent back.
+    const name = prop.property_value_label;
+    if (name && String(name) !== position[stateKey]) position.labels = { ...position.labels, [stateKey]: name };
   });
   return position;
 };
@@ -268,7 +272,7 @@ export const parseGenericThenAction = (savedAction, groupType) => {
   const extraValues = {};
   const deadline = { ...EMPTY_DEADLINE };
   let listMode = DEFAULT_LIST_MODE;
-  const position = { ...EMPTY_BOARD_POSITION };
+  const position = positionFromProperties(savedAction.properties ?? []);
   let pendingKey = null;
 
   const flushPending = () => {
@@ -302,10 +306,7 @@ export const parseGenericThenAction = (savedAction, groupType) => {
         extraValues[pendingKey] = [...(extraValues[pendingKey] ?? []), String(prop.property_value ?? '')];
       }
       pendingKey = null;
-      return;
     }
-    const positionKey = Object.keys(POSITION_PROPERTY_KEY).find((k) => POSITION_PROPERTY_KEY[k] === prop.property_key);
-    if (positionKey) position[positionKey] = String(prop.property_value ?? '');
   });
   flushPending();
 

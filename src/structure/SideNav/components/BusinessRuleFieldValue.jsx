@@ -268,17 +268,30 @@ function BusinessRuleFieldValue({
   const options = getOptions(details, masterOptionsByKey);
 
   if (fieldNeedsTimeUnit(details, operator)) {
+    // is between takes two amounts sharing one unit.
+    const isBetween = operatorIsBetween(operator);
+    const amounts = isBetween ? String(value ?? '').split(BETWEEN_SEPARATOR) : [value ?? ''];
+    const [from = '', to = ''] = amounts;
+    const renderAmount = (amount, ariaSuffix, toValue) => (
+      <input
+        type="number"
+        min="0"
+        className="business-rule-form-condition-input"
+        aria-label={`${label} ${ariaSuffix}`}
+        placeholder="Enter value"
+        value={amount}
+        onChange={(e) => onChange(toValue(e.target.value))}
+      />
+    );
     return (
       <div className="d-flex align-items-center gap-2">
-        <input
-          type="number"
-          min="0"
-          className="business-rule-form-condition-input"
-          aria-label={`${label} amount`}
-          placeholder="Enter value"
-          value={value ?? ''}
-          onChange={(e) => onChange(e.target.value)}
-        />
+        {isBetween ? (
+          <>
+            {renderAmount(from, 'from', (next) => `${next}${BETWEEN_SEPARATOR}${to}`)}
+            <span>and</span>
+            {renderAmount(to, 'to', (next) => `${from}${BETWEEN_SEPARATOR}${next}`)}
+          </>
+        ) : renderAmount(from, 'amount', (next) => next)}
         <SearchableSelect
           value={timeUnitId ?? ''}
           onChange={(e) => onTimeUnitChange(e.target.value)}

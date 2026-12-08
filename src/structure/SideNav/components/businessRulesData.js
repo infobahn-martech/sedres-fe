@@ -41,17 +41,20 @@ export const CHILD_CARD_MOVED_TRIGGER_PATTERN = /^\s*child\s+card\s+is\s+moved\s
 export const NOTIFICATION_DEFAULT_TEMPLATES = [
   {
     triggerPattern: /^\s*card\s+is\s+created\s*$/i,
-    subject: '{Title} - {{Board Name}}{{Internal Card Id}} New card created',
+    subject: '{Title} - {Board Name} {Card ID} New card created',
     heading: 'New card has been created by ',
+    actorField: 'Author',
   },
   {
     triggerPattern: /^\s*card\s+is\s+updated\s*$/i,
-    subject: 'Card {{Internal Card Id}} was updated',
+    subject: 'Card {Card ID} was updated',
     heading: 'The card has been updated by ',
   },
 ];
 // Regular fields (lowercase labels) not offered by the notification editor's "add card fields" list.
 export const NOTIFICATION_HIDDEN_CARD_FIELDS = ['priority', 'size', 'milestones'];
+// Batch values the notification editor offers on top of the backend's card fields.
+export const NOTIFICATION_BATCH_FIELDS = ['Batch number', 'Batch cards'];
 // [line label, card field]
 export const NOTIFICATION_DEFAULT_BODY_FIELDS = [
   ['Title', 'Title'], ['Description', 'Description'], ['Color', 'Color'], ['Owner', 'Owner'],
