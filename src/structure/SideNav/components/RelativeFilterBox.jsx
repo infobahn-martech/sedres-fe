@@ -42,6 +42,12 @@ function RelativeFilterBox({ label = '', rows, renderPropertyPicker, defaultBoar
   // "Select date" is not overwritten by it.
   const todayDefaultedRowIds = useRef(new Set());
 
+  // Saved column names of "Last date moved to"-type rows come from the board's workflows.
+  const hasPickedColumns = rows.some((row) => row.positionColumns?.length > 0);
+  useEffect(() => {
+    if (hasPickedColumns && defaultBoardId) useBusinessRuleReducer.getState().getBoardWorkflows(defaultBoardId);
+  }, [hasPickedColumns, defaultBoardId]);
+
   // The first operator of a field is its default; its details (operators, options) load on demand.
   // A date field under is / is not opens on its Today period.
   useEffect(() => {
