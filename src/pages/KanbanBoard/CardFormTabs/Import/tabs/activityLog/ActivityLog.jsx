@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import PropTypes from "prop-types";
 import {
   FiActivity,
-  FiArrowRight,
+  FiChevronLeft,
+  FiChevronRight,
   FiEdit2,
   FiFlag,
   FiMessageSquare,
@@ -15,8 +16,22 @@ import {
 } from "react-icons/fi";
 import "@/design/scss/activityLog.scss";
 import activityLogService from "@/services/activityLogService";
+import { notify } from "@/components/Toaster";
 
 const PAGE_LIMIT = 20;
+
+// Page numbers to show: first, last and the current ±1, with "…" for the gaps.
+const getPageItems = (current, total) => {
+  if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
+  const pages = new Set([1, total, current - 1, current, current + 1]);
+  const sorted = [...pages].filter((p) => p >= 1 && p <= total).sort((a, b) => a - b);
+  const items = [];
+  sorted.forEach((page, i) => {
+    if (i > 0 && page - sorted[i - 1] > 1) items.push(`gap-${page}`);
+    items.push(page);
+  });
+  return items;
+};
 
 const getCardId = (card) => card?.id || card?.card_id || card?.call_id;
 
@@ -46,19 +61,9 @@ const parseDate = (value) => {
   return Number.isNaN(date.getTime()) ? null : date;
 };
 
-const startOfDay = (date) => new Date(date.getFullYear(), date.getMonth(), date.getDate());
-
-const formatDayLabel = (date) => {
-  if (!date) return "Unknown date";
-  const diffDays = Math.round((startOfDay(new Date()) - startOfDay(date)) / 86400000);
-  if (diffDays === 0) return "Today";
-  if (diffDays === 1) return "Yesterday";
-  return date.toLocaleDateString("en-GB", {
-    month: "2-digit",
-    day: "2-digit",
-    year: "numeric",
-  });
-};
+// e.g. "08 Dec 2026"
+const formatDate = (date) =>
+  date ? date.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "";
 
 const formatTime = (date) =>
   date ? date.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: false }) : "";
@@ -90,18 +95,22 @@ const humanize = (value) =>
     .replace(/_/g, " ")
     .replace(/\b\w/g, (c) => c.toUpperCase());
 
-// Visual treatment per activity kind: icon, tone and the verb used in the sentence.
+// Visual treatment per activity kind: icon, tone, type label and the event text.
 const getActionMeta = (entry) => {
   const key = String(entry?.type || entry?.action || "").toLowerCase();
-  if (key.includes("move")) return { Icon: FiShuffle, tone: "move", verb: "moved this card" };
-  if (key.includes("create") || key.includes("add")) return { Icon: FiPlus, tone: "create", verb: "created this card" };
-  if (key.includes("delete") || key.includes("remove")) return { Icon: FiTrash2, tone: "delete", verb: "removed an item" };
-  if (key.includes("comment")) return { Icon: FiMessageSquare, tone: "info", verb: "commented" };
+  if (key.includes("move")) return { Icon: FiShuffle, tone: "move", label: "Move", verb: "Moved this card" };
+  if (key.includes("create") || key.includes("add"))
+    return { Icon: FiPlus, tone: "create", label: "Create", verb: "Created this card" };
+  if (key.includes("delete") || key.includes("remove"))
+    return { Icon: FiTrash2, tone: "delete", label: "Delete", verb: "Removed an item" };
+  if (key.includes("comment")) return { Icon: FiMessageSquare, tone: "info", label: "Comment", verb: "Commented" };
   if (key.includes("attach") || key.includes("upload") || key.includes("document"))
-    return { Icon: FiPaperclip, tone: "info", verb: "added an attachment" };
-  if (key.includes("status") || key.includes("flag")) return { Icon: FiFlag, tone: "warn", verb: "changed the status" };
-  if (key.includes("update") || key.includes("edit")) return { Icon: FiEdit2, tone: "warn", verb: "updated this card" };
-  return { Icon: FiActivity, tone: "neutral", verb: null };
+    return { Icon: FiPaperclip, tone: "info", label: "Attachment", verb: "Added an attachment" };
+  if (key.includes("status") || key.includes("flag"))
+    return { Icon: FiFlag, tone: "warn", label: "Status", verb: "Changed the status" };
+  if (key.includes("update") || key.includes("edit"))
+    return { Icon: FiEdit2, tone: "warn", label: "Update", verb: "Updated this card" };
+  return { Icon: FiActivity, tone: "neutral", label: null, verb: null };
 };
 
 function ActivityLogSkeleton() {
@@ -129,7 +138,7 @@ function ActivityLog({ card, sampleEntries }) {
     sampleEntries ? { page: 1, total_pages: 1, total: sampleEntries.length } : null
   );
   const [isLoading, setIsLoading] = useState(false);
-  const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const [isPaging, setIsPaging] = useState(false);
   const [error, setError] = useState(null);
 
   const fetchPage = useCallback(
@@ -166,68 +175,58 @@ function ActivityLog({ card, sampleEntries }) {
 
   const currentPage = Number(pagination?.page) || 1;
   const totalPages = Number(pagination?.total_pages) || 1;
-  const hasMore = currentPage < totalPages;
+  const totalRows = Number(pagination?.total) || entries.length;
 
-  const loadMore = async () => {
-    if (!hasMore || isLoadingMore) return;
-    setIsLoadingMore(true);
+  // Page buttons: replaces the rows with that page; on failure the current page stays.
+  const goToPage = async (page) => {
+    if (!cardId || isPaging || isLoading || page < 1 || page > totalPages || page === currentPage) return;
+    setIsPaging(true);
     try {
-      const result = await fetchPage(currentPage + 1);
-      setEntries((prev) => [...prev, ...result.rows]);
+      const result = await fetchPage(page);
+      setEntries(result.rows);
       setPagination(result.pagination);
     } catch {
-      setError("Couldn't load more activity.");
+      notify("Couldn't load that page of activity.", "error");
     } finally {
-      setIsLoadingMore(false);
+      setIsPaging(false);
     }
   };
 
-  // Group consecutive entries by calendar day (entries arrive newest-first).
-  const groups = useMemo(() => {
-    const result = [];
-    entries.forEach((entry, index) => {
-      const date = parseDate(entry?.created_date);
-      const label = formatDayLabel(date);
-      const last = result[result.length - 1];
-      const item = { entry, date, index };
-      if (last && last.label === label) last.items.push(item);
-      else result.push({ label, items: [item] });
-    });
-    return result;
-  }, [entries]);
+  const firstRow = entries.length ? (currentPage - 1) * PAGE_LIMIT + 1 : 0;
+  const lastRow = entries.length ? firstRow + entries.length - 1 : 0;
 
   const renderMove = (details) => (
-    <div className="activity-log-move">
-      <span className="activity-log-stage activity-log-stage--from">{details.from_column || "—"}</span>
-      <FiArrowRight className="activity-log-move-arrow" aria-hidden="true" />
-      <span className="activity-log-stage activity-log-stage--to">
-        <span className="activity-log-stage-dot" aria-hidden="true" />
-        {details.to_column || "—"}
-      </span>
-    </div>
+    <p className="activity-log-move-text">
+      Card moved from <span className="activity-log-move-stage">{details.from_column || "—"}</span> to{" "}
+      <span className="activity-log-move-stage">{details.to_column || "—"}</span>
+    </p>
   );
 
-  const renderEntry = ({ entry, date, index }) => {
+  const renderRow = (entry, index) => {
     const userName = entry?.user_name || "System";
     const details = entry?.details || {};
     const notes = details.notes;
-    const { Icon, tone, verb } = getActionMeta(entry);
+    const date = parseDate(entry?.created_date);
+    const { Icon, tone, label, verb } = getActionMeta(entry);
     const isMove = tone === "move" && (details.from_column || details.to_column);
     const relative = formatRelative(date);
     // For moves the stage chips already say "from → to", so skip the duplicated sentence.
     const showDescription = entry?.description && !isMove;
+    const hasDetails = isMove || showDescription || notes;
 
     return (
-      <li
+      <tr
         key={`${entry?.created_date ?? ""}-${entry?.action ?? ""}-${index}`}
-        className={`activity-log-item activity-log-item--${tone}`}
+        className={`activity-log-row activity-log-row--${tone}`}
       >
-        <span className="activity-log-node" aria-hidden="true">
-          <Icon />
-        </span>
-
-        <article className="activity-log-card">
-          <header className="activity-log-card-head">
+        <td className="activity-log-cell activity-log-cell--type" data-label="Type">
+          <span className="activity-log-type">
+            <Icon aria-hidden="true" />
+            {label || humanize(entry?.type || entry?.action) || "Activity"}
+          </span>
+        </td>
+        <td className="activity-log-cell activity-log-cell--author" data-label="Author">
+          <span className="activity-log-author">
             <span
               className="activity-log-avatar"
               style={{ backgroundColor: getAvatarColor(userName) }}
@@ -235,30 +234,34 @@ function ActivityLog({ card, sampleEntries }) {
             >
               {getInitials(userName)}
             </span>
-            <p className="activity-log-sentence">
-              <span className="activity-log-user">{userName}</span>{" "}
-              <span className="activity-log-verb">{verb || humanize(entry?.action) || "made a change"}</span>
-            </p>
-            <time
-              className="activity-log-time"
-              dateTime={date ? date.toISOString() : undefined}
-              title={formatFull(date)}
-            >
+            <span className="activity-log-user" title={userName}>
+              {userName}
+            </span>
+          </span>
+        </td>
+        <td className="activity-log-cell activity-log-cell--event" data-label="Event">
+          <span className="activity-log-event">{verb || humanize(entry?.action) || "Made a change"}</span>
+        </td>
+        <td className="activity-log-cell activity-log-cell--details" data-label="Details">
+          <div className="activity-log-details">
+            {isMove && renderMove(details)}
+            {showDescription && <p className="activity-log-description">{entry.description}</p>}
+            {notes && <blockquote className="activity-log-notes">{notes}</blockquote>}
+            {!hasDetails && <span className="activity-log-empty-cell">—</span>}
+          </div>
+        </td>
+        <td className="activity-log-cell activity-log-cell--time" data-label="Date & Time">
+          {date ? (
+            <time className="activity-log-time" dateTime={date.toISOString()} title={formatFull(date)}>
               <FiClock aria-hidden="true" />
-              {formatTime(date)}
+              {formatDate(date)}, {formatTime(date)}
               {relative && <span className="activity-log-time-rel">· {relative}</span>}
             </time>
-          </header>
-
-          {(isMove || showDescription || notes) && (
-            <div className="activity-log-card-body">
-              {isMove && renderMove(details)}
-              {showDescription && <p className="activity-log-description">{entry.description}</p>}
-              {notes && <blockquote className="activity-log-notes">{notes}</blockquote>}
-            </div>
+          ) : (
+            <span className="activity-log-empty-cell">—</span>
           )}
-        </article>
-      </li>
+        </td>
+      </tr>
     );
   };
 
@@ -319,30 +322,83 @@ function ActivityLog({ card, sampleEntries }) {
                   </p>
                 </div>
               ) : (
-                groups.map((group) => (
-                  <section key={`${group.label}-${group.items[0].index}`} className="activity-log-group">
-                    <h4 className="activity-log-day">
-                      <span>{group.label}</span>
-                    </h4>
-                    <ol className="activity-log-timeline">{group.items.map(renderEntry)}</ol>
-                  </section>
-                ))
-              )}
-
-              {hasMore && entries.length > 0 && (
-                <div className="activity-log-more">
-                  <button
-                    type="button"
-                    className="activity-log-more-btn"
-                    onClick={loadMore}
-                    disabled={isLoadingMore}
-                  >
-                    {isLoadingMore ? "Loading…" : "Load older activity"}
-                  </button>
+                <div
+                  className={`activity-log-table-wrap${isPaging ? " is-paging" : ""}`}
+                  aria-busy={isPaging || undefined}
+                >
+                  <table className="activity-log-table">
+                    <colgroup>
+                      <col className="activity-log-col--type" />
+                      <col className="activity-log-col--author" />
+                      <col className="activity-log-col--event" />
+                      <col />
+                      <col className="activity-log-col--time" />
+                    </colgroup>
+                    <thead>
+                      <tr>
+                        <th scope="col">Type</th>
+                        <th scope="col">Author</th>
+                        <th scope="col">Event</th>
+                        <th scope="col">Details</th>
+                        <th scope="col" className="activity-log-th--time">
+                          Date &amp; Time
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>{entries.map(renderRow)}</tbody>
+                  </table>
                 </div>
               )}
             </div>
           </div>
+
+          {entries.length > 0 && (
+            <nav className="activity-log-pagination" aria-label="Activity log pages">
+              <span className="activity-log-pagination-info">
+                Showing {firstRow}–{lastRow} of {totalRows}
+              </span>
+              <div className="activity-log-pagination-actions">
+                <button
+                  type="button"
+                  className="activity-log-page-btn activity-log-page-btn--icon"
+                  onClick={() => goToPage(currentPage - 1)}
+                  disabled={currentPage <= 1 || isPaging}
+                  aria-label="Previous page"
+                  title="Previous page"
+                >
+                  <FiChevronLeft />
+                </button>
+                {getPageItems(currentPage, totalPages).map((item) =>
+                  typeof item === "number" ? (
+                    <button
+                      key={item}
+                      type="button"
+                      className={`activity-log-page-btn${item === currentPage ? " active" : ""}`}
+                      onClick={() => goToPage(item)}
+                      disabled={isPaging}
+                      aria-current={item === currentPage ? "page" : undefined}
+                    >
+                      {item}
+                    </button>
+                  ) : (
+                    <span key={item} className="activity-log-page-gap" aria-hidden="true">
+                      …
+                    </span>
+                  )
+                )}
+                <button
+                  type="button"
+                  className="activity-log-page-btn activity-log-page-btn--icon"
+                  onClick={() => goToPage(currentPage + 1)}
+                  disabled={currentPage >= totalPages || isPaging}
+                  aria-label="Next page"
+                  title="Next page"
+                >
+                  <FiChevronRight />
+                </button>
+              </div>
+            </nav>
+          )}
         </div>
       </div>
     </div>

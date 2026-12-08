@@ -161,161 +161,272 @@
   width: 100%;
 }
 
-/* ---------- Day groups ---------- */
+/* ---------- Table (Crew Change crew-list style) ---------- */
 
-.activity-log-group + .activity-log-group {
-  margin-top: 4px;
+// operations.scss styles the Reports activity log with the same class names — undo its spacing here.
+.activity-log-tab .activity-log-header {
+  margin-bottom: 0;
 }
 
-.activity-log-day {
-  position: sticky;
-  top: 0;
-  z-index: 1;
+.activity-log-tab .activity-log-details {
+  margin-top: 0;
+}
+
+// Table sits flush in the panel: no body padding around it (empty/loading states keep theirs).
+.activity-log-body:has(.activity-log-table-wrap) {
+  padding: 0;
+}
+
+.activity-log-table-wrap.is-paging {
+  opacity: 0.55;
+  pointer-events: none;
+  transition: opacity 0.15s ease;
+}
+
+/* ---------- Pagination (Crew Change crew-pagination style) ---------- */
+
+.activity-log-pagination {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin: 0;
-  padding: 14px 0 10px;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 16px;
+  border-top: 1px solid #e2e2ea;
+  background: #eef2ff;
+
+  [data-theme="dark"] & {
+    background: var(--surface-secondary);
+    border-color: var(--border-primary);
+  }
+}
+
+.activity-log-pagination-info {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.activity-log-pagination-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.activity-log-page-btn {
+  min-width: 32px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border-primary);
   background: var(--surface-primary);
-  font-size: 11px;
+  color: var(--text-secondary);
+  font-size: 13px;
   font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+
+  &--icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    padding: 0;
+    font-size: 15px;
+  }
+
+  &:hover:not(:disabled):not(.active) {
+    color: #1d4ed8;
+    border-color: #bfdbfe;
+    background: #eff6ff;
+  }
+
+  &.active {
+    background: #00368c;
+    border-color: #00368c;
+    color: var(--text-inverse, #fff);
+    cursor: default;
+  }
+
+  &:disabled:not(.active) {
+    color: var(--text-muted);
+    cursor: not-allowed;
+    opacity: 0.7;
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(0, 54, 140, 0.2);
+  }
+}
+
+.activity-log-page-gap {
+  min-width: 20px;
+  text-align: center;
   color: var(--text-muted);
-
-  &::after {
-    content: "";
-    flex: 1;
-    height: 1px;
-    background: var(--border-secondary, var(--border-primary));
-  }
+  font-size: 13px;
 }
 
-/* ---------- Timeline ---------- */
-
-.activity-log-timeline {
-  list-style: none;
+.activity-log-table-wrap {
   margin: 0;
-  padding: 0;
-  position: relative;
+  border: 0;
+  border-radius: 0;
+  background: var(--surface-primary);
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+
+  [data-theme="dark"] & {
+    border-color: var(--border-primary);
+  }
 }
 
-.activity-log-item {
-  position: relative;
-  display: grid;
-  grid-template-columns: 32px minmax(0, 1fr);
-  column-gap: 14px;
-  align-items: start;
+.activity-log-table {
   width: 100%;
-  padding-bottom: 12px;
-  text-align: left;
+  min-width: 900px;
+  margin: 0;
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+  background: var(--surface-primary);
 
-  // Continuous rail: runs from this node down to the next one.
-  &:not(:last-child)::before {
-    content: "";
-    position: absolute;
-    left: 15px;
-    top: 32px;
-    bottom: 0;
-    width: 2px;
-    border-radius: 2px;
-    background: var(--al-rail);
-  }
+  thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    height: 40px;
+    padding: 0 16px;
+    background: #eef2ff;
+    color: #4338ca;
+    border-bottom: 1px solid #e2e2ea;
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0.1px;
+    text-align: left;
+    white-space: nowrap;
+    vertical-align: middle;
 
-  &:last-child {
-    padding-bottom: 0;
+    [data-theme="dark"] & {
+      background: var(--surface-secondary);
+      color: var(--text-primary);
+      border-color: var(--border-primary);
+    }
   }
 }
 
-.activity-log-node {
-  position: relative;
-  z-index: 1;
+.activity-log-col--type { width: 130px; }
+.activity-log-col--author { width: 22%; }
+.activity-log-col--event { width: 18%; }
+.activity-log-col--time { width: 240px; }
+
+.activity-log-row {
+  --al-tone: var(--al-neutral);
+  --al-tone-bg: var(--al-neutral-bg);
+
+  &--move { --al-tone: var(--al-move); --al-tone-bg: var(--al-move-bg); }
+  &--create { --al-tone: var(--al-create); --al-tone-bg: var(--al-create-bg); }
+  &--delete { --al-tone: var(--al-delete); --al-tone-bg: var(--al-delete-bg); }
+  &--warn { --al-tone: var(--al-warn); --al-tone-bg: var(--al-warn-bg); }
+  &--info { --al-tone: var(--al-info); --al-tone-bg: var(--al-info-bg); }
+
+  &:last-child .activity-log-cell {
+    border-bottom: none;
+  }
+}
+
+.activity-log-cell {
+  padding: 9px 16px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-primary);
+  text-align: left;
+  vertical-align: middle;
+  background: var(--surface-primary);
+  border-bottom: 1px solid var(--border-primary);
+}
+
+/* Type pill (crew movement-pill shape, tone-coloured) */
+.activity-log-type {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  margin-top: 6px;
-  border-radius: 50%;
-  font-size: 14px;
-  background: var(--al-neutral-bg);
-  color: var(--al-neutral);
-  box-shadow: 0 0 0 4px var(--surface-primary);
-}
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--al-tone-bg);
+  color: var(--al-tone);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
 
-.activity-log-item--move .activity-log-node {
-  background: var(--al-move-bg);
-  color: var(--al-move);
-}
-.activity-log-item--create .activity-log-node {
-  background: var(--al-create-bg);
-  color: var(--al-create);
-}
-.activity-log-item--delete .activity-log-node {
-  background: var(--al-delete-bg);
-  color: var(--al-delete);
-}
-.activity-log-item--warn .activity-log-node {
-  background: var(--al-warn-bg);
-  color: var(--al-warn);
-}
-.activity-log-item--info .activity-log-node {
-  background: var(--al-info-bg);
-  color: var(--al-info);
-}
-
-/* ---------- Entry card ---------- */
-
-.activity-log-card {
-  min-width: 0;
-  padding: 10px 14px;
-  border: 1px solid var(--border-primary);
-  border-radius: 12px;
-  background: var(--surface-primary);
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
-
-  &:hover {
-    border-color: var(--cf-accent-ring, var(--border-primary));
-    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06);
+  svg {
+    flex-shrink: 0;
+    font-size: 12px;
   }
 }
 
-.activity-log-card-head {
+/* Author */
+.activity-log-author {
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-height: 26px;
+  gap: 8px;
+  min-width: 0;
 }
 
 .activity-log-avatar {
-  flex: 0 0 26px;
-  width: 26px;
-  height: 26px;
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 10px;
+  font-size: 9.5px;
   font-weight: 700;
   letter-spacing: 0.02em;
   color: #fff;
 }
 
-.activity-log-sentence {
-  flex: 1;
+.activity-log-user {
   min-width: 0;
-  margin: 0;
-  font-size: 13px;
-  line-height: 1.4;
-  color: var(--text-secondary);
+  font-weight: 600;
+  color: var(--text-primary);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.activity-log-user {
-  font-weight: 600;
+/* Event */
+.activity-log-event {
+  display: block;
   color: var(--text-primary);
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Details */
+.activity-log-details {
+  min-width: 0;
+
+  > .activity-log-notes:first-child {
+    margin-top: 0;
+  }
+}
+
+/* Date & Time — last column, sized to its content so it sits at the end; content left-aligned so
+   the clock icon and date line up row to row (only the "· 3h ago" tail varies in length). */
+.activity-log-table .activity-log-th--time,
+.activity-log-cell--time {
+  text-align: left;
+  white-space: nowrap;
+  padding-right: 28px;
+}
+
+.activity-log-cell--time .activity-log-time {
+  gap: 6px;
 }
 
 .activity-log-time {
@@ -323,14 +434,15 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  font-size: 12px;
+  font-size: 11.5px;
   font-variant-numeric: tabular-nums;
-  color: var(--text-muted);
+  color: var(--text-secondary);
   white-space: nowrap;
   cursor: default;
 
   svg {
-    font-size: 12px;
+    font-size: 11px;
+    color: var(--text-muted);
   }
 }
 
@@ -338,60 +450,31 @@
   color: var(--text-muted);
 }
 
-.activity-log-card-body {
-  margin-top: 8px;
-  padding-left: 36px; // aligns with text after the avatar
+.activity-log-empty-cell {
+  color: var(--text-muted);
 }
 
 .activity-log-description {
   margin: 0;
-  font-size: 13px;
+  font-size: 12px;
   line-height: 1.5;
   color: var(--text-primary);
+  overflow-wrap: anywhere;
 }
 
-/* ---------- Stage transition ---------- */
+/* ---------- Stage transition (sentence: "Card moved from X to Y") ---------- */
 
-.activity-log-move {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.activity-log-stage {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
-  border-radius: 999px;
+.activity-log-move-text {
+  margin: 0;
   font-size: 12px;
-  line-height: 1.3;
-  border: 1px solid var(--border-primary);
-
-  &--from {
-    background: var(--bg-secondary, transparent);
-    color: var(--text-muted);
-  }
-
-  &--to {
-    background: var(--al-move-bg);
-    border-color: transparent;
-    color: var(--al-move);
-    font-weight: 600;
-  }
+  line-height: 1.5;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
 }
 
-.activity-log-stage-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: currentColor;
-}
-
-.activity-log-move-arrow {
-  color: var(--text-muted);
-  font-size: 14px;
+.activity-log-move-stage {
+  color: var(--text-primary);
+  font-weight: 600;
 }
 
 .activity-log-notes {
@@ -562,15 +645,70 @@
     display: none;
   }
 
-  .activity-log-card-head {
-    flex-wrap: wrap;
+  .activity-log-pagination {
+    flex-direction: column;
+    align-items: stretch;
+    text-align: center;
   }
 
-  .activity-log-sentence {
-    white-space: normal;
+  .activity-log-pagination-actions {
+    justify-content: center;
   }
 
-  .activity-log-card-body {
-    padding-left: 0;
+  .activity-log-cell--time {
+    text-align: left;
+  }
+
+  /* Rows become stacked cards: "Type / Author / Event / Details" labels come from data-label. */
+  .activity-log-table-wrap {
+    border: 0;
+    box-shadow: none;
+    overflow: visible;
+  }
+
+  .activity-log-table {
+    min-width: 0;
+    table-layout: auto;
+
+    colgroup,
+    thead {
+      display: none;
+    }
+  }
+
+  .activity-log-table,
+  .activity-log-table tbody,
+  .activity-log-row,
+  .activity-log-cell {
+    display: block;
+    width: 100%;
+  }
+
+  .activity-log-row {
+    margin-bottom: 10px;
+    border: 1px solid var(--border-primary);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+
+  .activity-log-cell {
+    border-bottom: 0;
+  }
+
+  .activity-log-cell {
+    display: grid;
+    grid-template-columns: 72px minmax(0, 1fr);
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px;
+
+    &::before {
+      content: attr(data-label);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
   }
 }
