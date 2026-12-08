@@ -56,7 +56,8 @@ const buildConditions = (formState, ctx) => {
       if (row.conditionId != null) entry.condition_id = row.conditionId;
       // "Last date moved to"-type fields: the picked column ids, comma-separated (guide 3.2).
       if (cond.positionColumns?.length) entry.position_value = cond.positionColumns.map((column) => column.id).join(',');
-      if (cond.fieldType === 'custom') entry.custom_field_id = cond.fieldId;
+      if (cond.fieldType === 'task') entry.task_field_id = cond.fieldId;
+      else if (cond.fieldType === 'custom') entry.custom_field_id = cond.fieldId;
       else if (cond.fieldType === 'regular') entry.regular_field_id = cond.fieldId;
       else entry.time_unit_key = cond.fieldKey; // best-effort: time-unit conditions have no confirmed id field
       entries.push(entry);
@@ -89,7 +90,8 @@ const buildConditions = (formState, ctx) => {
 // guess did. No operator/value in the UI for these at all, matching the confirmed shape.
 const buildWhenFieldsWatchList = (formState) => formState.whenFields.map((f) => {
   const entry = {};
-  if (f.fieldType === 'custom') entry.custom_field_id = f.fieldId;
+  if (f.fieldType === 'task') entry.task_field_id = f.fieldId;
+  else if (f.fieldType === 'custom') entry.custom_field_id = f.fieldId;
   else if (f.fieldType === 'regular') entry.regular_field_id = f.fieldId;
   entry.connector = normalizeConnector(f.joinWord);
   return entry;
@@ -334,15 +336,13 @@ const buildThenActions = (formState, ctx) => {
       return;
     }
     // Blink rows use the option's key; the until id is a property value, not the row's custom_field_id.
-    if (action.key === 'blink_card' || action.key === 'stop_blinking') {
-      const rows = [['field_key', action.key]];
-      if (action.key === 'blink_card') {
-        rows.push(
-          ['field_value', action.value ?? ''],
-          action.untilCustomFieldId ? ['until_custom_field_id', String(action.untilCustomFieldId)] : ['until_field', action.untilField ?? ''],
-          ['until_mode', action.untilMode],
-        );
-      }
+    if (action.key === 'blink_card') {
+      const rows = [
+        ['field_key', action.key],
+        ['field_value', action.value ?? ''],
+        action.untilCustomFieldId ? ['until_custom_field_id', String(action.untilCustomFieldId)] : ['until_field', action.untilField ?? ''],
+        ['until_mode', action.untilMode],
+      ];
       const properties = rows.map(([property_key, property_value]) => ({ property_key, property_value, property_value_type: 'string' }));
       thenActions.push(withThenActionId({ action_type_id: updateActionTypeId ?? action.actionTypeId ?? null, properties }, action));
       return;
@@ -517,6 +517,7 @@ const buildBusinessRulePayload = (formState, ctx) => {
     trigger_type_id: formState.triggerRuleId,
     owner_user_id: formState.ownerUserId ?? ctx.loggedInUserId,
     tags: formState.tags.join(', '),
+    ...(formState.executionOrder ? { execution_order: Number(formState.executionOrder) } : {}),
     disallow_rule_action_trigger: formState.disallowTriggerChain ? 1 : 0,
     when_fields: buildWhenFields(formState, ctx),
     conditions: buildConditions(formState, nextCtx),
