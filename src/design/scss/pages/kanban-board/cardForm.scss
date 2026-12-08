@@ -6666,22 +6666,18 @@ $gro-supervisor-control-border: #d0d5dd;
   width: 100%;
   z-index: 1;
   box-shadow: none;
-  /* Fill the panel: fields scroll, Cancel / Submit stay visible. */
-  display: flex;
-  flex-direction: column;
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow: hidden;
 }
 
-.gro-inward-popover.gro-inward-popover--page > .gro-inward-popover-body {
-  flex: 1 1 auto;
+/* Show every field: the page takes its full height (no inner scroll) and the panel /
+   section grow with it instead of shrinking to the card; the card body scrolls if needed. */
+.gro-card-view .gro-document-section:has(.gro-inward-popover--page),
+.gro-card-view .gro-crew-imm-panel:has(.gro-inward-popover--page) {
+  flex: 0 0 auto;
   min-height: 0;
-  overflow-y: auto;
 }
 
 .gro-inward-popover.gro-inward-popover--page > .gro-inward-popover-footer {
-  flex-shrink: 0;
+  padding: 10px 16px;
 }
 
 /* Field + its save button on one row; textareas keep the button at their top. */
