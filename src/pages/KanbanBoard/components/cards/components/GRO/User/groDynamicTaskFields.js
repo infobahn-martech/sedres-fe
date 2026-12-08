@@ -26,13 +26,24 @@ export const isGroFileFieldType = (type) => FILE_FIELD_TYPES.has(normalizeGroFie
 export const isGroDateTimeFieldType = (type) => DATETIME_FIELD_TYPES.has(normalizeGroFieldType(type));
 
 /**
- * The MWP "SADAD" file field (exact match — not "MWP Subscription SADAD"): its save icon posts to
- * sadad/read_document instead of arrival/save_arrival_document.
+ * MWP file fields whose save icon posts { file, call_id } to a read endpoint instead of
+ * arrival/save_arrival_document. Matched by exact label (so "SADAD" ≠ "MWP Subscription SADAD").
  */
-export const isGroSadadDocumentField = (field) =>
-  isGroFileFieldType(field?.field_type) &&
-  (String(field?.field_key ?? "").trim().toLowerCase() === "sadad_doc" ||
-    String(field?.label ?? "").trim().toLowerCase() === "sadad");
+const GRO_READ_DOCUMENT_ENDPOINTS = {
+  sadad: "sadad/read_document",
+  "mwp subscription sadad": "sadad/read_subscription",
+  "marine work permit": "sadad/read_permit",
+};
+
+/** The read endpoint for a file field (see GRO_READ_DOCUMENT_ENDPOINTS), or null. */
+export const resolveGroReadDocumentEndpoint = (field) => {
+  if (!isGroFileFieldType(field?.field_type)) return null;
+  if (String(field?.field_key ?? "").trim().toLowerCase() === "sadad_doc") {
+    return GRO_READ_DOCUMENT_ENDPOINTS.sadad;
+  }
+  const label = String(field?.label ?? "").trim().toLowerCase();
+  return GRO_READ_DOCUMENT_ENDPOINTS[label] ?? null;
+};
 
 const isRequiredFlag = (value) => value === true || String(value ?? "0").trim() === "1";
 

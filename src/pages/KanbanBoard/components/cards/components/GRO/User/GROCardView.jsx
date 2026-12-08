@@ -39,7 +39,7 @@ import {
   validateGroTaskFields,
   appendGroTaskFieldsToFormData,
   isGroDateTimeFieldType,
-  isGroSadadDocumentField,
+  resolveGroReadDocumentEndpoint,
 } from "./groDynamicTaskFields";
 import CrewImmigrationPanel from "./CrewImmigrationPanel";
 import GroTaskDocumentsPanel from "./GroTaskDocumentsPanel";
@@ -750,23 +750,26 @@ const GROCardView = forwardRef(function GROCardView(
         return;
       }
 
-      // SADAD save icon: the backend reads the document (sadad/read_document) and stores what it
-      // extracts; re-fetch get_call_detail_by_id afterwards to bind the updated values.
-      if (isGroSadadDocumentField(field)) {
+      // SADAD / MWP Subscription SADAD / Marine Work Permit save icon: the backend reads the
+      // document (sadad/read_*) and stores what it extracts; re-fetch get_call_detail_by_id
+      // afterwards to bind the updated values.
+      const readEndpoint = resolveGroReadDocumentEndpoint(field);
+      if (readEndpoint) {
+        const label = String(field.label ?? "").trim() || "Document";
         if (!(value instanceof File)) {
-          notify(`Choose a ${field.label || "SADAD"} file before saving.`, "warn");
+          notify(`Choose a ${label} file before saving.`, "warn");
           return;
         }
-        const sadadFormData = new FormData();
-        sadadFormData.append("file", value);
-        sadadFormData.append("call_id", String(callId));
+        const readFormData = new FormData();
+        readFormData.append("file", value);
+        readFormData.append("call_id", String(callId));
         setCapturingTimeObjectKey(key);
         try {
-          await groService.readSadadDocument(sadadFormData);
+          await groService.readMwpDocument(readEndpoint, readFormData);
           await refreshTaskDetails();
-          notify(`${String(field.label ?? "").trim() || "SADAD"} saved.`, "success");
+          notify(`${label} saved.`, "success");
         } catch (err) {
-          notify(groApiErrorMessage(err, "Failed to read SADAD document."), "error");
+          notify(groApiErrorMessage(err, `Failed to read ${label}.`), "error");
         } finally {
           setCapturingTimeObjectKey(null);
         }
