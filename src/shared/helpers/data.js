@@ -91,7 +91,7 @@ function flattenStageColumns(cols, parentColumnId = null, parentTitle = null) {
  * get_full_board's per-card `task_details` → document checklist counters, or null when the card
  * has no documents to track. `uploaded` includes verified docs, so "awaiting review" is derived.
  * @param {unknown} details
- * @returns {{ total: number, uploaded: number, verified: number, pending: number, rejected: number, awaiting: number, label: string } | null}
+ * @returns {{ total: number, uploaded: number, verified: number, pending: number, rejected: number, awaiting: number, reuploaded: number, label: string } | null}
  */
 function mapTaskDocsFromApi(details) {
   if (!details || typeof details !== "object") return null;
@@ -110,7 +110,8 @@ function mapTaskDocsFromApi(details) {
   );
   const awaiting = Math.max(0, total - verified - rejected - pending);
   const label = String(details.documents_label ?? "").trim() || `${uploaded}/${total}`;
-  return { total, uploaded, verified, pending, rejected, awaiting, label };
+  const reuploaded = num(details.documents_reuploaded);
+  return { total, uploaded, verified, pending, rejected, awaiting, reuploaded, label };
 }
 
 /**

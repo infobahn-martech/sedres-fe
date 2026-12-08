@@ -30,6 +30,7 @@ import {
   FiGitCommit,
   FiExternalLink,
   FiAlertTriangle,
+  FiRefreshCw,
 } from "react-icons/fi";
 import { resolveIconComponentStrict } from "@/structure/SideNav/components/DynamicIcon";
 import {
@@ -514,8 +515,51 @@ ApiCardChecklistRejectedBadge.propTypes = {
   setSelectedCard: PropTypes.func.isRequired,
 };
 
-/** One-line status for the document line, most urgent first. */
+/** Task documents re-uploaded (get_full_board task_details.documents_reuploaded) and waiting to be reviewed again. */
+const hasReuploadedTaskDocs = (card) => (card?.taskDocs?.reuploaded ?? 0) > 0;
+
+/** Warning strip (same look as the rejected-checklist strip): re-uploaded documents need review. Clicking it opens the card. */
+function ApiCardDocsReuploadedBadge({ card, setSelectedCard }) {
+  if (hasRejectedChecklistDocs(card) || !hasReuploadedTaskDocs(card)) return null;
+  const count = card.taskDocs.reuploaded;
+
+  return (
+    <button
+      type="button"
+      className="card-api-checklist-rejected"
+      onClick={(e) => {
+        e.stopPropagation();
+        setSelectedCard(card);
+      }}
+      aria-label={`${count} re-uploaded document${count === 1 ? "" : "s"}: review required`}
+      title={`${count === 1 ? "A document was" : `${count} documents were`} re-uploaded and must be reviewed again.`}
+    >
+      <FiAlertTriangle size={12} aria-hidden />
+      <span className="card-api-checklist-rejected-text">
+        {count === 1 ? "Document re-uploaded" : `${count} documents re-uploaded`} · Review
+      </span>
+    </button>
+  );
+}
+
+ApiCardDocsReuploadedBadge.propTypes = {
+  card: PropTypes.shape({
+    id: PropTypes.string,
+    checklistDocRejected: PropTypes.arrayOf(PropTypes.object),
+    taskDocs: PropTypes.shape({ reuploaded: PropTypes.number }),
+  }).isRequired,
+  setSelectedCard: PropTypes.func.isRequired,
+};
+
+/**
+ * Rejected documents not yet re-uploaded. A rejected document that was re-uploaded is still counted in
+ * documents_rejected until it is reviewed again, so it is shown as re-uploaded instead.
+ */
+const getOpenRejectedCount = (docs) => Math.max(0, docs.rejected - (docs.reuploaded ?? 0));
+
+/** One-line status for the document line, most urgent first; re-uploaded wins over rejected. */
 function getTaskDocsStatus(docs) {
+  if (docs.reuploaded > 0) return { tone: "reuploaded", text: `${docs.reuploaded} re-uploaded` };
   if (docs.rejected > 0) return { tone: "rejected", text: `${docs.rejected} rejected` };
   if (docs.pending > 0) return { tone: "pending", text: `${docs.pending} to upload` };
   if (docs.awaiting > 0) return { tone: "awaiting", text: `${docs.awaiting} awaiting review` };
@@ -526,43 +570,79 @@ const TASK_DOC_STATUS_ICON = {
   verified: FiCheck,
   awaiting: FiClock,
   rejected: FiAlertTriangle,
+  reuploaded: FiRefreshCw,
   pending: FiFileText,
 };
 
 const pluralDocs = (n) => `${n} document${n === 1 ? "" : "s"}`;
 
-/**
- * Tooltip: a plain-language headline saying what the state means / what to do next, then a
- * breakdown (only when more than one state is present, so single-state cards stay one line).
- */
-function getTaskDocsTooltip(docs) {
-  const { total, verified, awaiting, rejected, pending } = docs;
-  let headline;
-  if (rejected > 0) {
-    headline = `${pluralDocs(rejected)} rejected — please re-upload.`;
-  } else if (pending > 0) {
-    headline =
-      pending === total
-        ? `No documents uploaded yet — ${pluralDocs(total)} required.`
-        : `${pending} of ${pluralDocs(total)} still to be uploaded.`;
-  } else if (awaiting > 0) {
-    headline =
-      awaiting === total
-        ? `All ${pluralDocs(total)} uploaded — waiting for verification.`
-        : `${awaiting} of ${pluralDocs(total)} waiting for verification.`;
-  } else {
-    headline = `All ${pluralDocs(total)} uploaded and verified.`;
+/** Plain-language "what happens next" sentence for the tooltip, most urgent state first. */
+function getTaskDocsNextStep(docs) {
+  const { total, awaiting, rejected, pending, reuploaded = 0 } = docs;
+  if (reuploaded > 0) {
+    return `${pluralDocs(reuploaded)} re-uploaded after rejection — review ${reuploaded === 1 ? "it" : "them"} again.`;
   }
-
-  const lines = [
-    verified > 0 && `✓  ${verified} verified`,
-    awaiting > 0 && `◷  ${awaiting} uploaded, awaiting verification`,
-    rejected > 0 && `⚠  ${rejected} rejected, re-upload needed`,
-    pending > 0 && `○  ${pending} not uploaded yet`,
-  ].filter(Boolean);
-
-  return lines.length > 1 ? `${headline}\n\n${lines.join("\n")}` : headline;
+  if (rejected > 0) return `${pluralDocs(rejected)} rejected — re-upload required.`;
+  if (pending > 0) {
+    return pending === total
+      ? `No documents uploaded yet — ${pluralDocs(total)} required.`
+      : `${pending} of ${pluralDocs(total)} still to be uploaded.`;
+  }
+  if (awaiting > 0) {
+    return awaiting === total
+      ? `All ${pluralDocs(total)} uploaded — waiting for verification.`
+      : `${awaiting} of ${pluralDocs(total)} waiting for verification.`;
+  }
+  return `All ${pluralDocs(total)} uploaded and verified.`;
 }
+
+/** Breakdown rows (only states with a count), each count belonging to exactly one state. */
+function getTaskDocsBreakdown(docs) {
+  return [
+    { key: "reuploaded", Icon: FiRefreshCw, label: "Re-uploaded, needs review", count: docs.reuploaded ?? 0 },
+    { key: "rejected", Icon: FiAlertTriangle, label: "Rejected, needs re-upload", count: getOpenRejectedCount(docs) },
+    { key: "pending", Icon: FiFileText, label: "Not uploaded yet", count: docs.pending },
+    { key: "awaiting", Icon: FiClock, label: "Awaiting verification", count: docs.awaiting },
+    { key: "verified", Icon: FiCheck, label: "Verified", count: docs.verified },
+  ].filter((row) => row.count > 0);
+}
+
+/** Tooltip body: title with the count label, next-step sentence, then a per-state breakdown. */
+function TaskDocsTooltipContent({ docs }) {
+  const rows = getTaskDocsBreakdown(docs);
+  return (
+    <div className="task-docs-tooltip">
+      <div className="task-docs-tooltip-title">Documents · {docs.label}</div>
+      <div className="task-docs-tooltip-next">{getTaskDocsNextStep(docs)}</div>
+      {rows.length > 1 ? (
+        <ul className="task-docs-tooltip-list">
+          {rows.map((row) => {
+            const RowIcon = row.Icon;
+            return (
+              <li key={row.key} className={`task-docs-tooltip-row task-docs-tooltip-row--${row.key}`}>
+                <RowIcon size={11} strokeWidth={2.5} aria-hidden />
+                <span className="task-docs-tooltip-row-label">{row.label}</span>
+                <span className="task-docs-tooltip-row-count">{row.count}</span>
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
+
+TaskDocsTooltipContent.propTypes = {
+  docs: PropTypes.shape({
+    label: PropTypes.string,
+    total: PropTypes.number,
+    verified: PropTypes.number,
+    awaiting: PropTypes.number,
+    rejected: PropTypes.number,
+    pending: PropTypes.number,
+    reuploaded: PropTypes.number,
+  }).isRequired,
+};
 
 /** Short status for the card line ("Verified" reads better than "All verified" next to "7/7 docs"). */
 const getTaskDocsLineText = (status) => (status.tone === "verified" ? "Verified" : status.text);
@@ -583,8 +663,7 @@ function ApiCardTaskDocs({ card }) {
     <div
       className={`card-api-docs-line card-api-docs-line--${status.tone}`}
       data-tooltip-id={tooltipId}
-      data-tooltip-content={getTaskDocsTooltip(docs)}
-      aria-label={`Documents ${docs.label}, ${lineText}`}
+      aria-label={`Documents ${docs.label}, ${lineText}. ${getTaskDocsNextStep(docs)}`}
     >
       <StatusIcon size={11} strokeWidth={2.5} className="card-api-docs-line-icon" aria-hidden />
       <span className="card-api-docs-line-text">
@@ -592,7 +671,9 @@ function ApiCardTaskDocs({ card }) {
         <span className="card-api-docs-line-sep" aria-hidden> · </span>
         <span className="card-api-docs-line-status">{lineText}</span>
       </span>
-      <Tooltip id={tooltipId} place="top" className="card-name-tooltip card-checklist-rejected-tooltip" />
+      <Tooltip id={tooltipId} place="top" className="task-docs-tooltip-wrap">
+        <TaskDocsTooltipContent docs={docs} />
+      </Tooltip>
     </div>
   );
 }
@@ -606,6 +687,7 @@ ApiCardTaskDocs.propTypes = {
       awaiting: PropTypes.number,
       rejected: PropTypes.number,
       pending: PropTypes.number,
+      reuploaded: PropTypes.number,
       label: PropTypes.string,
     }),
   }).isRequired,
@@ -963,6 +1045,7 @@ function ApiKanbanCardFull({
       </div>
 
       <ApiCardChecklistRejectedBadge card={card} setSelectedCard={setSelectedCard} />
+      <ApiCardDocsReuploadedBadge card={card} setSelectedCard={setSelectedCard} />
 
       <ApiCardCountIconsRow card={card} cardsById={cardsById} setSelectedCard={setSelectedCard} transportOnly={transportOnlyIcons} />
 
@@ -1078,7 +1161,10 @@ function CardItem({
     : undefined;
   /* Rejected checklist documents: the card pulses until they are re-uploaded. */
   const hasChecklistRejected = isApiCard && hasRejectedChecklistDocs(card);
-  const checklistRejectedClass = hasChecklistRejected ? "kanban-card--checklist-rejected" : "";
+  /* Re-uploaded task documents pulse the same way (operator-board style) until reviewed. */
+  const hasDocsReuploaded = isApiCard && hasReuploadedTaskDocs(card);
+  const checklistRejectedClass =
+    hasChecklistRejected || hasDocsReuploaded ? "kanban-card--checklist-rejected" : "";
   const canSelectForAction =
     (isDaBoardCard ||
       isLamprellUaePoReceivedColumn(workflowTitle, columnTitle) ||
