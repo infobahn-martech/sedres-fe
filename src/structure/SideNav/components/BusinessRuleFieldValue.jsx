@@ -284,7 +284,7 @@ function BusinessRuleFieldValue({
       />
     );
     return (
-      <div className="d-flex align-items-center gap-2">
+      <div className={`d-flex align-items-center gap-2${isBetween ? ' br-between-value' : ''}`}>
         {isBetween ? (
           <>
             {renderAmount(from, 'from', (next) => `${next}${BETWEEN_SEPARATOR}${to}`)}
@@ -297,7 +297,7 @@ function BusinessRuleFieldValue({
           onChange={(e) => onTimeUnitChange(e.target.value)}
           options={timeUnits.map((unit) => ({ value: String(unit.time_unit_id), label: unit.unit_label }))}
           placeholder="Unit"
-          className="br-value-select"
+          className="br-value-select br-time-unit-select"
           menuPortalTarget={document.body}
           menuPlacement="auto"
         />
@@ -308,7 +308,7 @@ function BusinessRuleFieldValue({
   if (operatorIsBetween(operator)) {
     const [from = '', to = ''] = String(value ?? '').split(BETWEEN_SEPARATOR);
     return (
-      <div className="d-flex align-items-center gap-2">
+      <div className="d-flex flex-column gap-2 br-between-value">
         <ValueControl
           details={details}
           options={options}

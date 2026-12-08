@@ -344,12 +344,65 @@
 
 .br-when-deadline-condition-row {
   display: grid;
-  grid-template-columns: 1fr 1.4fr 1fr;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: 8px;
 
-  .br-when-deadline-amount {
+  // Operator, amount and unit are one box style: same height, border and radius.
+  .br-when-deadline-select,
+  .business-rule-form-condition-input,
+  .br-value-select.cf-searchable-select .cf-multi-select-email-input {
+    box-sizing: border-box;
+    height: 44px;
+    border: 1px solid var(--border-primary);
+    border-radius: 10px;
+    font-size: 14px;
+  }
+
+  // The shared select adds its own shadow, which reads as a darker border.
+  .br-value-select.cf-searchable-select .cf-multi-select-email-input:not(:focus-within) {
+    box-shadow: none;
+  }
+
+  .br-when-deadline-select {
+    white-space: nowrap;
+  }
+
+  .business-rule-form-condition-input {
+    flex: 1;
     min-width: 0;
+  }
+
+  .br-value-select .cf-multi-select-selected-value,
+  .br-value-select .cf-searchable-select-input {
+    font-size: 14px;
+  }
+
+  // "is between" holds two values, which do not fit beside the operator: they take their own row.
+  .br-between-value {
+    grid-column: 1 / -1;
+    min-width: 0;
+
+    > span {
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+  }
+
+  // Stacked layout: the operator box is as wide as the date boxes under it.
+  &:has(.br-between-value) > :first-child {
+    grid-column: 1 / -1;
+  }
+
+  .MuiPickersOutlinedInput-root,
+  .MuiOutlinedInput-root {
+    height: 44px;
+    border-radius: 10px;
+  }
+
+  .MuiPickersOutlinedInput-root:not(.Mui-focused) .MuiPickersOutlinedInput-notchedOutline,
+  .MuiOutlinedInput-root:not(.Mui-focused) .MuiOutlinedInput-notchedOutline {
+    border-color: var(--border-primary);
   }
 }
 
