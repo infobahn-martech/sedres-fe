@@ -1,6 +1,6 @@
 import { Fragment } from "react";
 import PropTypes from "prop-types";
-import { FiClock, FiSave } from "react-icons/fi";
+import { FiClock } from "react-icons/fi";
 import DateTimePickerField from "@/pages/KanbanBoard/CardFormTabs/shared/components/DateTimePickerField";
 import { PopoverFileUploadField } from "./GroPopoverStageExtraFields";
 import { GRO_FIELD_SOURCE, isGroDateTimeFieldType, isGroFileFieldType } from "./groDynamicTaskFields";
@@ -128,7 +128,7 @@ GroPopoverTimeObjectField.propTypes = {
   disabled: PropTypes.bool,
 };
 
-/** Blue square button beside a field (clock or save) — saves just that field. */
+/** Blue clock button beside a date-time field — stamps "now" and saves just that field. */
 function FieldSaveButton({ icon, title, disabled, saving, onClick }) {
   return (
     <button
@@ -166,8 +166,6 @@ const ControlRow = ({ top = false, children }) => (
 
 ControlRow.propTypes = { top: PropTypes.bool, children: PropTypes.node };
 
-const hasText = (value) => String(value ?? "").trim() !== "";
-
 function GroTaskFieldInput({
   field,
   value,
@@ -183,19 +181,6 @@ function GroTaskFieldInput({
   const type = field.field_type;
   const placeholder = field.placeholder || `Enter ${field.label.toLowerCase()}`;
 
-  // Save icon beside every non-datetime field: saves the field's current value on its own.
-  // Without a save handler (none passed) no button is shown.
-  const saveButton = (canSave) =>
-    onSaveField ? (
-      <FieldSaveButton
-        icon={<FiSave size={16} />}
-        title={`Save ${field.label}`}
-        disabled={disabled || !canSave}
-        saving={saving}
-        onClick={() => onSaveField(field, value)}
-      />
-    ) : null;
-
   if (isGroFileFieldType(type)) {
     return (
       <PopoverFileUploadField
@@ -208,7 +193,6 @@ function GroTaskFieldInput({
         fileInputRefs={fileInputRefs}
         onFileChange={onChange}
         required={field.is_required}
-        action={saveButton(Boolean(value))}
       />
     );
   }
@@ -256,7 +240,6 @@ function GroTaskFieldInput({
             disabled={disabled}
             onChange={(e) => onChange(key, e.target.checked)}
           />
-          {saveButton(true)}
         </ControlRow>
       </FieldShell>
     );
@@ -278,7 +261,6 @@ function GroTaskFieldInput({
             styles={groDynSelectStyles(Boolean(error))}
             onChange={(opt) => onChange(key, opt?.value ?? "")}
           />
-          {saveButton(hasText(value))}
         </ControlRow>
       </FieldShell>
     );
@@ -296,7 +278,6 @@ function GroTaskFieldInput({
             disabled={disabled}
             onChange={(e) => onChange(key, e.target.value)}
           />
-          {saveButton(hasText(value))}
         </ControlRow>
       </FieldShell>
     );
@@ -314,7 +295,6 @@ function GroTaskFieldInput({
           disabled={disabled}
           onChange={(e) => onChange(key, e.target.value)}
         />
-        {saveButton(hasText(value))}
       </ControlRow>
     </FieldShell>
   );
