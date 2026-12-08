@@ -39,6 +39,7 @@ import {
   validateGroTaskFields,
   appendGroTaskFieldsToFormData,
   isGroDateTimeFieldType,
+  isGroSadadDocumentField,
 } from "./groDynamicTaskFields";
 import CrewImmigrationPanel from "./CrewImmigrationPanel";
 import GroTaskDocumentsPanel from "./GroTaskDocumentsPanel";
@@ -527,12 +528,9 @@ const GROCardView = forwardRef(function GROCardView(
         pickerParts: fieldValue,
         onDateTimeChange: handleTimeObjectChange(valueKey),
         error: timeObjectErrors?.[valueKey] ?? "",
-        // Capture-now icon is an Inward Clearance-only affordance (stage_id 8).
-        onCaptureNow:
-          groStageId === 8
-            ? () => captureTimeObjectNow(item, valueKey, handleTimeObjectChange(valueKey))
-            : undefined,
-        capturing: groStageId === 8 && capturingTimeObjectKey === valueKey,
+        // Capture-now (clock) icon: stamps "now" and saves just this time object, on every stage.
+        onCaptureNow: () => captureTimeObjectNow(item, valueKey, handleTimeObjectChange(valueKey)),
+        capturing: capturingTimeObjectKey === valueKey,
       };
     },
     [
@@ -541,7 +539,6 @@ const GROCardView = forwardRef(function GROCardView(
       handleTimeObjectChange,
       captureTimeObjectNow,
       capturingTimeObjectKey,
-      groStageId,
     ]
   );
 
@@ -747,11 +744,35 @@ const GROCardView = forwardRef(function GROCardView(
   const saveTaskField = useCallback(
     async (field, value) => {
       const key = field?.field_key;
-      if (!key || isSavingArrivalDocument) return;
+      if (!key || isSavingArrivalDocument || capturingTimeObjectKey != null) return;
       if (callId == null || callId === "" || !taskId) {
         notify("Call id or task id is missing.", "error");
         return;
       }
+
+      // SADAD save icon: the backend reads the document (sadad/read_document) and stores what it
+      // extracts; re-fetch get_call_detail_by_id afterwards to bind the updated values.
+      if (isGroSadadDocumentField(field)) {
+        if (!(value instanceof File)) {
+          notify(`Choose a ${field.label || "SADAD"} file before saving.`, "warn");
+          return;
+        }
+        const sadadFormData = new FormData();
+        sadadFormData.append("file", value);
+        sadadFormData.append("call_id", String(callId));
+        setCapturingTimeObjectKey(key);
+        try {
+          await groService.readSadadDocument(sadadFormData);
+          await refreshTaskDetails();
+          notify(`${String(field.label ?? "").trim() || "SADAD"} saved.`, "success");
+        } catch (err) {
+          notify(groApiErrorMessage(err, "Failed to read SADAD document."), "error");
+        } finally {
+          setCapturingTimeObjectKey(null);
+        }
+        return;
+      }
+
       const formData = new FormData();
       formData.append("call_id", String(callId));
       formData.append("task_id", String(taskId));
@@ -773,7 +794,15 @@ const GROCardView = forwardRef(function GROCardView(
         setCapturingTimeObjectKey(null);
       }
     },
-    [callId, taskId, saveArrivalDocument, refreshTaskDetails, isSavingArrivalDocument, handleTaskFieldChange]
+    [
+      callId,
+      taskId,
+      saveArrivalDocument,
+      refreshTaskDetails,
+      isSavingArrivalDocument,
+      capturingTimeObjectKey,
+      handleTaskFieldChange,
+    ]
   );
 
   const inwardTimeObjectFieldsByKey = useMemo(

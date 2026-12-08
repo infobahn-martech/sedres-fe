@@ -6592,6 +6592,24 @@ $gro-supervisor-control-border: #d0d5dd;
   min-height: var(--gro-dyn-control-h) !important;
 }
 
+/* Date pickers: the root already has the 1px popover border, so hide MUI's own outline
+   (it doubled the border) and mirror the text inputs' focus / error states on the root. */
+.gro-inward-popover .gro-dynamic-popover-grid .cf-datetime-picker .cf-datetime-input-field .MuiPickersOutlinedInput-notchedOutline,
+.gro-inward-popover .gro-dynamic-popover-grid .cf-datetime-picker .cf-datetime-input-field .MuiOutlinedInput-notchedOutline {
+  border: none !important;
+}
+
+.gro-inward-popover .gro-dynamic-popover-grid .cf-datetime-picker .cf-datetime-input-field .MuiPickersInputBase-root.Mui-focused,
+.gro-inward-popover .gro-dynamic-popover-grid .cf-datetime-picker .cf-datetime-input-field .MuiInputBase-root.Mui-focused {
+  border-color: #2563eb !important;
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.12);
+}
+
+.gro-inward-popover .gro-dynamic-popover-grid .gro-inward-popover-field--error .cf-datetime-picker .cf-datetime-input-field .MuiPickersInputBase-root,
+.gro-inward-popover .gro-dynamic-popover-grid .gro-inward-popover-field--error .cf-datetime-picker .cf-datetime-input-field .MuiInputBase-root {
+  border-color: #fca5a5 !important;
+}
+
 /* CommonSelect adds Bootstrap `p-1`; drop it so the dropdown lines up with other controls. */
 .gro-dynamic-popover-grid .gro-dyn-select.react-select-container {
   padding: 0 !important;
@@ -6626,12 +6644,20 @@ $gro-supervisor-control-border: #d0d5dd;
   grid-template-columns: repeat(var(--gro-dyn-cols, 4), minmax(0, 1fr));
 }
 
-.gro-dynamic-popover-grid--positioned > .gro-dynamic-popover-cell {
-  grid-row: var(--gro-dyn-row);
+.gro-dynamic-popover-grid--positioned > .gro-dynamic-popover-column {
   grid-column: var(--gro-dyn-col);
   display: flex;
   flex-direction: column;
+  gap: 12px;
   min-width: 0;
+  min-height: 0;
+}
+
+.gro-dynamic-popover-column > .gro-dynamic-popover-cell {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex-shrink: 0;
 }
 
 .gro-dynamic-popover-cell > .gro-inward-popover-field {
@@ -6640,14 +6666,64 @@ $gro-supervisor-control-border: #d0d5dd;
   gap: 8px;
 }
 
+/* Task fields page: each column scrolls on its own with a thin, light scrollbar. */
+.gro-inward-popover.gro-inward-popover--page > .gro-inward-popover-body:has(.gro-dynamic-popover-grid--positioned) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.gro-inward-popover--page .gro-dynamic-popover-grid.gro-dynamic-popover-grid--positioned {
+  flex: 1 1 auto;
+  min-height: 0;
+  grid-template-rows: minmax(0, 1fr);
+  align-items: stretch;
+}
+
+.gro-inward-popover--page .gro-dynamic-popover-grid--positioned > .gro-dynamic-popover-column {
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 2px 6px 2px 2px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.45) transparent;
+
+  &::-webkit-scrollbar {
+    width: 5px;
+  }
+
+  &::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.45);
+    border-radius: 999px;
+  }
+
+  &::-webkit-scrollbar-thumb:hover {
+    background: rgba(100, 116, 139, 0.6);
+  }
+}
+
 @media (max-width: 900px) {
   .gro-dynamic-popover-grid.gro-dynamic-popover-grid--positioned {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .gro-dynamic-popover-grid--positioned > .gro-dynamic-popover-cell {
-    grid-row: auto;
-    grid-column: auto;
+  /* Narrow screens: drop the column containers; fields flow column by column, body scrolls. */
+  .gro-dynamic-popover-grid--positioned > .gro-dynamic-popover-column,
+  .gro-inward-popover--page .gro-dynamic-popover-grid--positioned > .gro-dynamic-popover-column {
+    display: contents;
+  }
+
+  .gro-inward-popover.gro-inward-popover--page > .gro-inward-popover-body:has(.gro-dynamic-popover-grid--positioned) {
+    display: block;
+    overflow-y: auto;
+  }
+
+  .gro-inward-popover--page .gro-dynamic-popover-grid.gro-dynamic-popover-grid--positioned {
+    grid-template-rows: none;
+    align-items: start;
   }
 }
 

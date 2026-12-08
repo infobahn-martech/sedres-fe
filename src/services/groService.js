@@ -40,6 +40,12 @@ export const saveArrivalDocument = (formData) =>
     headers: { "Content-Type": "multipart/form-data" },
   });
 
+/** POST sadad/read_document — reads an uploaded SADAD document ({ file, call_id }) */
+export const readSadadDocument = (formData) =>
+  Gateway.post("sadad/read_document", formData, {
+    headers: { "Content-Type": "multipart/form-data" },
+  });
+
 export const getPassRequests = (callId) =>
   Gateway.get(`crew_pass/get_pass_requests/${encodeURIComponent(String(callId))}`);
 
@@ -85,6 +91,7 @@ const groService = {
   verifyGroDocs,
   getTemplatesByPort,
   saveArrivalDocument,
+  readSadadDocument,
   getPassRequests,
   uploadZawilPass,
   uploadZawilPassAi,

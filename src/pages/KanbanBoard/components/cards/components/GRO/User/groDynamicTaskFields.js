@@ -25,6 +25,15 @@ export const isGroFileFieldType = (type) => FILE_FIELD_TYPES.has(normalizeGroFie
 
 export const isGroDateTimeFieldType = (type) => DATETIME_FIELD_TYPES.has(normalizeGroFieldType(type));
 
+/**
+ * The MWP "SADAD" file field (exact match — not "MWP Subscription SADAD"): its save icon posts to
+ * sadad/read_document instead of arrival/save_arrival_document.
+ */
+export const isGroSadadDocumentField = (field) =>
+  isGroFileFieldType(field?.field_type) &&
+  (String(field?.field_key ?? "").trim().toLowerCase() === "sadad_doc" ||
+    String(field?.label ?? "").trim().toLowerCase() === "sadad");
+
 const isRequiredFlag = (value) => value === true || String(value ?? "0").trim() === "1";
 
 const trimText = (value) => String(value ?? "").trim();

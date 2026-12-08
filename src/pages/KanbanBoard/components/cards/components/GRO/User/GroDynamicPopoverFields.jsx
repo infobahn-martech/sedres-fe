@@ -410,7 +410,12 @@ function GroDynamicPopoverFields({
   const fieldOrder = Array.isArray(order) ? order : [];
   const isStacked = fieldOrder.length <= 2;
   const isPositioned = !isStacked && fieldOrder.every((entry) => entry.row && entry.col);
-  const columnCount = isPositioned ? Math.max(...fieldOrder.map((entry) => entry.col)) : 0;
+  // At least 3 grid columns, so a 2-column layout (e.g. Applying MWP) keeps the same field
+  // width as a 3-column one (e.g. Inward Clearance) and leaves the extra column blank.
+  const MIN_POSITIONED_COLUMNS = 3;
+  const columnCount = isPositioned
+    ? Math.max(MIN_POSITIONED_COLUMNS, ...fieldOrder.map((entry) => entry.col))
+    : 0;
   const gridClassName = [
     "gro-dynamic-popover-grid",
     isStacked ? "gro-dynamic-popover-grid--stacked" : "",
@@ -432,24 +437,37 @@ function GroDynamicPopoverFields({
   };
   const renderField = (entry) => <GroDynamicField entry={entry} {...fieldProps} />;
 
-  return (
-    <div
-      className={gridClassName}
-      style={isPositioned ? { "--gro-dyn-cols": columnCount } : undefined}
-    >
-      {fieldOrder.map((entry) =>
-        isPositioned ? (
-          <div
-            key={groDynamicEntryKey(entry)}
-            className="gro-dynamic-popover-cell"
-            style={{ "--gro-dyn-row": entry.row, "--gro-dyn-col": entry.col }}
-          >
-            {renderField(entry)}
+  if (isPositioned) {
+    // One container per `col_no` (fields sorted by `row_no`), so each column scrolls on its own.
+    const columns = new Map();
+    fieldOrder.forEach((entry) => {
+      if (!columns.has(entry.col)) columns.set(entry.col, []);
+      columns.get(entry.col).push(entry);
+    });
+    const sortedColumns = [...columns.entries()].sort(([a], [b]) => a - b);
+
+    return (
+      <div className={gridClassName} style={{ "--gro-dyn-cols": columnCount }}>
+        {sortedColumns.map(([col, entries]) => (
+          <div key={col} className="gro-dynamic-popover-column" style={{ "--gro-dyn-col": col }}>
+            {[...entries]
+              .sort((a, b) => a.row - b.row)
+              .map((entry) => (
+                <div key={groDynamicEntryKey(entry)} className="gro-dynamic-popover-cell">
+                  {renderField(entry)}
+                </div>
+              ))}
           </div>
-        ) : (
-          <Fragment key={groDynamicEntryKey(entry)}>{renderField(entry)}</Fragment>
-        )
-      )}
+        ))}
+      </div>
+    );
+  }
+
+  return (
+    <div className={gridClassName}>
+      {fieldOrder.map((entry) => (
+        <Fragment key={groDynamicEntryKey(entry)}>{renderField(entry)}</Fragment>
+      ))}
     </div>
   );
 }
