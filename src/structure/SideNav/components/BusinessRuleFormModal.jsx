@@ -5202,7 +5202,8 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
 
   const logsRangeParams = {
     from: logsFromDate ? [logsFromDate, logsFromTime].filter(Boolean).join(' ') : undefined,
-    to: logsToDate ? [logsToDate, logsToTime].filter(Boolean).join(' ') : undefined,
+    // :59 keeps runs inside the selected To minute; the backend reads HH:mm as HH:mm:00.
+    to: logsToDate ? [logsToDate, logsToTime && `${logsToTime}:59`].filter(Boolean).join(' ') : undefined,
   };
 
   useEffect(() => {
