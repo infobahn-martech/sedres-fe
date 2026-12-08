@@ -89,6 +89,7 @@ import {
   parseGroUsersByRoleResponse,
   resolveGroRequestedOperatorDisplay,
   buildGroCallTimeFacts,
+  formatGroDateTimeDisplay,
   resolveGroAssignedUserIdFromDetail,
   resolveGroAssignedUserDisplayName,
   getGroDocumentVerifyStatus,
@@ -363,10 +364,22 @@ const GROCardView = forwardRef(function GROCardView(
   // ETA / ATA / ETD… from the call's own time objects, shown in the header.
   // ETA is only relevant to Vessel Inward Registration and Crew Immigration; other task cards hide it.
   const showEtaFact = isVesselInwardRegistrationStage || isCrewImmigrationStage;
+  // Inward Clearance shows the call's ECCI (Expected Commencement of Custom Inspection) instead of ATA.
+  const isInwardClearanceStage = String(taskPanelTitle ?? "").trim().toLowerCase() === "inward clearance";
   const callTimeFacts = useMemo(() => {
     const facts = buildGroCallTimeFacts(callDetail?.time_objects);
-    return showEtaFact ? facts : facts.filter((fact) => String(fact.label).trim().toUpperCase() !== "ETA");
-  }, [callDetail, showEtaFact]);
+    const visible = showEtaFact ? facts : facts.filter((fact) => String(fact.label).trim().toUpperCase() !== "ETA");
+    if (!isInwardClearanceStage) return visible;
+    const ecciFact = {
+      label: "Expected Commencement of Custom Inspection",
+      title: "Expected Commencement of Custom Inspection",
+      value: formatGroDateTimeDisplay(callDetail?.ecci),
+      icon: "time",
+    };
+    const ataIndex = visible.findIndex((fact) => String(fact.label).trim().toUpperCase() === "ATA");
+    if (ataIndex === -1) return [...visible, ecciFact];
+    return visible.map((fact, index) => (index === ataIndex ? ecciFact : fact));
+  }, [callDetail, showEtaFact, isInwardClearanceStage]);
   const assignedUserReadOnlySummary = resolveGroAssignedUserDisplayName(
     callDetail,
     assignedUserId || resolveGroAssignedUserIdFromDetail(callDetail),
