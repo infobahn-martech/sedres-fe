@@ -189,10 +189,19 @@ function GroTaskFieldInput({
         file={value}
         existingFile={existingFile}
         error={error}
-        disabled={disabled}
+        disabled={disabled || saving}
         fileInputRefs={fileInputRefs}
         onFileChange={onChange}
         required={field.is_required}
+        action={
+          saving ? (
+            <span
+              className="spinner-border spinner-border-sm gro-inward-time-capture-spinner"
+              role="status"
+              aria-label={`Reading ${field.label}`}
+            />
+          ) : null
+        }
       />
     );
   }

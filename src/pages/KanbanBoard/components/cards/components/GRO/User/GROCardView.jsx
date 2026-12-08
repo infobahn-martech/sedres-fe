@@ -751,8 +751,74 @@ const GROCardView = forwardRef(function GROCardView(
   }, []);
 
   /**
-   * Clock / save icon next to a task field: saves just that field (its value, or "now" from the
-   * clock) via arrival/save_arrival_document, like the time-object clock does.
+   * SADAD / MWP Subscription SADAD / Marine Work Permit: on file choose, the backend reads the
+   * document (sadad/read_*) and stores what it extracts; then get_call_detail_by_id is re-fetched
+   * and the extracted values are bound into the form (non-blank saved values overwrite the inputs,
+   * other in-progress edits are kept).
+   */
+  const readTaskDocument = useCallback(
+    async (field, file) => {
+      const key = field?.field_key;
+      const readEndpoint = resolveGroReadDocumentEndpoint(field);
+      if (!key || !readEndpoint || !(file instanceof File)) return;
+      if (callId == null || callId === "" || !taskId) {
+        notify("Call id or task id is missing.", "error");
+        return;
+      }
+      const label = String(field.label ?? "").trim() || "Document";
+      const readFormData = new FormData();
+      readFormData.append("file", file);
+      readFormData.append("call_id", String(callId));
+      setCapturingTimeObjectKey(key);
+      try {
+        await groService.readMwpDocument(readEndpoint, readFormData);
+        const freshDetails = await refreshTaskDetails();
+        if (freshDetails) {
+          const saved = getSavedInwardFieldsSnapshot(freshDetails);
+          const isFilled = (value) =>
+            value != null &&
+            value !== "" &&
+            !(typeof value === "object" && !(value instanceof File) && !value.date);
+          setTaskFieldValues((prev) => {
+            const next = { ...prev };
+            Object.entries(saved.taskFieldValues).forEach(([fieldKey, value]) => {
+              if (isFilled(value)) next[fieldKey] = value;
+            });
+            return next;
+          });
+          setTaskFieldExistingFiles(saved.taskFieldExistingFiles);
+          setTimeObjectValues((prev) => {
+            const next = { ...prev };
+            Object.entries(saved.timeObjectValues).forEach(([fieldKey, value]) => {
+              if (isFilled(value)) next[fieldKey] = value;
+            });
+            return next;
+          });
+        }
+        notify(`${label} read successfully.`, "success");
+      } catch (err) {
+        notify(groApiErrorMessage(err, `Failed to read ${label}.`), "error");
+      } finally {
+        setCapturingTimeObjectKey(null);
+      }
+    },
+    [callId, taskId, refreshTaskDetails, getSavedInwardFieldsSnapshot]
+  );
+
+  /** Task-field change; a chosen SADAD / MWP document is also read straight away. */
+  const handleDynamicTaskFieldChange = useCallback(
+    (fieldKey, value) => {
+      handleTaskFieldChange(fieldKey, value);
+      if (!(value instanceof File)) return;
+      const field = taskFields.find((item) => item?.field_key === fieldKey);
+      if (field && resolveGroReadDocumentEndpoint(field)) readTaskDocument(field, value);
+    },
+    [handleTaskFieldChange, taskFields, readTaskDocument]
+  );
+
+  /**
+   * Clock icon next to a date-time task field: saves just that field ("now") via
+   * arrival/save_arrival_document, like the time-object clock does.
    */
   const saveTaskField = useCallback(
     async (field, value) => {
@@ -760,32 +826,6 @@ const GROCardView = forwardRef(function GROCardView(
       if (!key || isSavingArrivalDocument || capturingTimeObjectKey != null) return;
       if (callId == null || callId === "" || !taskId) {
         notify("Call id or task id is missing.", "error");
-        return;
-      }
-
-      // SADAD / MWP Subscription SADAD / Marine Work Permit save icon: the backend reads the
-      // document (sadad/read_*) and stores what it extracts; re-fetch get_call_detail_by_id
-      // afterwards to bind the updated values.
-      const readEndpoint = resolveGroReadDocumentEndpoint(field);
-      if (readEndpoint) {
-        const label = String(field.label ?? "").trim() || "Document";
-        if (!(value instanceof File)) {
-          notify(`Choose a ${label} file before saving.`, "warn");
-          return;
-        }
-        const readFormData = new FormData();
-        readFormData.append("file", value);
-        readFormData.append("call_id", String(callId));
-        setCapturingTimeObjectKey(key);
-        try {
-          await groService.readMwpDocument(readEndpoint, readFormData);
-          await refreshTaskDetails();
-          notify(`${label} saved.`, "success");
-        } catch (err) {
-          notify(groApiErrorMessage(err, `Failed to read ${label}.`), "error");
-        } finally {
-          setCapturingTimeObjectKey(null);
-        }
         return;
       }
 
@@ -838,7 +878,7 @@ const GROCardView = forwardRef(function GROCardView(
       values={taskFieldValues}
       errors={taskFieldErrors}
       existingFiles={taskFieldExistingFiles}
-      onChange={handleTaskFieldChange}
+      onChange={handleDynamicTaskFieldChange}
       fileInputRefs={extraStageFileInputRefs}
       onSaveTaskField={saveTaskField}
       savingKey={capturingTimeObjectKey}
@@ -2299,7 +2339,7 @@ const GROCardView = forwardRef(function GROCardView(
         values={taskFieldValues}
         errors={taskFieldErrors}
         existingFiles={taskFieldExistingFiles}
-        onChange={handleTaskFieldChange}
+        onChange={handleDynamicTaskFieldChange}
         fileInputRefs={extraStageFileInputRefs}
         onSaveTaskField={saveTaskField}
         savingKey={capturingTimeObjectKey}
