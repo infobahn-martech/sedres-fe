@@ -6668,16 +6668,34 @@ $gro-supervisor-control-border: #d0d5dd;
   box-shadow: none;
 }
 
-/* Show every field: the page takes its full height (no inner scroll) and the panel /
-   section grow with it instead of shrinking to the card; the card body scrolls if needed. */
-.gro-card-view .gro-document-section:has(.gro-inward-popover--page),
+/* The page fills the panel (the card itself never scrolls): the fields area takes the
+   remaining height and scrolls only on short screens; Cancel / Submit stay visible. */
 .gro-card-view .gro-crew-imm-panel:has(.gro-inward-popover--page) {
-  flex: 0 0 auto;
   min-height: 0;
 }
 
+.gro-inward-popover.gro-inward-popover--page {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.gro-inward-popover.gro-inward-popover--page > .gro-inward-popover-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 14px 20px 12px;
+}
+
+.gro-inward-popover--page .gro-dynamic-popover-grid {
+  row-gap: 12px;
+}
+
 .gro-inward-popover.gro-inward-popover--page > .gro-inward-popover-footer {
-  padding: 10px 16px;
+  flex-shrink: 0;
+  padding: 8px 16px;
 }
 
 /* Field + its save button on one row; textareas keep the button at their top. */
