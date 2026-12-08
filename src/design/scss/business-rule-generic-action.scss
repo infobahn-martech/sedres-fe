@@ -15,6 +15,9 @@
 // Dropdown values (New batch every, Type, ...) drawn with the shared select: same border,
 // radius and padding as the text inputs next to them.
 .br-value-select.cf-searchable-select {
+  // Same shrink as the time unit below, in any side-by-side row (is between, value + OR/delete).
+  min-width: 120px;
+
   .cf-multi-select-email-input {
     padding: 8px 12px;
     min-height: auto;
@@ -32,6 +35,13 @@
   .cf-searchable-select-input {
     font-size: 13px;
   }
+}
+
+// Time unit (Days, Hours, ...): fixed width, because the open search box would otherwise shrink
+// the select and the portalled menu copies that width.
+.br-value-select.br-time-unit-select.cf-searchable-select {
+  flex: 0 0 120px;
+  width: 120px;
 }
 
 // Field cards of the THEN column (Add stickers, Set blocker, ...): one label size, one dropdown
