@@ -796,14 +796,16 @@ const SalesOrderList = ({
   // The Operator board is not a DA board (isDaContext is false there), so the Subsea 7 Approval Requested and
   // Approval Received flows open the header button and its modals on their own, for any user, like their Action column.
   const isOperatorSrtFlow = isOperatorSrtApprovalFlow || isOperatorSrtReceivedFlow;
-  // BGP and Lamprell Saudi swimlanes share the same SO approval and approved SO upload.
+  // BGP, Lamprell Saudi and POSH Saudi swimlanes share the same SO approval and approved SO upload.
   const isOperatorSoSwimlane =
-    isBgpSwimlane({ title: card?.swimlaneTitle }) || isLamprellSaudiSwimlane({ title: card?.swimlaneTitle });
-  // Operator board: a BGP, Lamprell Saudi or POSH Saudi swimlane card on "Approval Requested" uses the standard SO
+    isBgpSwimlane({ title: card?.swimlaneTitle }) ||
+    isLamprellSaudiSwimlane({ title: card?.swimlaneTitle }) ||
+    isPoshSaudiSwimlane({ title: card?.swimlaneTitle });
+  // Operator board: a card of those swimlanes on "Approval Requested" uses the standard SO
   // approval flow (Send For SO approval email, then Approved / Rejected). It stays on the column with the Awaiting
   // approval sticker after the send and the backend moves it on once the approval is recorded.
   const isOperatorSoApprovalFlow =
-    (isOperatorSoSwimlane || isPoshSaudiSwimlane({ title: card?.swimlaneTitle })) &&
+    isOperatorSoSwimlane &&
     Array.isArray(stepLabels) &&
     currentStep != null &&
     isApprovalRequestedColumnTitle(stepLabels[currentStep - 1]);
@@ -811,7 +813,7 @@ const SalesOrderList = ({
   const isAtSentToDaColumn =
     Array.isArray(stepLabels) && currentStep != null && isSentToDaColumnTitle(stepLabels[currentStep - 1]);
   const isSrtApprovalContext = isDaVerifyContext || isOperatorApprovalFlow;
-  // Operator board: a BGP or Lamprell Saudi swimlane card on "Approval Received" takes the signed SO the client sent and,
+  // Operator board: a card of those swimlanes on "Approval Received" takes the signed SO the client sent and,
   // optionally, the client's approval email (da/da_upload_so_approval_proof); the backend then moves the
   // card on to "Sent to DA".
   const isOperatorSoReceivedFlow =
