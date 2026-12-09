@@ -40,9 +40,12 @@ const usePoReviewStore = create((set, get) => ({
   /** The McDermott workflow the review is for, sent to da/po_review. */
   selectedPoReviewWorkflowId: null,
   isPoReviewLoading: false,
+  /** False when the review is built from the upload response alone (no da/po_review refresh). */
+  shouldRefreshPoReview: true,
 
-  openPoReviewModal: (cards, { notPlacedFiles = [], workflowId = null } = {}) =>
+  openPoReviewModal: (cards, { notPlacedFiles = [], workflowId = null, refreshReview = true } = {}) =>
     set({
+      shouldRefreshPoReview: refreshReview,
       showPoReviewModal: true,
       selectedPoReviewCards: Array.isArray(cards) ? cards : [],
       selectedPoReviewNotPlacedFiles: Array.isArray(notPlacedFiles) ? notPlacedFiles : [],
@@ -56,11 +59,12 @@ const usePoReviewStore = create((set, get) => ({
       selectedPoReviewNotPlacedFiles: [],
       selectedPoReviewWorkflowId: null,
       isPoReviewLoading: false,
+      shouldRefreshPoReview: true,
     }),
 
   /** Resolves to an error message when a review page could not be loaded, otherwise null. */
   fetchPoReview: async () => {
-    if (!get().selectedPoReviewCards.length) return null;
+    if (!get().selectedPoReviewCards.length || !get().shouldRefreshPoReview) return null;
     const workflowId = get().selectedPoReviewWorkflowId;
     /* The upload only returns the ticked cards, so the review is limited to them too. */
     const cardIds = get().selectedPoReviewCards.map((card) => card.card_id).join(",");

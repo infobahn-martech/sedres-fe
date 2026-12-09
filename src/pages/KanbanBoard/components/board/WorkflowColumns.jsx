@@ -28,12 +28,13 @@ import useServiceSheetStore from "@/store/serviceSheetStore";
 import useFinalInvoiceStore from "@/store/finalInvoiceStore";
 import useZamilMarinePoRequestStore from "@/store/zamilMarinePoRequestStore";
 import useZamilMarinePoUploadStore from "@/store/zamilMarinePoUploadStore";
+import usePoshSaudiPoRequestStore from "@/store/poshSaudiPoRequestStore";
 import useLamprellUaePoApprovalStore from "@/store/lamprellUaePoApprovalStore";
 import useAlertReducer from "@/store/AlertReducer";
 import { useHiddenLaneIds } from "@/store/kanbanLaneVisibilityStore";
 import usePermissions from "@/shared/hooks/usePermissions";
 import { PERMISSION_MODULES } from "@/shared/constants/permissions";
-import { isApprovalReceivedColumnTitle, isApprovalRequestedColumnTitle, isLntSwimlane, isSubseaSwimlane, isBgpSwimlane, isLamprellSaudiSwimlane, isBgpReadyToSubmit, isAwaitingProofCard, isMcDermottWorkflow, isZamilWorkflow, isSubseaWorkflow, isColumnBeforeArchive, isLamprellUaePoReceivedColumn, isLntWorkflow, isLntReceivedFromOps, isLntSubmittedToDa, isLntInvoiceIssued, isLntReadyToSubmit, isDaSupervisorWorkflow, isMultiCardDispatchProofColumn, isUploadedToPortalColumnTitle, isDaDefaultWorkflow, isLamprellAlgihazWorkflowTitle, isDaLaneBatchSwimlane } from "../../utils/columnTitles";
+import { isApprovalReceivedColumnTitle, isApprovalRequestedColumnTitle, isLntSwimlane, isSubseaSwimlane, isBgpSwimlane, isLamprellSaudiSwimlane, isPoshSaudiSwimlane, isPoPendingColumnTitle, isBgpReadyToSubmit, isAwaitingProofCard, isMcDermottWorkflow, isZamilWorkflow, isSubseaWorkflow, isColumnBeforeArchive, isLamprellUaePoReceivedColumn, isLntWorkflow, isLntReceivedFromOps, isLntSubmittedToDa, isLntInvoiceIssued, isLntReadyToSubmit, isDaSupervisorWorkflow, isMultiCardDispatchProofColumn, isUploadedToPortalColumnTitle, isDaDefaultWorkflow, isLamprellAlgihazWorkflowTitle, isDaLaneBatchSwimlane } from "../../utils/columnTitles";
 import { needsExportApprovalCheck } from "../../utils/cardHelpers";
 import useAllSoItemsVerified from "../../hooks/useAllSoItemsVerified";
 import { sanitizeSwimlaneColorCode } from "../../../EditWorkflows/workflow.utils";
@@ -246,6 +247,7 @@ const INVOICE_ACTION_BUTTONS = {
   uploadDispatchProof: { label: "Upload Dispatch Proof", icon: <FiUpload size={16} aria-hidden /> },
   moveCards: { label: "Move the Cards", icon: <FiArrowRight size={16} aria-hidden /> },
   requestPo: { label: "Request PO", icon: <FiSend size={16} aria-hidden /> },
+  requestPoshSaudiPo: { label: "Request PO", icon: <FiSend size={16} aria-hidden /> },
   requestZamilMarinePo: { label: "Send for PO Request", icon: <FiSend size={16} aria-hidden /> },
   requestLamprellUaePo: { label: "Request for PO", icon: <FiSend size={16} aria-hidden /> },
   uploadZamilMarinePo: { label: "Upload PO", icon: <FiUploadCloud size={16} aria-hidden /> },
@@ -544,6 +546,13 @@ export default function WorkflowColumns({
     if (!ok) useAlertReducer.getState().error(message);
   };
 
+  const openPoshSaudiPoRequestModal = usePoshSaudiPoRequestStore((state) => state.openPoRequestEmailModal);
+
+  const handlePoshSaudiPoRequest = async (cards) => {
+    const { ok, message } = await openPoshSaudiPoRequestModal(cards);
+    if (!ok) useAlertReducer.getState().error(message);
+  };
+
   const batchLaneCardsByColumn = useMemo(() => {
     if (!isBatchCreateWorkflow(workflow)) return null;
     const laneId = swimlaneOrder[0];
@@ -715,6 +724,9 @@ export default function WorkflowColumns({
               /* DA Supervisor "Invoice Issued": "Download portal files" counts only the L&T swimlane's ticks too. */
               const isLntDownloadColumn =
                 !isGrouped && isDaSupervisorWorkflow(workflow?.title) && isLntInvoiceIssued(workflow?.title, firstColumn?.title);
+              /* DA Supervisor "PO Pending": the POSH Saudi swimlane's ticked cards take the bulk "Upload POs". */
+              const isPoshSaudiPoColumn =
+                !isGrouped && isDaSupervisorWorkflow(workflow?.title) && isPoPendingColumnTitle(firstColumn?.title);
               /* The same columns' Subsea 7 swimlane has its own actions (Subsea 7 DA): "Received from Ops" uploads
                  the SAP invoices through its own review, "Invoice Issued" sends the final invoice for one card. */
               const subseaLaneIds =
@@ -775,18 +787,37 @@ export default function WorkflowColumns({
                 }))
                 .filter((lane) => lane.cards.length > 0);
               const lamprellSaudiTickedCards = lamprellSaudiTickedLanes.flatMap((lane) => lane.cards);
+              /* So does the POSH Saudi swimlane; its "Invoice Issued" requests the PO for one card. */
+              const poshSaudiTickedLanes = (isLntUploadColumn || isLntDownloadColumn || isPoshSaudiPoColumn ? swimlaneOrder : [])
+                .filter((laneId) => isPoshSaudiSwimlane(workflow.swimlanes?.[laneId]))
+                .map((laneId) => ({
+                  laneId,
+                  cards: getSwimlaneColumnCards(workflow, laneId, group.colKeys[0]).filter((card) =>
+                    selectedActionCardIds?.includes(card.id)
+                  ),
+                }))
+                .filter((lane) => lane.cards.length > 0);
+              const poshSaudiTickedCards = poshSaudiTickedLanes.flatMap((lane) => lane.cards);
               /* Ticked L&T cards keep the L&T upload; otherwise the ticked Subsea 7 cards take it, then the BGP ones, then
-                 Lamprell Saudi's. */
+                 Lamprell Saudi's, then POSH Saudi's. */
               const isSubseaLaneAction = lntTickedCards.length === 0 && subseaTickedCards.length > 0;
               const isSubseaUpload = isSubseaLaneAction && isLntUploadColumn;
               const isBgpUpload = lntTickedCards.length === 0 && subseaTickedCards.length === 0 && bgpTickedCards.length > 0;
               const isLamprellSaudiUpload =
                 lntTickedCards.length === 0 && subseaTickedCards.length === 0 && bgpTickedCards.length === 0 &&
                 lamprellSaudiTickedCards.length > 0;
-              const invoiceCards = isLamprellSaudiUpload
+              const isPoshSaudiLaneAction =
+                lntTickedCards.length === 0 && subseaTickedCards.length === 0 && bgpTickedCards.length === 0 &&
+                lamprellSaudiTickedCards.length === 0 && poshSaudiTickedCards.length > 0;
+              const isPoshSaudiUpload = isPoshSaudiLaneAction && isLntUploadColumn;
+              const invoiceCards = isPoshSaudiLaneAction
+                ? poshSaudiTickedCards
+                : isLamprellSaudiUpload
                 ? lamprellSaudiTickedCards
                 : isBgpUpload ? bgpTickedCards : isSubseaLaneAction ? subseaTickedCards : lntTickedCards;
               if (isSubseaLaneAction && isLntDownloadColumn) invoiceAction = "sendInvoice";
+              if (isPoshSaudiLaneAction && isLntDownloadColumn) invoiceAction = "requestPoshSaudiPo";
+              if (isPoshSaudiLaneAction && isPoshSaudiPoColumn) invoiceAction = "uploadPos";
               /* "Consolidated": ticked cards whose submission documents are not created yet get "Create
                  Submission Documents"; creating them opens the Final Submission Email. Ticked cards that
                  already have a submission get "Send For Final Submission", which reopens that email: it is
@@ -823,6 +854,7 @@ export default function WorkflowColumns({
               const hasInvoiceButton =
                 (invoiceAction === "sendInvoice" && !isZamilCrewColumn) ||
                 invoiceAction === "requestPo" ||
+                invoiceAction === "requestPoshSaudiPo" ||
                 invoiceAction === "checkInvoice" ||
                 invoiceAction === "submitViaPortal" ||
                 (invoiceAction === "uploadDispatchProof" && !isLntWorkflow(workflow) && !isLntSubmitColumn && !isBgpReadyToSubmitColumn && !isMultiCardDispatchProofColumn(workflow, firstColumn?.title))
@@ -834,15 +866,18 @@ export default function WorkflowColumns({
                     workflowId: workflow.workflow_id ?? workflow.id,
                     isZamilCrew: isZamilWorkflow(workflow) && !isZamilMarineWorkflow(workflow),
                     isZamilMarine: isZamilMarineWorkflow(workflow),
-                    isLnt: isLntUploadColumn && !isSubseaUpload && !isBgpUpload && !isLamprellSaudiUpload,
+                    isLnt: isLntUploadColumn && !isSubseaUpload && !isBgpUpload && !isLamprellSaudiUpload && !isPoshSaudiUpload,
                     isSubsea7: isSubseaUpload,
                     isBgp: isBgpUpload,
                     isLamprellSaudi: isLamprellSaudiUpload,
+                    isPoshSaudi: isPoshSaudiUpload,
                     swimlaneId: isBgpUpload
                       ? bgpTickedLanes[0].laneId
                       : isLamprellSaudiUpload
                         ? lamprellSaudiTickedLanes[0].laneId
-                        : null,
+                        : isPoshSaudiUpload
+                          ? poshSaudiTickedLanes[0].laneId
+                          : null,
                   }),
                 uploadPos: (cards) =>
                   onColumnUploadPos?.(cards, { workflowId: workflow.workflow_id ?? workflow.id }),
@@ -861,6 +896,7 @@ export default function WorkflowColumns({
                 sendSccApproval: onColumnSendSccApproval,
                 sendSccForApproval: onColumnSendSccApproval,
                 requestPo: onColumnRequestPo,
+                requestPoshSaudiPo: handlePoshSaudiPoRequest,
                 requestZamilMarinePo: handleZamilMarinePoRequest,
                 requestLamprellUaePo: handleZamilMarinePoRequest,
                 uploadZamilMarinePo: handleZamilMarinePoUpload,
@@ -931,7 +967,7 @@ export default function WorkflowColumns({
                     isDarkMode={isDarkMode}
                     actionLabel={
                       hasInvoiceButton
-                        ? invoiceButton === "issueArInvoice" && (isBgpUpload || isLamprellSaudiUpload || SAP_INVOICES_LABEL_WORKFLOW_PATTERN.test(workflow?.title ?? ""))
+                        ? invoiceButton === "issueArInvoice" && (isBgpUpload || isLamprellSaudiUpload || isPoshSaudiUpload || SAP_INVOICES_LABEL_WORKFLOW_PATTERN.test(workflow?.title ?? ""))
                           ? ISSUE_AR_INVOICE_SAP_LABEL
                           : INVOICE_ACTION_BUTTONS[invoiceButton].label
                         : "Batch"

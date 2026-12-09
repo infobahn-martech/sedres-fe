@@ -222,6 +222,11 @@ const POSH_SAUDI_SWIMLANE_PATTERN = /posh\s*saudi/i;
 /* Operator board: POSH Saudi is a swimlane too, with the same SO approval flow on "Approval Requested". */
 export const isPoshSaudiSwimlane = (lane) => POSH_SAUDI_SWIMLANE_PATTERN.test(String(lane?.title ?? ""));
 
+const PO_PENDING_COLUMN_PATTERN = /^po\s+pending$/i;
+
+/* DA workflow "PO Pending": the POSH Saudi swimlane's cards are ticked for the bulk "Upload POs". */
+export const isPoPendingColumnTitle = (columnTitle) => PO_PENDING_COLUMN_PATTERN.test(String(columnTitle ?? "").trim());
+
 const DEFAULT_DA_ONE_CARD_COLUMN_PATTERN = /^(ar\s+invoices?\s+issued|ready\s+for\s+submission|submit\s+invoice)$/i;
 
 const DA_DEFAULT_WORKFLOW_PATTERN = /default.*\bda\b|\bda\b.*default/i;

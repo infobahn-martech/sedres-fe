@@ -21,7 +21,7 @@ import LamprellUaePoReviewModal from "../components/board/LamprellUaePoReviewMod
 import ServiceSheetModal from "../components/board/ServiceSheetModal";
 import FinalInvoiceModal from "../components/board/FinalInvoiceModal";
 import SccReviewModal from "../components/board/SccReviewModal";
-import { isDaSupervisorWorkflow, isLamprellAlgihazDispatchProofColumn, isLntInvoiceIssued, isLntReadyToSubmit, isBgpReadyToSubmit, isLntWorkflow, isSubseaSwimlane, isMultiCardDispatchProofColumn, isPoshOneCardColumn, isUploadedToPortalColumnTitle } from "../utils/columnTitles";
+import { isDaSupervisorWorkflow, isLamprellAlgihazDispatchProofColumn, isLntInvoiceIssued, isLntReadyToSubmit, isBgpReadyToSubmit, isLntWorkflow, isSubseaSwimlane, isPoshSaudiSwimlane, isMultiCardDispatchProofColumn, isPoshOneCardColumn, isUploadedToPortalColumnTitle } from "../utils/columnTitles";
 import ContextMenu from "../components/menus/ContextMenu";
 import AccordionMenu from "../components/menus/AccordionMenu";
 import useKanbanBoardState from "../hooks/useKanbanBoardState";
@@ -59,7 +59,10 @@ import useBgpArInvoiceStore from "../../../store/bgpArInvoiceStore";
 import bgpArInvoiceService from "../../../services/bgpArInvoiceService";
 import useLamprellSaudiArInvoiceStore from "../../../store/lamprellSaudiArInvoiceStore";
 import lamprellSaudiArInvoiceService from "../../../services/lamprellSaudiArInvoiceService";
+import usePoshSaudiArInvoiceStore from "../../../store/poshSaudiArInvoiceStore";
+import poshSaudiArInvoiceService from "../../../services/poshSaudiArInvoiceService";
 import useZamilMarinePoRequestStore from "../../../store/zamilMarinePoRequestStore";
+import usePoshSaudiPoRequestStore from "../../../store/poshSaudiPoRequestStore";
 import useZamilMarinePoUploadStore from "../../../store/zamilMarinePoUploadStore";
 import useLamprellAlgihazSoApprovalStore from "../../../store/lamprellAlgihazSoApprovalStore";
 import useZamilCrewFinalInvoiceStore from "../../../store/zamilCrewFinalInvoiceStore";
@@ -745,6 +748,41 @@ export default function KanbanBoardPage() {
     [zamilMarinePoRequestDraft, zamilMarinePoRequestCards, sendZamilMarinePoRequest, clearCardColumns, removeCardSelectionId, refetchBoard]
   );
 
+  /* POSH Saudi "Request PO" on "Invoice Issued": one ticked card, no batches; the backend moves it to "PO Pending". */
+  const showPoshSaudiPoRequestModal = usePoshSaudiPoRequestStore((state) => state.showPoRequestEmailModal);
+  const poshSaudiPoRequestCards = usePoshSaudiPoRequestStore((state) => state.selectedPoRequestCards);
+  const poshSaudiPoRequestDraft = usePoshSaudiPoRequestStore((state) => state.poRequestEmailDraft);
+  const isSendingPoshSaudiPoRequest = usePoshSaudiPoRequestStore((state) => state.isPoRequestSending);
+  const closePoshSaudiPoRequestModal = usePoshSaudiPoRequestStore((state) => state.closePoRequestEmailModal);
+  const sendPoshSaudiPoRequest = usePoshSaudiPoRequestStore((state) => state.sendPoRequest);
+
+  const handleSendPoshSaudiPoRequest = useCallback(
+    async (emailData) => {
+      const formData = new FormData();
+      if (poshSaudiPoRequestDraft?.stage_document_id != null) {
+        formData.append("stage_document_id", poshSaudiPoRequestDraft.stage_document_id);
+      }
+      formData.append("call_ids", poshSaudiPoRequestCards.map((card) => card.callId).join(","));
+      formData.append("card_ids", poshSaudiPoRequestCards.map((card) => card.id).join(","));
+      formData.append("to", emailData?.to ?? "");
+      formData.append("cc", emailData?.cc ?? "");
+      formData.append("subject", emailData?.subject ?? "");
+      formData.append("body", emailData?.message ?? "");
+      (emailData?.attachments || []).forEach((file) => formData.append("attachments[]", file));
+
+      const { ok, message } = await sendPoshSaudiPoRequest(formData);
+      if (!ok) {
+        notify(message, "error");
+        return;
+      }
+      notify(message || "PO request sent successfully", "success");
+      clearCardColumns(poshSaudiPoRequestCards.map((card) => card.id));
+      poshSaudiPoRequestCards.forEach((card) => removeCardSelectionId(card.id));
+      refetchBoard?.();
+    },
+    [poshSaudiPoRequestDraft, poshSaudiPoRequestCards, sendPoshSaudiPoRequest, clearCardColumns, removeCardSelectionId, refetchBoard]
+  );
+
   /* Zamil Marine "Upload PO" on "PO Requested": the PO for the ticked cards goes to da/upload_po_approval;
      the cards move to the next column on the backend. */
   const showZamilMarinePoUploadModal = useZamilMarinePoUploadStore((state) => state.showPoUploadModal);
@@ -1074,7 +1112,7 @@ export default function KanbanBoardPage() {
      (loose cards have no batch header to carry the button). McDermott's "Issue AR Invoice" uses it
      too, with its workflowId: its invoice review is read per workflow. */
   const handleColumnUploadInvoice = useCallback(
-    (cards, { workflowId = null, isZamilCrew = false, isZamilMarine = false, isLnt = false, isSubsea7 = false, isBgp = false, isLamprellSaudi = false, swimlaneId = null } = {}) => {
+    (cards, { workflowId = null, isZamilCrew = false, isZamilMarine = false, isLnt = false, isSubsea7 = false, isBgp = false, isLamprellSaudi = false, isPoshSaudi = false, swimlaneId = null } = {}) => {
       if (!cards?.length) return;
       const batchNumbers = [...new Set(cards.map((card) => batchByCardId[card.id]).filter(Boolean))];
       handleBatchUploadInvoice({
@@ -1088,6 +1126,7 @@ export default function KanbanBoardPage() {
         isSubsea7,
         isBgp,
         isLamprellSaudi,
+        isPoshSaudi,
         swimlaneId,
       });
     },
@@ -1102,6 +1141,8 @@ export default function KanbanBoardPage() {
   const openSubsea7ArInvoiceReviewModal = useSubsea7ArInvoiceStore((state) => state.openArInvoiceReviewModal);
   const openBgpArInvoiceReviewModal = useBgpArInvoiceStore((state) => state.openArInvoiceReviewModal);
   const openLamprellSaudiArInvoiceReviewModal = useLamprellSaudiArInvoiceStore((state) => state.openArInvoiceReviewModal);
+
+  const openPoshSaudiArInvoiceReviewModal = usePoshSaudiArInvoiceStore((state) => state.openArInvoiceReviewModal);
 
   /* Bulk AR invoice upload for the ticked cards: the backend matches each PDF to a card's sales
      order. Files go in chunks of AR_INVOICE_FILES_PER_REQUEST; each response carries the latest
@@ -1118,7 +1159,10 @@ export default function KanbanBoardPage() {
       const isSubsea7 = Boolean(selectedInvoiceBatch?.isSubsea7);
       const isBgp = Boolean(selectedInvoiceBatch?.isBgp);
       const isLamprellSaudi = Boolean(selectedInvoiceBatch?.isLamprellSaudi);
-      const uploadService = isLamprellSaudi
+      const isPoshSaudi = Boolean(selectedInvoiceBatch?.isPoshSaudi);
+      const uploadService = isPoshSaudi
+        ? poshSaudiArInvoiceService
+        : isLamprellSaudi
         ? lamprellSaudiArInvoiceService
         : isBgp
         ? bgpArInvoiceService
@@ -1131,7 +1175,9 @@ export default function KanbanBoardPage() {
           : isZamilCrew
             ? zamilCrewService
             : daService;
-      const openReviewModal = isLamprellSaudi
+      const openReviewModal = isPoshSaudi
+        ? openPoshSaudiArInvoiceReviewModal
+        : isLamprellSaudi
         ? openLamprellSaudiArInvoiceReviewModal
         : isBgp
         ? openBgpArInvoiceReviewModal
@@ -1228,7 +1274,7 @@ export default function KanbanBoardPage() {
           openReviewModal(Object.values(reviewInvoiceById));
         } else {
           openReviewModal(cards.map((card) => reviewCardById[String(card.id)]).filter(Boolean), {
-            ...(isLamprellSaudi
+            ...(isLamprellSaudi || isPoshSaudi
               ? { swimlaneId: selectedInvoiceBatch?.swimlaneId ?? null }
               : { workflowId: selectedInvoiceBatch?.workflowId ?? null }),
             files: invoices,
@@ -1253,6 +1299,7 @@ export default function KanbanBoardPage() {
       openSubsea7ArInvoiceReviewModal,
       openBgpArInvoiceReviewModal,
       openLamprellSaudiArInvoiceReviewModal,
+      openPoshSaudiArInvoiceReviewModal,
       refetchBoard,
     ]
   );
@@ -1339,9 +1386,11 @@ export default function KanbanBoardPage() {
         }
         cards.forEach((card) => removeCardSelectionId(card.id));
         handleClosePoUpload();
+        /* POSH Saudi's review is built from the upload response alone. */
+        const isPoshSaudiUpload = cards.some((card) => isPoshSaudiSwimlane({ title: cardsById[card.id]?.swimlaneTitle }));
         openPoReviewModal(
           cards.map((card) => reviewCardById[String(card.id)]).filter(Boolean),
-          { notPlacedFiles, workflowId }
+          { notPlacedFiles, workflowId, refreshReview: !isPoshSaudiUpload }
         );
         refetchBoard?.();
       } finally {
@@ -1352,6 +1401,7 @@ export default function KanbanBoardPage() {
     [
       selectedPoUploadCards,
       selectedPoUploadWorkflowId,
+      cardsById,
       getBatchCallIds,
       removeCardSelectionId,
       handleClosePoUpload,
@@ -2593,15 +2643,16 @@ export default function KanbanBoardPage() {
       const card = cardsById[id];
       const workflow = workflows.find((wf) => String(wf.id) === String(card?.workflow_id));
       const columnTitle = workflow?.columns?.[card.columnId]?.title;
-      /* Subsea 7 sends the final invoice from the DA Supervisor "Invoice Issued" column one card at a time;
-         its lane is keyed apart so L&T's multi-card download there is untouched. */
-      const isSubseaInvoiceIssuedCard =
+      /* Subsea 7 (final invoice) and POSH Saudi (PO request) take one card at a time from the DA Supervisor
+         "Invoice Issued" column; their lanes are keyed apart so L&T's multi-card download there is untouched. */
+      const isOneCardInvoiceIssuedCard =
         card &&
         isDaSupervisorWorkflow(workflow?.title) &&
         isLntInvoiceIssued(workflow?.title, columnTitle) &&
-        isSubseaSwimlane({ title: card.swimlaneTitle });
-      if (!card || !(isPoshOneCardColumn(workflow, columnTitle) || isSubseaInvoiceIssuedCard)) return;
-      (cardIdsByColumn[`${workflow.id}:${card.columnId}${isSubseaInvoiceIssuedCard ? ":subsea" : ""}`] ??= []).push(id);
+        (isSubseaSwimlane({ title: card.swimlaneTitle }) || isPoshSaudiSwimlane({ title: card.swimlaneTitle }));
+      if (!card || !(isPoshOneCardColumn(workflow, columnTitle) || isOneCardInvoiceIssuedCard)) return;
+      const laneKey = isOneCardInvoiceIssuedCard ? `:${card.swimlaneTitle}` : "";
+      (cardIdsByColumn[`${workflow.id}:${card.columnId}${laneKey}`] ??= []).push(id);
     });
     Object.values(cardIdsByColumn).forEach((ids) => {
       ids.slice(0, -1).forEach((id) => removeCardSelectionId(id));
@@ -2861,6 +2912,25 @@ export default function KanbanBoardPage() {
       />
 
       <SeCreationEmailModal
+        show={showPoshSaudiPoRequestModal}
+        onClose={closePoshSaudiPoRequestModal}
+        onSend={handleSendPoshSaudiPoRequest}
+        isSubmitting={isSendingPoshSaudiPoRequest}
+        defaultTo={poshSaudiPoRequestDraft?.to ?? ""}
+        defaultCc={poshSaudiPoRequestDraft?.cc ?? ""}
+        defaultSubject={poshSaudiPoRequestDraft?.subject ?? ""}
+        defaultBody={poshSaudiPoRequestDraft?.body ?? ""}
+        documentUrl={poshSaudiPoRequestDraft?.document_url ?? ""}
+        documents={poshSaudiPoRequestDraft?.attachments}
+        folderLink={poshSaudiPoRequestDraft?.folder_link ?? ""}
+        title="PO Request Email"
+        subtitle="Request the purchase order for the selected card"
+        sendLabel="Send PO Request"
+        subjectPrefix="Request for PO"
+        allowTables
+      />
+
+      <SeCreationEmailModal
         show={showLamprellAlgihazSoEmailModal}
         onClose={closeLamprellAlgihazSoEmailModal}
         onSend={handleSendLamprellAlgihazSoEmail}
@@ -2960,6 +3030,8 @@ export default function KanbanBoardPage() {
       <LntArInvoiceReviewModal onConfirmed={refetchBoard} useReviewStore={useZamilCrewArInvoiceStore} onlyWithInvoices />
       <LntArInvoiceReviewModal onConfirmed={refetchBoard} useReviewStore={useZamilMarineArInvoiceStore} onlyWithInvoices />
       <LntArInvoiceReviewModal onConfirmed={refetchBoard} useReviewStore={useLamprellSaudiArInvoiceStore} onlyWithInvoices />
+      <ArInvoiceReviewModal onConfirmed={refetchBoard} useReviewStore={usePoshSaudiArInvoiceStore} />
+      <LntArInvoiceReviewModal onConfirmed={refetchBoard} useReviewStore={usePoshSaudiArInvoiceStore} onlyWithInvoices />
       <SignatureCheckModal
         onConfirmed={(result) => {
           [...(result?.moved_to_da ?? []), ...(result?.returned_to_scc_received ?? [])].forEach((card) => removeCardSelectionId(String(card.card_id)));
