@@ -178,7 +178,11 @@ export function DriverModal({ showModal, closeModal, onSuccess, type = "transpor
                 email: driver.email || "",
                 iqama_no: driver.iqama_no || "",
                 location: driver.location || "",
-                port_id: Array.isArray(driver.port_ids) ? driver.port_ids.map(String) : [],
+                port_id: Array.isArray(driver.port_ids)
+                    ? driver.port_ids.map(String)
+                    : Array.isArray(driver.ports)
+                        ? driver.ports.map((p) => String(p.port_id))
+                        : [],
                 nationality: driver.nationality ?? "",
                 default_shift_start: toTimeValue(driver.default_shift_start),
                 default_shift_end: toTimeValue(driver.default_shift_end),
