@@ -11,8 +11,6 @@ import kanbanBoardService from "@/services/kanbanBoardService";
 import { unwrapListResponse } from "@/shared/helpers/callFileFormOptions";
 import { notify } from "@/components/Toaster";
 import DeleteConfirmationModal from "@/components/DeleteConfirmationModal";
-import ListRevealHint from "../../../shared/components/ListRevealHint";
-import useListRevealShortcut from "../../../shared/hooks/useListRevealShortcut";
 
 const QUILL_MODULES = {
     toolbar: [
@@ -93,7 +91,6 @@ function Notes({ card }) {
     const [showDeleteModal, setShowDeleteModal] = useState(false);
     const [selectedNote, setSelectedNote] = useState(null);
     const [isDeleting, setIsDeleting] = useState(false);
-    const { isListVisible, hideList } = useListRevealShortcut();
 
     const cardId = getCardId(card);
     const hasNotes = notes.length > 0;
@@ -219,9 +216,9 @@ function Notes({ card }) {
             setEditingNoteId(note.id);
             setNoteText(note.content);
             closeMentionDropdown();
-            hideList();
+            quillRef.current?.getEditor?.()?.focus();
         },
-        [closeMentionDropdown, hideList]
+        [closeMentionDropdown]
     );
 
     const handleEditCancel = useCallback(() => {
@@ -307,34 +304,35 @@ function Notes({ card }) {
     return (
         <div className="cardform-body cardform-body--feed-tab">
             <div className="notes-tab">
-                <div className={`notes-tab-layout${isListVisible ? "" : " notes-tab-layout--list-hidden"}`}>
-                    <section
-                        className={`notes-tab-editor${isListVisible ? " is-hidden" : ""}`}
-                        aria-label="Write a note"
-                        aria-hidden={isListVisible}
-                    >
-                        <div className="notes-tab-panel">
-                            <div className="notes-tab-editor-body">                   
-                                {editingNoteId ? (
-                                    <div className="notes-tab-editing-banner">
-                                        <span className="notes-tab-editing-label">
-                                            <FiEdit2 size={12} />
-                                            Editing note
-                                        </span>
+                <div className="notes-tab-layout">
+                    <section className="notes-tab-editor" aria-label="Write a note">
+                        <div className={`notes-tab-panel notes-tab-panel--editor${editingNoteId ? " is-editing" : ""}`}>
+                            <div className="notes-tab-editor-body">
+                                <div className="notes-tab-composer-header">
+                                    <span className="notes-tab-composer-icon" aria-hidden="true">
+                                        {editingNoteId ? <FiEdit2 size={13} /> : <FiFileText size={13} />}
+                                    </span>
+                                    <span className="notes-tab-composer-title">
+                                        {editingNoteId ? "Editing note" : "New note"}
+                                    </span>
+                                    {editingNoteId ? (
                                         <button
                                             type="button"
-                                            className="notes-tab-editing-cancel"
+                                            className="notes-tab-editing-cancel notes-tab-composer-cancel"
                                             onClick={handleEditCancel}
                                             disabled={isSaving}
                                             aria-label="Cancel editing"
                                         >
                                             <FiX size={13} />
                                         </button>
-                                    </div>
-                                ) : null}
+                                    ) : (
+                                        <span className="notes-tab-composer-sub">
+                                            Type @ to mention a teammate
+                                        </span>
+                                    )}
+                                </div>
 
                                 <div className="notes-tab-mention-host">
-                                    {!isListVisible && <ListRevealHint label="notes" />}
                                     <div className="react-quill-wrapper notes-tab-quill">
                                         <ReactQuill
                                             ref={quillRef}
@@ -415,7 +413,6 @@ function Notes({ card }) {
                         </div>
                     </section>
 
-                    {isListVisible && (
                     <section className="notes-tab-list" aria-label="Notes">
                         <div className="notes-tab-panel">
                             <div className="notes-tab-list-header">
@@ -423,7 +420,6 @@ function Notes({ card }) {
                                 {hasNotes ? (
                                     <span className="notes-tab-list-count">{notes.length}</span>
                                 ) : null}
-                                <ListRevealHint label="notes" isListVisible inline />
                             </div>
                             <div className="notes-tab-list-scroll">
                                 {isNotesLoading ? (
@@ -492,7 +488,6 @@ function Notes({ card }) {
                             </div>
                         </div>
                     </section>
-                    )}
                 </div>
             </div>
 
