@@ -683,6 +683,17 @@ function Comments({ card }) {
                                 </div>
                             )}
                             <div className="comments-tab-editor-body">
+                                <div className={`comments-tab-composer-header${editingCommentId ? " is-editing" : ""}`}>
+                                    <span className="comments-tab-composer-icon" aria-hidden="true">
+                                        {editingCommentId ? <FiEdit2 size={13} /> : <FiMessageSquare size={13} />}
+                                    </span>
+                                    <span className="comments-tab-composer-title">
+                                        {editingCommentId ? "Editing comment" : "New comment"}
+                                    </span>
+                                    <span className="comments-tab-composer-sub">
+                                        Type @ to mention a teammate
+                                    </span>
+                                </div>
                                 {sendAsEmail && (
                                     <div className="comments-tab-email-fields">
                                         <div className="comments-tab-email-field">
