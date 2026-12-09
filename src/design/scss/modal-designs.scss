@@ -691,6 +691,47 @@ body .user-modal-sm.compact-form-modal .modal-dialog {
     position: relative;
   }
 
+  // Active/Inactive toggle boxed like the other inputs.
+  .driver-status-field {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    height: 52px;
+    padding: 0 16px;
+    border: 1px solid var(--border-primary);
+    border-radius: 12px;
+    font-size: 14px;
+    color: var(--text-primary);
+    cursor: pointer;
+
+    // A global form-designs.scss rule collapses .form-check-input to a 15px circle; restore the pill switch.
+    .form-check.form-switch {
+      padding-left: 0;
+      min-height: 0;
+
+      .form-check-input {
+        width: 2.25em !important;
+        height: 1.25em !important;
+        margin: 0 !important;
+        border-radius: 2em !important;
+        border-color: #d1d5db !important;
+        background-position: left center;
+        cursor: pointer;
+
+        &:checked {
+          background-color: var(--color-primary) !important;
+          border-color: var(--color-primary) !important;
+          background-position: right center;
+        }
+
+        &:focus {
+          box-shadow: 0 0 0 2px rgba(0, 54, 140, 0.15) !important;
+        }
+      }
+    }
+  }
+
   .driver-drop-zone {
     flex-direction: row;
     flex-wrap: wrap;

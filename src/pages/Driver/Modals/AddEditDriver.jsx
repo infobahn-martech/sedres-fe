@@ -67,6 +67,25 @@ function buildRequestBody(payload, zawilByPort, portIds, profileImage) {
     return formData;
 }
 
+const WEEK_DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const WEEK_DAY_OPTIONS = WEEK_DAYS.map((d) => ({ value: d, label: d }));
+
+/** "07:00:00" -> "07:00" for <input type="time">. */
+const toTimeValue = (value) => (value ? String(value).slice(0, 5) : "");
+
+const toOverrideValue = (value) => (value == null || value === "" ? "" : String(value));
+
+const fromOverrideValue = (value) => (value === "" || value == null ? null : Number(value));
+
+const validateOverrideHours = (value) => {
+    if (value === "" || value == null) return true;
+    const n = Number(value);
+    if (Number.isNaN(n)) return "Enter a valid number";
+    if (n < 0) return "Value cannot be negative";
+    if (n > 24) return "Cannot exceed 24 hours";
+    return true;
+};
+
 const EMPTY_FORM = {
     driver_name: "",
     employee_no: "",
@@ -77,6 +96,12 @@ const EMPTY_FORM = {
     location: "",
     port_id: [],
     nationality: "",
+    default_shift_start: "",
+    default_shift_end: "",
+    weekly_off_days: [],
+    max_driving_hours_override: "",
+    max_duty_hours_override: "",
+    is_active: true,
 };
 
 /** Both types send multipart with a profile photo; only "transport" has per-port Zawil Passes. */
@@ -96,9 +121,11 @@ export function DriverModal({ showModal, closeModal, onSuccess, type = "transpor
         formState: { errors },
         control,
         reset,
+        getValues,
     } = useForm({ defaultValues: EMPTY_FORM });
 
     const selectedPortIds = useWatch({ control, name: "port_id" }) || [];
+    const isActive = useWatch({ control, name: "is_active" });
 
     const {
         countries,
@@ -153,6 +180,15 @@ export function DriverModal({ showModal, closeModal, onSuccess, type = "transpor
                 location: driver.location || "",
                 port_id: Array.isArray(driver.port_ids) ? driver.port_ids.map(String) : [],
                 nationality: driver.nationality ?? "",
+                default_shift_start: toTimeValue(driver.default_shift_start),
+                default_shift_end: toTimeValue(driver.default_shift_end),
+                weekly_off_days: (() => {
+                    const days = parseList(driver.weekly_off_days);
+                    return Array.isArray(days) ? days.map(String) : [];
+                })(),
+                max_driving_hours_override: toOverrideValue(driver.max_driving_hours_override),
+                max_duty_hours_override: toOverrideValue(driver.max_duty_hours_override),
+                is_active: driver.is_active == null ? true : Number(driver.is_active) === 1,
             });
         } else if (showModal && !isEdit) {
             reset(EMPTY_FORM);
@@ -196,6 +232,12 @@ export function DriverModal({ showModal, closeModal, onSuccess, type = "transpor
             joining_date: data.joining_date,
             port_ids: portIds.map(Number),
             ...(isTransport && {
+                default_shift_start: data.default_shift_start || null,
+                default_shift_end: data.default_shift_end || null,
+                weekly_off_days: data.weekly_off_days || [],
+                max_driving_hours_override: fromOverrideValue(data.max_driving_hours_override),
+                max_duty_hours_override: fromOverrideValue(data.max_duty_hours_override),
+                is_active: data.is_active ? 1 : 0,
                 zawil_passes: portIds
                     .filter((portId) => zawilByPort[portId]?.expiry_date)
                     .map((portId) => ({
@@ -288,10 +330,7 @@ export function DriverModal({ showModal, closeModal, onSuccess, type = "transpor
         <div className="form-field">
             <div className="driver-notched driver-zawil">
                 <label className="phone-label">Zawil Pass</label>
-                {selectedPortIds.length === 0 ? (
-                    <p className="driver-zawil__empty">Select a port to add its Zawil Pass.</p>
-                ) : (
-                    selectedPortIds.map((portId) => {
+                {selectedPortIds.map((portId) => {
                         const zawil = zawilByPort[portId];
                         return (
                             <div key={portId} className="driver-zawil__row">
@@ -337,10 +376,104 @@ export function DriverModal({ showModal, closeModal, onSuccess, type = "transpor
                                 </div>
                             </div>
                         );
-                    })
-                )}
+                })}
             </div>
         </div>
+    );
+
+    const renderTimeField = (name, label, pairName, pairLabel) => (
+        <div className={FIELD_COL}>
+            <div className="form-field">
+                <div className="form-floating desig-inp">
+                    <input
+                        type="time"
+                        className={`form-control ${errors[name] ? "is-invalid" : ""}`}
+                        placeholder={label}
+                        {...register(name, {
+                            // A shift needs both ends, or neither.
+                            validate: (value) =>
+                                !!value || !getValues(pairName) || `${label} is required when ${pairLabel} is set`,
+                            deps: [pairName],
+                        })}
+                    />
+                    <label>{label}</label>
+                </div>
+                {errors[name] && <span className="field-error">{errors[name].message}</span>}
+            </div>
+        </div>
+    );
+
+    const renderOverrideField = (name, label) => (
+        <div className={FIELD_COL}>
+            <div className="form-field">
+                <div className="form-floating desig-inp">
+                    <input
+                        type="number"
+                        step="any"
+                        min="0"
+                        max="24"
+                        inputMode="decimal"
+                        className={`form-control ${errors[name] ? "is-invalid" : ""}`}
+                        placeholder={label}
+                        {...register(name, { validate: validateOverrideHours })}
+                    />
+                    <label>{label}</label>
+                </div>
+                {errors[name] && <span className="field-error">{errors[name].message}</span>}
+            </div>
+        </div>
+    );
+
+    const renderShiftFields = () => (
+        <>
+            {renderTimeField("default_shift_start", "Shift Start", "default_shift_end", "Shift End")}
+            {renderTimeField("default_shift_end", "Shift End", "default_shift_start", "Shift Start")}
+
+            {/* WEEKLY OFF DAYS */}
+            <div className={FIELD_COL}>
+                <div className="form-field">
+                    <div className="phone-wrapper">
+                        <label className="phone-label">Weekly Off Days</label>
+                        <Controller
+                            name="weekly_off_days"
+                            control={control}
+                            render={({ field }) => (
+                                <PremiumSelect
+                                    isMulti
+                                    value={field.value}
+                                    onChange={(e) => field.onChange(e.target.value)}
+                                    options={WEEK_DAY_OPTIONS}
+                                    placeholder="Select Days"
+                                    searchPlaceholder="Search day..."
+                                />
+                            )}
+                        />
+                    </div>
+                </div>
+            </div>
+
+            {renderOverrideField("max_driving_hours_override", "Max Driving Hours Override")}
+            {renderOverrideField("max_duty_hours_override", "Max Duty Hours Override")}
+
+            {/* STATUS */}
+            <div className={FIELD_COL}>
+                <div className="form-field">
+                    <label htmlFor="driverIsActive" className="driver-notched driver-status-field mb-0">
+                        <span className="phone-label">Status</span>
+                        <span>{isActive ? "Active" : "Inactive"}</span>
+                        <span className="form-check form-switch mb-0">
+                            <input
+                                id="driverIsActive"
+                                type="checkbox"
+                                role="switch"
+                                className="form-check-input"
+                                {...register("is_active")}
+                            />
+                        </span>
+                    </label>
+                </div>
+            </div>
+        </>
     );
 
     const renderBody = () => (
@@ -600,6 +733,11 @@ export function DriverModal({ showModal, closeModal, onSuccess, type = "transpor
                             </div>
                         </div>
 
+                        {/* ZAWIL PASS (one expiry date + file per selected port), shown once a port is picked */}
+                        {isTransport && selectedPortIds.length > 0 && (
+                            <div className="col-12">{renderZawilPasses()}</div>
+                        )}
+
                         {/* LOCATION */}
                         <div className={FIELD_COL}>
                             <div className="form-field">
@@ -615,8 +753,7 @@ export function DriverModal({ showModal, closeModal, onSuccess, type = "transpor
                             </div>
                         </div>
 
-                        {/* ZAWIL PASS (one expiry date + file per selected port) */}
-                        {isTransport && <div className="col-12">{renderZawilPasses()}</div>}
+                        {isTransport && renderShiftFields()}
                     </div>
                 </form>
             </div>
