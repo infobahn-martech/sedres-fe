@@ -94,8 +94,7 @@ const APPROVAL_REQUESTED_COLUMN_PATTERN = /^approval\s+requested$/i;
 export const isApprovalRequestedColumnTitle = (columnTitle) =>
   APPROVAL_REQUESTED_COLUMN_PATTERN.test(String(columnTitle ?? "").trim());
 
-/* Operator board: L&T is a swimlane of the shared Operator workflow. Its cards on "Approval Requested" are
-   ticked for "Send SCC for approval" (no Approve / Reject; the backend moves them to the next column). */
+/* Operator board: L&T is a swimlane of the shared Operator workflow. */
 export const isLntSwimlane = (lane) => LNT_WORKFLOW_PATTERN.test(String(lane?.title ?? ""));
 
 const APPROVAL_RECEIVED_COLUMN_PATTERN = /^approval\s+received$/i;
@@ -113,8 +112,14 @@ export const isSentToDaColumnTitle = (columnTitle) =>
 export const isLntApprovalReceivedCell = (laneTitle, columnTitle) =>
   isLntSwimlane({ title: laneTitle }) && isApprovalReceivedColumnTitle(columnTitle);
 
-export const isLntApprovalRequestedCell = (laneTitle, columnTitle) =>
-  isLntSwimlane({ title: laneTitle }) && isApprovalRequestedColumnTitle(columnTitle);
+const SAILED_COLUMN_PATTERN = /\bsailed\b/i;
+
+export const isSailedColumnTitle = (columnTitle) => SAILED_COLUMN_PATTERN.test(String(columnTitle ?? "").trim());
+
+/* Operator board L&T "Sailed": its cards are ticked for "Send SCC for approval"; the backend then moves them to
+   "Approval Requested" with the "Awaiting approval" sticker (L&T has no Approve / Reject). */
+export const isLntSailedCell = (laneTitle, columnTitle) =>
+  isLntSwimlane({ title: laneTitle }) && isSailedColumnTitle(columnTitle);
 
 const INVOICE_ISSUED_COLUMN_PATTERN = /^invoice\s+issued$/i;
 

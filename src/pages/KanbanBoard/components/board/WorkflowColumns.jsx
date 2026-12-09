@@ -34,7 +34,7 @@ import useAlertReducer from "@/store/AlertReducer";
 import { useHiddenLaneIds } from "@/store/kanbanLaneVisibilityStore";
 import usePermissions from "@/shared/hooks/usePermissions";
 import { PERMISSION_MODULES } from "@/shared/constants/permissions";
-import { isApprovalReceivedColumnTitle, isApprovalRequestedColumnTitle, isLntSwimlane, isSubseaSwimlane, isBgpSwimlane, isLamprellSaudiSwimlane, isPoshSaudiSwimlane, isPoPendingColumnTitle, isBgpReadyToSubmit, isAwaitingProofCard, isMcDermottWorkflow, isZamilWorkflow, isSubseaWorkflow, isColumnBeforeArchive, isLamprellUaePoReceivedColumn, isLntWorkflow, isLntReceivedFromOps, isLntSubmittedToDa, isLntInvoiceIssued, isLntReadyToSubmit, isDaSupervisorWorkflow, isMultiCardDispatchProofColumn, isUploadedToPortalColumnTitle, isDaDefaultWorkflow, isLamprellAlgihazWorkflowTitle, isDaLaneBatchSwimlane } from "../../utils/columnTitles";
+import { isApprovalReceivedColumnTitle, isSailedColumnTitle, isLntSwimlane, isSubseaSwimlane, isBgpSwimlane, isLamprellSaudiSwimlane, isPoshSaudiSwimlane, isPoPendingColumnTitle, isBgpReadyToSubmit, isAwaitingProofCard, isMcDermottWorkflow, isZamilWorkflow, isSubseaWorkflow, isColumnBeforeArchive, isLamprellUaePoReceivedColumn, isLntWorkflow, isLntReceivedFromOps, isLntSubmittedToDa, isLntInvoiceIssued, isLntReadyToSubmit, isDaSupervisorWorkflow, isMultiCardDispatchProofColumn, isUploadedToPortalColumnTitle, isDaDefaultWorkflow, isLamprellAlgihazWorkflowTitle, isDaLaneBatchSwimlane } from "../../utils/columnTitles";
 import { needsExportApprovalCheck } from "../../utils/cardHelpers";
 import useAllSoItemsVerified from "../../hooks/useAllSoItemsVerified";
 import { sanitizeSwimlaneColorCode } from "../../../EditWorkflows/workflow.utils";
@@ -311,14 +311,14 @@ export default function WorkflowColumns({
   const shouldShowSwimlaneTitle = swimlaneOrder.length > 1;
 
   /* "Send SCC for approval" stays disabled until every Marine and Husbandry line item of each ticked L&T card
-     in "Approval Requested" is verified. */
+     in "Sailed" is verified. */
   const sccTickedCallIds = useMemo(() => {
     const lntLanes = swimlaneOrder.filter((laneId) => isLntSwimlane(workflow.swimlanes?.[laneId]));
-    const approvalColKeys = (workflow.columnOrder ?? []).filter((colKey) =>
-      isApprovalRequestedColumnTitle(workflow.columns?.[colKey]?.title)
+    const sailedColKeys = (workflow.columnOrder ?? []).filter((colKey) =>
+      isSailedColumnTitle(workflow.columns?.[colKey]?.title)
     );
     return lntLanes
-      .flatMap((laneId) => approvalColKeys.flatMap((colKey) => getSwimlaneColumnCards(workflow, laneId, colKey)))
+      .flatMap((laneId) => sailedColKeys.flatMap((colKey) => getSwimlaneColumnCards(workflow, laneId, colKey)))
       .filter((card) => selectedActionCardIds?.includes(card.id))
       .map((card) => card.callId ?? cardsById?.[card.id]?.callId)
       .filter(Boolean)
@@ -716,7 +716,7 @@ export default function WorkflowColumns({
               );
               const wipDisplay = String(cardCount);
               /* Operator board, ticked cards of the L&T swimlane only (the other clients' lanes keep their own
-                 handling): "Approval Requested" shows "Send SCC for approval", "Approval Received" shows
+                 handling): "Sailed" shows "Send SCC for approval", "Approval Received" shows
                  "Upload SCC Documents" for the approved SCCs. */
               const lntLaneIds = swimlaneOrder.filter((laneId) => isLntSwimlane(workflow.swimlanes?.[laneId]));
               /* DA Supervisor "Received from Ops": only the L&T swimlane's ticks count for L&T's SAP invoice upload. */
@@ -738,7 +738,7 @@ export default function WorkflowColumns({
                 !isGrouped && isDaSupervisorWorkflow(workflow?.title) && isLntReadyToSubmit(workflow?.title, firstColumn?.title);
               let lntLaneAction = null;
               if (!isGrouped && lntLaneIds.length > 0) {
-                if (isApprovalRequestedColumnTitle(firstColumn.title)) lntLaneAction = "sendSccForApproval";
+                if (isSailedColumnTitle(firstColumn.title)) lntLaneAction = "sendSccForApproval";
                 else if (isApprovalReceivedColumnTitle(firstColumn.title)) lntLaneAction = "uploadApprovedSccDocuments";
               }
               let invoiceAction = null;

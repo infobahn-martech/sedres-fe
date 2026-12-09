@@ -51,7 +51,7 @@ import {
   isLamprellAlgihazPoReceivedColumn,
   isLamprellAlgihazArInvoiceIssuedColumn,
   isLntApprovalReceivedCell,
-  isLntApprovalRequestedCell,
+  isLntSailedCell,
   isSubseaSwimlane,
   isSubseaWorkflow,
   isUploadedToPortalColumnTitle,
@@ -1170,7 +1170,7 @@ function CardItem({
       isLamprellUaePoReceivedColumn(workflowTitle, columnTitle) ||
       isLamprellAlgihazPoReceivedColumn(workflowTitle, columnTitle) ||
       isLamprellAlgihazArInvoiceIssuedColumn(workflowTitle, columnTitle) ||
-      isLntApprovalRequestedCell(laneTitle, columnTitle) ||
+      isLntSailedCell(laneTitle, columnTitle) ||
       isLntApprovalReceivedCell(laneTitle, columnTitle)) &&
     typeof onToggleSelectForAction === "function" &&
     !isExportApprovalHeld;
