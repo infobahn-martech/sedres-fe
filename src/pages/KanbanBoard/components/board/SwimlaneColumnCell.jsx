@@ -34,6 +34,7 @@ export default function SwimlaneColumnCell({
   setSelectedCard,
   cardsById,
   isCollapsed = false,
+  isOutOfFlow = false,
   onContextMenu,
   columnHeight,
   onHeightChange,
@@ -146,7 +147,7 @@ export default function SwimlaneColumnCell({
     return (
       <div
         ref={cellRef}
-        className={`column column--swimlane-cell column-collapsed ${isDarkMode ? "column-dark" : ""}`}
+        className={`column column--swimlane-cell column-collapsed ${isOutOfFlow ? "column--out-of-flow" : ""} ${isDarkMode ? "column-dark" : ""}`}
         onContextMenu={handleContextMenu}
         onDoubleClick={handleDoubleClick}
         style={{
@@ -162,7 +163,8 @@ export default function SwimlaneColumnCell({
   return (
     <div
       ref={cellRef}
-      className={`column column--swimlane-cell ${isDarkMode ? "column-dark" : ""}`}
+      className={`column column--swimlane-cell ${isOutOfFlow ? "column--out-of-flow" : ""} ${isDarkMode ? "column-dark" : ""}`}
+      title={isOutOfFlow ? `${column.title} is not part of the ${laneTitle || "lane"} flow` : undefined}
       onContextMenu={handleContextMenu}
       onDoubleClick={handleDoubleClick}
       style={{
@@ -275,6 +277,7 @@ SwimlaneColumnCell.propTypes = {
   setSelectedCard: PropTypes.func.isRequired,
   cardsById: PropTypes.object,
   isCollapsed: PropTypes.bool,
+  isOutOfFlow: PropTypes.bool,
   onContextMenu: PropTypes.func,
   columnHeight: PropTypes.number,
   onHeightChange: PropTypes.func,

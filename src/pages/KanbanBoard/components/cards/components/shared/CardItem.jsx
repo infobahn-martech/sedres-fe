@@ -50,7 +50,7 @@ import {
   isLamprellUaePoReceivedColumn,
   isLamprellAlgihazPoReceivedColumn,
   isLamprellAlgihazArInvoiceIssuedColumn,
-  isLntApprovalReceivedCell,
+  isLntApprovalRequestedCell,
   isLntSailedCell,
   isSubseaSwimlane,
   isSubseaWorkflow,
@@ -1171,7 +1171,7 @@ function CardItem({
       isLamprellAlgihazPoReceivedColumn(workflowTitle, columnTitle) ||
       isLamprellAlgihazArInvoiceIssuedColumn(workflowTitle, columnTitle) ||
       isLntSailedCell(laneTitle, columnTitle) ||
-      isLntApprovalReceivedCell(laneTitle, columnTitle)) &&
+      isLntApprovalRequestedCell(laneTitle, columnTitle)) &&
     typeof onToggleSelectForAction === "function" &&
     !isExportApprovalHeld;
   const topRowUsernameInitial = isApiCard && !isShrunk ? getUsernameInitial(card.user) : null;

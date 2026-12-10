@@ -19,7 +19,7 @@ const COLUMNS = [
   { name: "approval_email", label: "Approval Email" },
 ];
 
-/* Approved-SCC review (Operator board L&T "Approval Received"): one row per card, each sales order with the SCC
+/* Approved-SCC review (Operator board L&T "Approval Requested"): one row per card, each sales order with the SCC
    found for it and its signature status. */
 const APPROVED_COLUMNS = [
   { name: "sales_orders", label: "Sales Order" },
@@ -72,8 +72,14 @@ const SccReviewModal = ({ onConfirmed }) => {
 
   /* The approved-SCC review lets every card with an SCC be confirmed: the backend moves only the signed ones
      and answers not_moved for the rest. The DA-board review needs every document placed first (ready). */
+  /* The sales order picked for an unassigned SCC; with one candidate only, it is picked until the user changes it. */
+  const getPickedCandidateKey = (scc) => {
+    const candidates = scc.candidates ?? [];
+    return pickedCandidateKeys[scc.document_id] ?? (candidates.length === 1 ? getCandidateKey(candidates[0]) : "");
+  };
+
   const getPickedCandidate = (scc) =>
-    (scc.candidates ?? []).find((candidate) => getCandidateKey(candidate) === pickedCandidateKeys[scc.document_id]);
+    (scc.candidates ?? []).find((candidate) => getCandidateKey(candidate) === getPickedCandidateKey(scc));
 
   /* The unassigned SCCs the user has placed on one of this card's sales orders. */
   const getPickedSccs = (card) =>
@@ -211,7 +217,7 @@ const SccReviewModal = ({ onConfirmed }) => {
       <td>
         <select
           className="form-select form-select-sm scc-review__so-select"
-          value={pickedCandidateKeys[scc.document_id] ?? ""}
+          value={getPickedCandidateKey(scc)}
           onChange={(e) =>
             setPickedCandidateKeys((prev) => ({ ...prev, [scc.document_id]: e.target.value }))
           }

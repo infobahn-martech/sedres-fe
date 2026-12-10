@@ -26,7 +26,28 @@ export function mapFullBoardApiResponse(responseData) {
     : Array.isArray(responseData?.data)
       ? responseData.data
       : [];
-  return list.map(mapFullBoardApiToWorkflow).filter(Boolean);
+  const daLaneColumns = extractDaLaneColumns(responseData);
+  return list
+    .map(mapFullBoardApiToWorkflow)
+    .filter(Boolean)
+    .map((wf) => (daLaneColumns ? { ...wf, daLaneColumns } : wf));
+}
+
+/**
+ * DA board `da_lane_columns` ({ swimlane_id: column_id[] } from da_flow_step) → { laneId: Set<columnId> },
+ * string keys/ids. Null when the response carries none (non-DA boards).
+ * @param {unknown} responseData - axios `response.data`
+ * @returns {Record<string, Set<string>> | null}
+ */
+export function extractDaLaneColumns(responseData) {
+  const raw = responseData?.da_lane_columns;
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const out = {};
+  for (const [laneId, columnIds] of Object.entries(raw)) {
+    if (!Array.isArray(columnIds)) continue;
+    out[String(laneId)] = new Set(columnIds.map(String));
+  }
+  return Object.keys(out).length ? out : null;
 }
 
 /**
