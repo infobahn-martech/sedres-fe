@@ -182,9 +182,9 @@ const sccDocumentUploadFields = [
     multiple: false,
   },
 ];
-/* Operator board L&T "Approval Received": only the approved SCCs (PDF) and an optional approval email are taken. */
+/* Operator board L&T "Approval Requested": only the signed SCCs (one per sales order) and an optional approval email are taken. */
 const approvedSccUploadFields = [
-  { name: SCC_FIELD_NAME, label: "Approved SCCs", accept: ".pdf", formatsHint: "PDF", multiple: true, required: true },
+  { name: SCC_FIELD_NAME, label: "Signed SCCs", accept: ".pdf,.jpg,.jpeg,.png", formatsHint: "PDF, JPG, PNG", multiple: true, required: true },
   {
     name: SCC_APPROVAL_EMAIL_FIELD_NAME,
     label: "Approval email (optional)",
@@ -3098,7 +3098,7 @@ export default function KanbanBoardPage() {
         title="Upload SCC Documents"
         subtitle={
           isApprovedSccUpload
-            ? "Attach the approved SCCs and, if you have it, the approval email for the selected cards"
+            ? "Attach the signed SCCs and, if you have it, the approval email for the selected cards"
             : "Attach the signed SOs, SCCs and approval email for the selected cards"
         }
         submitLabel="Upload"

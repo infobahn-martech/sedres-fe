@@ -34,7 +34,7 @@ import useAlertReducer from "@/store/AlertReducer";
 import { useHiddenLaneIds } from "@/store/kanbanLaneVisibilityStore";
 import usePermissions from "@/shared/hooks/usePermissions";
 import { PERMISSION_MODULES } from "@/shared/constants/permissions";
-import { isApprovalReceivedColumnTitle, isSailedColumnTitle, isLntSwimlane, isSubseaSwimlane, isBgpSwimlane, isLamprellSaudiSwimlane, isPoshSaudiSwimlane, isPoPendingColumnTitle, isBgpReadyToSubmit, isAwaitingProofCard, isMcDermottWorkflow, isZamilWorkflow, isSubseaWorkflow, isColumnBeforeArchive, isLamprellUaePoReceivedColumn, isLntWorkflow, isLntReceivedFromOps, isLntSubmittedToDa, isLntInvoiceIssued, isLntReadyToSubmit, isDaSupervisorWorkflow, isMultiCardDispatchProofColumn, isUploadedToPortalColumnTitle, isDaDefaultWorkflow, isLamprellAlgihazWorkflowTitle, isDaLaneBatchSwimlane } from "../../utils/columnTitles";
+import { isApprovalRequestedColumnTitle, isSailedColumnTitle, isLntSwimlane, isSubseaSwimlane, isBgpSwimlane, isLamprellSaudiSwimlane, isPoshSaudiSwimlane, isPoPendingColumnTitle, isBgpReadyToSubmit, isAwaitingProofCard, isMcDermottWorkflow, isZamilWorkflow, isSubseaWorkflow, isColumnBeforeArchive, isLamprellUaePoReceivedColumn, isLntWorkflow, isLntReceivedFromOps, isLntSubmittedToDa, isLntInvoiceIssued, isLntReadyToSubmit, isDaSupervisorWorkflow, isMultiCardDispatchProofColumn, isUploadedToPortalColumnTitle, isDaDefaultWorkflow, isLamprellAlgihazWorkflowTitle, isDaLaneBatchSwimlane } from "../../utils/columnTitles";
 import { needsExportApprovalCheck } from "../../utils/cardHelpers";
 import useAllSoItemsVerified from "../../hooks/useAllSoItemsVerified";
 import { sanitizeSwimlaneColorCode } from "../../../EditWorkflows/workflow.utils";
@@ -716,7 +716,7 @@ export default function WorkflowColumns({
               );
               const wipDisplay = String(cardCount);
               /* Operator board, ticked cards of the L&T swimlane only (the other clients' lanes keep their own
-                 handling): "Sailed" shows "Send SCC for approval", "Approval Received" shows
+                 handling): "Sailed" shows "Send SCC for approval", "Approval Requested" shows
                  "Upload SCC Documents" for the approved SCCs. */
               const lntLaneIds = swimlaneOrder.filter((laneId) => isLntSwimlane(workflow.swimlanes?.[laneId]));
               /* DA Supervisor "Received from Ops": only the L&T swimlane's ticks count for L&T's SAP invoice upload. */
@@ -739,7 +739,7 @@ export default function WorkflowColumns({
               let lntLaneAction = null;
               if (!isGrouped && lntLaneIds.length > 0) {
                 if (isSailedColumnTitle(firstColumn.title)) lntLaneAction = "sendSccForApproval";
-                else if (isApprovalReceivedColumnTitle(firstColumn.title)) lntLaneAction = "uploadApprovedSccDocuments";
+                else if (isApprovalRequestedColumnTitle(firstColumn.title)) lntLaneAction = "uploadApprovedSccDocuments";
               }
               let invoiceAction = null;
               if (lntLaneAction) invoiceAction = lntLaneAction;

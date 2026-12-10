@@ -812,6 +812,13 @@ const SalesOrderList = ({
   const isOperatorApprovalFlow = isOperatorSrtFlow || isOperatorSoApprovalFlow;
   const isAtSentToDaColumn =
     Array.isArray(stepLabels) && currentStep != null && isSentToDaColumnTitle(stepLabels[currentStep - 1]);
+  // Operator board L&T "Approval Received": the DA team is assigned here too; the backend then moves the card on
+  // to the DA board (a card with details missing is not moved).
+  const isAtLntApprovalReceived =
+    isLntSwimlane({ title: card?.swimlaneTitle }) &&
+    Array.isArray(stepLabels) &&
+    currentStep != null &&
+    isApprovalReceivedColumnTitle(stepLabels[currentStep - 1]);
   const isSrtApprovalContext = isDaVerifyContext || isOperatorApprovalFlow;
   // Operator board: a card of those swimlanes on "Approval Received" takes the signed SO the client sent and,
   // optionally, the client's approval email (da/da_upload_so_approval_proof); the backend then moves the
@@ -3705,8 +3712,8 @@ const SalesOrderList = ({
         </div>
       </div>
 
-      {/* DA Assignment — its own section, above the Accounting Summary; shown only on the "Sent to DA" column */}
-      {isAtSentToDaColumn && (
+      {/* DA Assignment — its own section, above the Accounting Summary; shown only on the "Sent to DA" and L&T "Approval Received" columns */}
+      {(isAtSentToDaColumn || isAtLntApprovalReceived) && (
       <div className="so-summary-section so-da-assignment-section">
         <h3 className="so-summary-section-title">DA Assignment</h3>
         <div className="so-da-assignment-card">

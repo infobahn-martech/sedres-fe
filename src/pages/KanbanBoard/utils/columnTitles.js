@@ -107,10 +107,10 @@ const SENT_TO_DA_COLUMN_PATTERN = /^sent\s+to\s+f?da$/i;
 export const isSentToDaColumnTitle = (columnTitle) =>
   SENT_TO_DA_COLUMN_PATTERN.test(String(columnTitle ?? "").trim());
 
-/* Operator board L&T "Approval Received": its cards are ticked for the bulk "Upload SCC Documents" (approved
-   SCCs and an optional approval email); the cards with a signed SCC then move on to the DA board. */
-export const isLntApprovalReceivedCell = (laneTitle, columnTitle) =>
-  isLntSwimlane({ title: laneTitle }) && isApprovalReceivedColumnTitle(columnTitle);
+/* Operator board L&T "Approval Requested": its cards are ticked for the bulk "Upload SCC Documents" (signed
+   SCCs and an optional approval email); the cards with a signed SCC then move on to "Approval Received". */
+export const isLntApprovalRequestedCell = (laneTitle, columnTitle) =>
+  isLntSwimlane({ title: laneTitle }) && isApprovalRequestedColumnTitle(columnTitle);
 
 const SAILED_COLUMN_PATTERN = /\bsailed\b/i;
 
