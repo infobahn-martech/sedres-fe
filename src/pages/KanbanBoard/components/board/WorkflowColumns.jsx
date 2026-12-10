@@ -1147,6 +1147,10 @@ export default function WorkflowColumns({
                     const column = workflow.columns[colKey];
                     const cards = laneCardsByColumn[colKey];
                     const isCollapsed = collapsedColumnIds.has(column.id);
+                    /* DA board: get_full_board da_lane_columns lists the columns this lane's flow uses
+                       (da_flow_step); the rest are greyed out. Lanes missing from the map stay as-is. */
+                    const laneFlowColumns = workflow.daLaneColumns?.[laneId];
+                    const isOutOfFlow = Boolean(laneFlowColumns) && !laneFlowColumns.has(String(colKey));
 
                     /* Collapsed client row: compact cells with a count per populated cell (cards are
                        not rendered); clicking a populated cell expands the row. */
@@ -1156,7 +1160,7 @@ export default function WorkflowColumns({
                       return (
                         <div
                           key={`${laneId}-${column.id}`}
-                          className={`kanban-matrix-collapsed-cell ${cellCount > 0 ? "kanban-matrix-collapsed-cell--populated" : ""}`}
+                          className={`kanban-matrix-collapsed-cell ${cellCount > 0 ? "kanban-matrix-collapsed-cell--populated" : ""} ${isOutOfFlow ? "kanban-matrix-collapsed-cell--out-of-flow" : ""}`}
                           style={{ minHeight: `${MATRIX_COLLAPSED_ROW_HEIGHT}px`, "--stage-color": column.color }}
                           {...(cellCount > 0
                             ? {
@@ -1189,6 +1193,7 @@ export default function WorkflowColumns({
                         setSelectedCard={onSelectCard}
                         cardsById={cardsById}
                         isCollapsed={isCollapsed}
+                        isOutOfFlow={isOutOfFlow}
                         onContextMenu={onContextMenu}
                         columnHeight={isMatrixLayout ? MATRIX_ROW_MIN_HEIGHT : maxHeight}
                         onHeightChange={onHeightChange}
