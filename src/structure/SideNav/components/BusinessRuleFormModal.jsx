@@ -47,6 +47,7 @@ import '../../../design/scss/business-rule-when-deadline.scss';
 import SedresColorPicker from '../../../components/SedresColorPicker/SedresColorPicker';
 import { PRIMARY_PRESET_COLORS, SECONDARY_PRESET_COLORS, normalizeHexColor } from '../../../components/SedresColorPicker/sedresColorPickerConstants';
 import DeleteConfirmationModal from '../../../components/DeleteConfirmationModal';
+import { notify } from '../../../components/Toaster';
 import toastSuccessIcon from '../../../assets/images/toast-success.svg';
 import '../../../design/scss/structure/side-nav/BlockersListModal.scss';
 
@@ -5010,6 +5011,7 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
   // "if parent/child card matches this filter" property chips.
   const [updateRelatedActions, setUpdateRelatedActions] = useState([]);
   const [showUpdateRelatedFieldPicker, setShowUpdateRelatedFieldPicker] = useState(false);
+  const [blinkPickerActionId, setBlinkPickerActionId] = useState(null);
   const [activeUpdateRelatedActionId, setActiveUpdateRelatedActionId] = useState(null);
   // Shared by both the move and update-related sections' nested "if parent/child card
   // matches this filter" property picker — only one such picker can be open at a time,
@@ -7139,6 +7141,22 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
     setUpdateActions((prev) => prev.map((a) => (a.id === actionId ? { ...a, [field]: value } : a)));
   };
 
+  // Blink "until" picks one field. Regular fields are sent by field_key (blinkUntil list), so the
+  // picked field is matched to that list by label; custom fields are sent by id.
+  const handleSelectBlinkUntilField = (field, category) => {
+    const isCustom = category.category_key === 'custom';
+    const label = getFieldLabel(field).trim().toLowerCase();
+    const regularMatch = isCustom
+      ? null
+      : (blinkUntil?.regular_fields ?? []).find((f) => String(f.field_label).trim().toLowerCase() === label);
+    if (!isCustom && !regularMatch) {
+      notify('This field cannot be used for blink', 'error');
+      return;
+    }
+    handleSetUpdateActionField(blinkPickerActionId, 'untilField', regularMatch?.field_key ?? '');
+    handleSetUpdateActionField(blinkPickerActionId, 'untilCustomFieldId', isCustom ? field.custom_field_id : '');
+  };
+
   const handleToggleUpdateTagSelection = (actionId, tag) => {
     setUpdateActions((prev) => prev.map((a) => {
       if (a.id !== actionId) return a;
@@ -8837,6 +8855,9 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
                         const savedUntilCustom = action.untilCustomFieldId
                           ? blinkCustomFields.find((f) => isSameCustomField(f, action.untilCustomFieldId))
                           : null;
+                        const untilLabel = savedUntilCustom
+                          ? getFieldLabel(savedUntilCustom)
+                          : (blinkUntil?.regular_fields ?? []).find((f) => f.field_key === action.untilField)?.field_label;
                         const isColorOpen = openUpdateColorActionId === action.id;
                         return (
                           <div key={action.id} className="br-link-card">
@@ -8884,40 +8905,15 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
                             {isBlink && (
                               <>
                                 <span className="br-sticker-action-label">until</span>
-                                <select
-                                  className="br-update-action-value-input"
-                                  aria-label="Until field"
-                                  value={action.untilCustomFieldId
-                                    ? `custom:${savedUntilCustom?.custom_field_id ?? action.untilCustomFieldId}`
-                                    : action.untilField ? `regular:${action.untilField}` : ''}
-                                  onChange={(e) => {
-                                    const [type, id = ''] = e.target.value.split(':');
-                                    handleSetUpdateActionField(action.id, 'untilField', type === 'regular' ? id : '');
-                                    handleSetUpdateActionField(action.id, 'untilCustomFieldId', type === 'custom' ? id : '');
-                                  }}
+                                {untilLabel && <span className="business-rule-form-action-chip-label">{untilLabel}</span>}
+                                <button
+                                  type="button"
+                                  className="business-rule-form-add-link"
+                                  onClick={() => setBlinkPickerActionId(action.id)}
                                 >
-                                  <option value="">Select field</option>
-                                  <optgroup label="Card fields">
-                                    {(blinkUntil?.regular_fields ?? []).map((f) => (
-                                      <option key={f.field_key} value={`regular:${f.field_key}`}>{f.field_label}</option>
-                                    ))}
-                                  </optgroup>
-                                  <optgroup label="Custom fields">
-                                    {blinkCustomFields.map((f) => (
-                                      <option key={f.custom_field_id} value={`custom:${f.custom_field_id}`} title={getFieldHint(f)}>{getFieldLabel(f)}</option>
-                                    ))}
-                                  </optgroup>
-                                </select>
-                                <select
-                                  className="br-update-action-value-input"
-                                  aria-label="Until how"
-                                  value={action.untilMode}
-                                  onChange={(e) => handleSetUpdateActionField(action.id, 'untilMode', e.target.value)}
-                                >
-                                  {(blinkUntil?.modes ?? []).map((m) => (
-                                    <option key={m.value} value={m.value}>{m.label}</option>
-                                  ))}
-                                </select>
+                                  <FiPlus size={14} aria-hidden />
+                                  {untilLabel ? 'Change field' : 'Add fields'}
+                                </button>
                               </>
                             )}
                           </div>
@@ -10127,6 +10123,15 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
         .map((a) => a.key)}
       triggerTypeId={rule.id}
       actionTypeId={updateActionTypeId}
+    />
+
+    <CardPropertyMatchModal
+      show={blinkPickerActionId != null}
+      onClose={() => setBlinkPickerActionId(null)}
+      onSelect={handleSelectBlinkUntilField}
+      existingFieldLabels={[]}
+      triggerTypeId={rule.id}
+      showTimeUnit={false}
     />
 
     <RefineUpdateCriteriaModal
