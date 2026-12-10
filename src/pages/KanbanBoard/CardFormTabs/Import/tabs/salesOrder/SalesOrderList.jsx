@@ -2387,6 +2387,8 @@ const SalesOrderList = ({
   const isEligibleForWo = (order) => !order.workOrder && Number(order.woStatus) !== 1;
   // GRN is generated against a submitted PO, so only rows with a PO and no GRN yet are selectable.
   const isEligibleForGrn = (order) => Boolean(order.poId) && !order.grnNo;
+  // GRN checkbox is selectable on every row without a GRN; PO presence is validated on Generate GRN.
+  const isSelectableForGrn = (order) => !order.grnNo;
 
   const handleItemCheckboxToggle = (itemId, checked, setSelected) => {
     if (isDAModule) return; // Exclude DA module
@@ -2583,7 +2585,11 @@ const SalesOrderList = ({
       .map((id) => displayOrderList.find((o) => o.id === id))
       .filter((o) => o && isEligibleForGrn(o));
     if (validOrders.length === 0) {
-      useAlertReducer.getState().error("Selected items already have a GRN. Please refresh and try again.");
+      useAlertReducer.getState().error("Generate a PO for the selected items before generating a GRN.");
+      return;
+    }
+    if (validOrders.length < selectedGrnItems.size) {
+      useAlertReducer.getState().error("Some selected items have no PO. Generate a PO for them first.");
       return;
     }
     const poIds = new Set(validOrders.map((o) => o.poId));
@@ -2892,10 +2898,12 @@ const SalesOrderList = ({
         </div>
       </td>
 
-      {/* GRN — checkbox to select for Generate GRN (rows with a PO), or the existing GRN number */}
+      {/* GRN — existing GRN number, else a checkbox for Generate GRN */}
       <td>
         <div className="sales-order-table-cell" style={{ textAlign: "center" }}>
-          {!isDAModule && isEligibleForGrn(order) ? (
+          {order.grnNo ? (
+            order.grnNo
+          ) : !isDAModule ? (
             <input
               type="checkbox"
               checked={selectedGrnItems.has(order.id)}
@@ -2904,7 +2912,7 @@ const SalesOrderList = ({
               style={{ width: "18px", height: "18px", cursor: "pointer" }}
             />
           ) : (
-            order.grnNo || "—"
+            "—"
           )}
         </div>
       </td>
@@ -2970,6 +2978,25 @@ const SalesOrderList = ({
                 </button>
               )}
             </>
+          )}
+        </div>
+      </td>
+
+      {/* Remarks — per-item remarks (local form state only; no save API for item remarks yet) */}
+      <td>
+        <div className="sales-order-table-cell">
+          {readOnly ? (
+            <span title={order.remarks || ""}>{order.remarks || "—"}</span>
+          ) : (
+            <textarea
+              className="sales-order-remarks-textarea"
+              rows={1}
+              placeholder="Add remarks..."
+              title={order.remarks || ""}
+              value={order.remarks || ""}
+              onChange={(e) => handleFieldChange(order.id, "remarks", e.target.value)}
+              aria-label="Item remarks"
+            />
           )}
         </div>
       </td>
@@ -3784,6 +3811,7 @@ const SalesOrderList = ({
                   {renderTableHeader("Third Party", "col-third-party")}
                   {renderTableHeader("Supporting Documents", "col-documents")}
                   {renderTableHeader("Supplier Code", "col-supplier")}
+                  {renderTableHeader("Remarks", "col-remarks")}
                   {showActionColumn && renderTableHeader("Action", "col-verify")}
                 </tr>
               </thead>
@@ -3791,7 +3819,7 @@ const SalesOrderList = ({
                 {displayOrderList.length === 0 && !isLoadingSalesOrder && (
                   <tr>
                     <td
-                      colSpan={14 + (showActionColumn ? 1 : 0)}
+                      colSpan={15 + (showActionColumn ? 1 : 0)}
                       style={{ padding: "28px 16px", textAlign: "center", color: "#64748b", fontSize: "14px" }}
                     >
                       No sales order line items for this call.
@@ -3826,7 +3854,7 @@ const SalesOrderList = ({
                         }}
                         style={{ cursor: "pointer", backgroundColor: isExpanded ? "rgba(42, 0, 255, 0.05)" : "#ffffff" }}
                       >
-                        <td colSpan={showActionColumn ? 15 : 14} style={{ padding: "12px 16px" }}>
+                        <td colSpan={showActionColumn ? 16 : 15} style={{ padding: "12px 16px" }}>
                           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
                             <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
                               {!isDAModule && (
@@ -3851,13 +3879,13 @@ const SalesOrderList = ({
                                   onClick={(e) => e.stopPropagation()}
                                 />
                               )}
-                              {!isDAModule && orders.some(isEligibleForGrn) && (
+                              {!isDAModule && orders.some(isSelectableForGrn) && (
                                 <GroupCheckbox
-                                  checked={isGroupAllSelected(orders, selectedGrnItems, isEligibleForGrn)}
-                                  indeterminate={isGroupSomeSelected(orders, selectedGrnItems, isEligibleForGrn)}
+                                  checked={isGroupAllSelected(orders, selectedGrnItems, isSelectableForGrn)}
+                                  indeterminate={isGroupSomeSelected(orders, selectedGrnItems, isSelectableForGrn)}
                                   onChange={(e) => {
                                     e.stopPropagation();
-                                    handleGroupSelectAll(orders, e.target.checked, isEligibleForGrn, setSelectedGrnItems);
+                                    handleGroupSelectAll(orders, e.target.checked, isSelectableForGrn, setSelectedGrnItems);
                                   }}
                                   onClick={(e) => e.stopPropagation()}
                                 />

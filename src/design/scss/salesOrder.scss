@@ -1270,6 +1270,59 @@
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
+/* Remarks: collapsed to the same 28px height as the other row controls so rows stay
+   uniform; expands while focused for comfortable multi-line entry. */
+.sales-order-table-container .sales-order-table .sales-order-remarks-textarea {
+  display: block;
+  width: 100%;
+  height: 28px;
+  min-height: 28px;
+  padding: 5px 8px;
+  border: 1px solid var(--border-primary);
+  border-radius: 7px;
+  background: var(--surface-primary);
+  color: var(--text-primary);
+  font-size: 12px;
+  font-family: "Manrope", sans-serif;
+  line-height: 16px;
+  resize: none;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  box-sizing: border-box;
+  transition: height 0.15s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+
+  &::placeholder {
+    color: var(--text-secondary);
+  }
+
+  &:focus {
+    height: 64px;
+    overflow-y: auto;
+    white-space: pre-wrap;
+    outline: none;
+    border-color: #9da8ff;
+    box-shadow: 0 0 0 3px rgba(157, 168, 255, 0.22);
+  }
+}
+
+/* Row selection checkboxes (Work Order / PO / GRN): brand accent + soft focus ring
+   instead of the browser's default black outline. */
+.sales-order-table-container .sales-order-table td input[type="checkbox"] {
+  accent-color: #2a00ff;
+  vertical-align: middle;
+
+  &:focus {
+    outline: none;
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(157, 168, 255, 0.35);
+    border-radius: 3px;
+  }
+}
+
 .sales-order-table-container .sales-order-table .sales-order-type-po-select:focus {
   outline: none;
   border-color: #9da8ff;
@@ -1656,8 +1709,11 @@
   color: var(--text-primary);
   display: inline-flex;
   align-items: center;
-  padding: 3px 10px;
+  max-width: 100%;
+  padding: 3px 8px;
   border-radius: 6px;
+  white-space: nowrap;
+  box-sizing: border-box;
   background: linear-gradient(135deg, rgba(42, 0, 255, 0.06), rgba(76, 104, 215, 0.03));
 }
 
@@ -1711,8 +1767,8 @@
   }
 
   .col-total {
-    width: 8%;
-    min-width: 105px;
+    width: 9%;
+    min-width: 135px;
   }
 
   .col-work-order {
@@ -1748,6 +1804,11 @@
   .col-supplier {
     width: 12%;
     min-width: 190px;
+  }
+
+  .col-remarks {
+    width: 12%;
+    min-width: 180px;
   }
 
   .col-verify {
