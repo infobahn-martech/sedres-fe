@@ -9,7 +9,6 @@ import Subtasks from "../KanbanBoard/CardFormTabs/Import/tabs/subTasks/SubTasks"
 import Notes from "../KanbanBoard/CardFormTabs/Import/tabs/notes/Notes";
 import { ServiceSelection } from "../KanbanBoard/CardFormTabs/Import/tabs/husbandry/Husbandry";
 import { CREW_MANAGEMENT_SUBTABS } from "../KanbanBoard/CardFormTabs/Import/tabs/husbandry/components/Husbandry.constants";
-import SalesOrderList from "../KanbanBoard/CardFormTabs/Import/tabs/salesOrder/SalesOrderList";
 import { ReportsLibrary } from "../KanbanBoard/CardFormTabs/Import/tabs/reports/Reports";
 import ActivityLog from "../KanbanBoard/CardFormTabs/Import/tabs/activityLog/ActivityLog";
 import Approval from "../KanbanBoard/CardFormTabs/Export/tabs/approval/Approval";
@@ -296,17 +295,6 @@ const HusbandryPreview = () => (
     />
 );
 
-// The real card's Sales Order list, read-only, fed with the sample order.
-const SalesOrderPreview = () => (
-    <SalesOrderList
-        card={{}}
-        formValues={SAMPLE_SALES_ORDER}
-        handleChange={() => noop}
-        cardColor={PREVIEW_CARD_COLOR}
-        readOnly
-    />
-);
-
 // The real card's report list + preview pane, fed with sample sent reports.
 const ReportsPreview = () => (
     <div className="cardform-body">
@@ -365,7 +353,6 @@ const PREVIEWS = {
     "crew-immigration": CrewImmigrationPreview,
     checklist: ChecklistPreview,
     husbandry: HusbandryPreview,
-    "sales-order": SalesOrderPreview,
     reports: ReportsPreview,
     "document-library": DocumentLibraryPreview,
     comments: CommentsPreview,

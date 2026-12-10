@@ -3,7 +3,6 @@
 const FEATURE_PREVIEWS_BY_TAB = {
     "export approval": "export-approval",
     husbandry: "husbandry",
-    "sales order": "sales-order",
     reports: "reports",
     "document library": "document-library",
     comments: "comments",
