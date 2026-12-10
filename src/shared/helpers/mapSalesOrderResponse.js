@@ -61,6 +61,7 @@ export function mapSalesOrderResponse(apiData) {
       soDaCoordinatorIds: [],
       soBillingEntityFields: [],
       soDaCardId: "",
+      soCanMoveBackToOperations: false,
       soSubtotal: "",
       soTotalDiscount: "",
       soDiscountPercentage: "",
@@ -203,6 +204,8 @@ export function mapSalesOrderResponse(apiData) {
     soBillingEntityFields: mapBillingEntityFields(apiData.billing_entity_fields),
     // card_id that da/assign_da_team expects for this sales order's card.
     soDaCardId: apiData.da_team?.card_id != null ? String(apiData.da_team.card_id) : "",
+    // da_team.can_move_back_to_operations: the card is in "Received from Ops" and not batched.
+    soCanMoveBackToOperations: apiData.da_team?.can_move_back_to_operations === true,
     soSubtotal: asNumString(apiData.subtotal),
     soTotalDiscount: asNumString(apiData.total_discount),
     soDiscountPercentage: apiData.discount_percentage != null ? String(apiData.discount_percentage).trim() : "",
