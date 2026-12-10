@@ -45,7 +45,10 @@ const GeneratePOModal = ({
   purchaseOrderId = null,
   onCopyToGoodsReceipt,
   initialDiscountPercentage = 0,
+  openGoodsReceiptOnLoad = false,
 }) => {
+  const [isPurchaseOrderLoaded, setIsPurchaseOrderLoaded] = useState(false);
+  const autoOpenedGrnRef = useRef(false);
   const [copyToOpen, setCopyToOpen] = useState(false);
   const [vendorRefNo, setVendorRefNo] = useState("");
   const [discountPercentage, setDiscountPercentage] = useState(String(initialDiscountPercentage ?? 0));
@@ -146,6 +149,7 @@ const GeneratePOModal = ({
           rounding_rate: data.rounding,
           grand_total: data.total_payment_due,
         });
+        setIsPurchaseOrderLoaded(true);
       })
       .catch(() => {
         // Keep prop-based defaults and local calc fallback on failure.
@@ -306,6 +310,21 @@ const GeneratePOModal = ({
       totalPaymentDue: grandTotal,
     });
   };
+
+  // Generate GRN bulk action: once the PO and its vendor are resolved, hand off to the
+  // Goods Receipt preview exactly as "Copy To → Goods Receipt PO" would.
+  const isVendorResolved =
+    poVendorId == null ||
+    selectedVendorCode !== "" ||
+    !vendors.some((v) => String(v.id) === String(poVendorId));
+  useEffect(() => {
+    if (!openGoodsReceiptOnLoad || autoOpenedGrnRef.current) return;
+    if (!purchaseOrderId || !isPurchaseOrderLoaded || isLoadingVendors || !isVendorResolved) return;
+    autoOpenedGrnRef.current = true;
+    handleCopyToGoodsReceipt();
+    // handleCopyToGoodsReceipt reads the latest render's values; the guards above gate when it fires.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openGoodsReceiptOnLoad, purchaseOrderId, isPurchaseOrderLoaded, isLoadingVendors, isVendorResolved]);
 
   if (!show) return null;
 
@@ -622,6 +641,7 @@ GeneratePOModal.propTypes = {
   purchaseOrderId: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
   onCopyToGoodsReceipt: PropTypes.func,
   initialDiscountPercentage: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
+  openGoodsReceiptOnLoad: PropTypes.bool,
 };
 
 export default GeneratePOModal;

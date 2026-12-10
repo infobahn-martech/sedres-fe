@@ -500,6 +500,9 @@ const SalesOrderList = ({
   // has a PO can still be selected for Work Order, and vice versa.
   const [selectedPoItems, setSelectedPoItems] = useState(new Set());
   const [selectedWoItems, setSelectedWoItems] = useState(new Set());
+  const [selectedGrnItems, setSelectedGrnItems] = useState(new Set());
+  // Opens the PO modal straight into its Goods Receipt preview (Generate GRN bulk action).
+  const [openGrnOnPoLoad, setOpenGrnOnPoLoad] = useState(false);
   // Per-item verification (DA-only column) — persisted via da/da_verify_sales_line_item.
   // useDaLocalVerifiedItems (daStore.js) holds the tick per call + so_item_id; it is seeded on
   // load from each item's own item_status (see apiVerifiedItemIds below) so the ticks survive a
@@ -2020,6 +2023,11 @@ const SalesOrderList = ({
         next.delete(deletingItem.id);
         return next;
       });
+      setSelectedGrnItems((prev) => {
+        const next = new Set(prev);
+        next.delete(deletingItem.id);
+        return next;
+      });
       setVerifyingItemIds((prev) => {
         const next = new Set(prev);
         next.delete(deletingItem.id);
@@ -2287,6 +2295,8 @@ const SalesOrderList = ({
   // rather than by disabling the whole bulk action after the fact.
   const isEligibleForPo = (order) => !order.poNo;
   const isEligibleForWo = (order) => !order.workOrder && Number(order.woStatus) !== 1;
+  // GRN is generated against a submitted PO, so only rows with a PO and no GRN yet are selectable.
+  const isEligibleForGrn = (order) => Boolean(order.poId) && !order.grnNo;
 
   const handleItemCheckboxToggle = (itemId, checked, setSelected) => {
     if (isDAModule) return; // Exclude DA module
@@ -2334,6 +2344,7 @@ const SalesOrderList = ({
 
   const canGeneratePO = selectedPoItems.size > 0;
   const canGenerateWorkOrder = selectedWoItems.size > 0;
+  const canGenerateGRN = selectedGrnItems.size > 0;
 
   const handleGenerateWorkOrder = () => {
     if (!canGenerateWorkOrder) return;
@@ -2435,18 +2446,21 @@ const SalesOrderList = ({
     setGeneratePOItemIds(validItemIds);
     setGeneratePOError(null);
     setLastGeneratedPurchaseOrderId(null);
+    setOpenGrnOnPoLoad(false);
     setShowGeneratePOPopup(true);
   };
 
   const handleCloseGeneratePOPopup = () => {
     if (isGeneratingPO) return;
     setShowGeneratePOPopup(false);
+    setOpenGrnOnPoLoad(false);
   };
 
   const handleCopyToGoodsReceipt = (poDetails) => {
     setGrnDetails({ ...poDetails, purchaseOrderId: lastGeneratedPurchaseOrderId });
     setShowGRNModal(true);
     setShowGeneratePOPopup(false);
+    setOpenGrnOnPoLoad(false);
   };
 
   const handleCloseGRNModal = () => {
@@ -2467,7 +2481,28 @@ const SalesOrderList = ({
     setGeneratePOItemIds(itemIds);
     setGeneratePOError(null);
     setLastGeneratedPurchaseOrderId(order.poId);
+    setOpenGrnOnPoLoad(false);
     setShowGeneratePOPopup(true);
+  };
+
+  // sales_order/generate_grn takes a single purchase_order_id, so the selected rows must all
+  // belong to one PO. The PO modal loads that PO and hands off to the Goods Receipt preview.
+  const handleGenerateGRN = () => {
+    if (!canGenerateGRN) return;
+    const validOrders = Array.from(selectedGrnItems)
+      .map((id) => displayOrderList.find((o) => o.id === id))
+      .filter((o) => o && isEligibleForGrn(o));
+    if (validOrders.length === 0) {
+      useAlertReducer.getState().error("Selected items already have a GRN. Please refresh and try again.");
+      return;
+    }
+    const poIds = new Set(validOrders.map((o) => o.poId));
+    if (poIds.size > 1) {
+      useAlertReducer.getState().error("Select items from a single PO to generate a GRN.");
+      return;
+    }
+    handleOpenExistingPO(validOrders[0]);
+    setOpenGrnOnPoLoad(true);
   };
 
   const handleCreateGRN = async (details) => {
@@ -2507,6 +2542,8 @@ const SalesOrderList = ({
       }
       useAlertReducer.getState().success("Goods receipt generated successfully.");
       handleCloseGRNModal();
+      setSelectedGrnItems(new Set());
+      if (refreshSalesOrder) await refreshSalesOrder();
     } catch (err) {
       const msg =
         err?.response?.data?.message ||
@@ -2761,6 +2798,23 @@ const SalesOrderList = ({
             </button>
           ) : (
             "—"
+          )}
+        </div>
+      </td>
+
+      {/* GRN — checkbox to select for Generate GRN (rows with a PO), or the existing GRN number */}
+      <td>
+        <div className="sales-order-table-cell" style={{ textAlign: "center" }}>
+          {!isDAModule && isEligibleForGrn(order) ? (
+            <input
+              type="checkbox"
+              checked={selectedGrnItems.has(order.id)}
+              onChange={(e) => handleItemCheckboxToggle(order.id, e.target.checked, setSelectedGrnItems)}
+              aria-label="Select for Generate GRN"
+              style={{ width: "18px", height: "18px", cursor: "pointer" }}
+            />
+          ) : (
+            order.grnNo || "—"
           )}
         </div>
       </td>
@@ -3521,7 +3575,7 @@ const SalesOrderList = ({
         {/* Right: Table view + Accounting Summary — wider column */}
         <div className="so-right-panel">
           {/* Sticky Bulk Action Bar — each button only appears once its own selection is non-empty */}
-          {!isDAModule && (canGeneratePO || canGenerateWorkOrder) && (
+          {!isDAModule && (canGeneratePO || canGenerateWorkOrder || canGenerateGRN) && (
             <div ref={bulkActionBarRef} className="so-bulk-action-bar so-bulk-action-bar-compact">
               <div className="so-bulk-action-buttons">
                 {canGeneratePO && (
@@ -3532,6 +3586,16 @@ const SalesOrderList = ({
                   >
                     <FiClipboard className="so-bulk-btn-icon" />
                     Generate PO ({selectedPoItems.size})
+                  </button>
+                )}
+                {canGenerateGRN && (
+                  <button
+                    type="button"
+                    onClick={handleGenerateGRN}
+                    className="so-bulk-btn so-bulk-btn-generate-po"
+                  >
+                    <FiClipboard className="so-bulk-btn-icon" />
+                    Generate GRN ({selectedGrnItems.size})
                   </button>
                 )}
                 {canGenerateWorkOrder && (
@@ -3600,6 +3664,7 @@ const SalesOrderList = ({
                   {renderTableHeader("Total Amount", "col-total")}
                   {renderTableHeader("Work Order No.", "col-work-order")}
                   {renderTableHeader("PO No.", "col-po-no")}
+                  {renderTableHeader("GRN", "col-grn")}
                   {renderTableHeader("Type of PO", "col-type-po")}
                   {renderTableHeader("Third Party", "col-third-party")}
                   {renderTableHeader("Supporting Documents", "col-documents")}
@@ -3611,7 +3676,7 @@ const SalesOrderList = ({
                 {displayOrderList.length === 0 && !isLoadingSalesOrder && (
                   <tr>
                     <td
-                      colSpan={13 + (showActionColumn ? 1 : 0)}
+                      colSpan={14 + (showActionColumn ? 1 : 0)}
                       style={{ padding: "28px 16px", textAlign: "center", color: "#64748b", fontSize: "14px" }}
                     >
                       No sales order line items for this call.
@@ -3646,7 +3711,7 @@ const SalesOrderList = ({
                         }}
                         style={{ cursor: "pointer", backgroundColor: isExpanded ? "rgba(42, 0, 255, 0.05)" : "#ffffff" }}
                       >
-                        <td colSpan={showActionColumn ? 14 : 13} style={{ padding: "12px 16px" }}>
+                        <td colSpan={showActionColumn ? 15 : 14} style={{ padding: "12px 16px" }}>
                           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
                             <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
                               {!isDAModule && (
@@ -3667,6 +3732,17 @@ const SalesOrderList = ({
                                   onChange={(e) => {
                                     e.stopPropagation();
                                     handleGroupSelectAll(orders, e.target.checked, isEligibleForWo, setSelectedWoItems);
+                                  }}
+                                  onClick={(e) => e.stopPropagation()}
+                                />
+                              )}
+                              {!isDAModule && orders.some(isEligibleForGrn) && (
+                                <GroupCheckbox
+                                  checked={isGroupAllSelected(orders, selectedGrnItems, isEligibleForGrn)}
+                                  indeterminate={isGroupSomeSelected(orders, selectedGrnItems, isEligibleForGrn)}
+                                  onChange={(e) => {
+                                    e.stopPropagation();
+                                    handleGroupSelectAll(orders, e.target.checked, isEligibleForGrn, setSelectedGrnItems);
                                   }}
                                   onClick={(e) => e.stopPropagation()}
                                 />
@@ -4004,6 +4080,7 @@ const SalesOrderList = ({
           remarks={soRemarks}
           purchaseOrderId={lastGeneratedPurchaseOrderId}
           onCopyToGoodsReceipt={handleCopyToGoodsReceipt}
+          openGoodsReceiptOnLoad={openGrnOnPoLoad}
           initialDiscountPercentage={formValues.soDiscountPercentage || 0}
         />
       )}
