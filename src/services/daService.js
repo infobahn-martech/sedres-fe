@@ -14,6 +14,10 @@ const updateStatus = (payload) => Gateway.post('/da/update_status', payload);
  * @param {{ card_id: number, supervisor_id: number|null, coordinator_ids: number[] }} payload
  */
 const assignDaTeam = (payload) => Gateway.post('/da/assign_da_team', payload);
+/** @param {{ call_id: number, card_id: number, reason: string }} payload - one "Received from Ops" card that is
+ * not batched. On success the card lands on "Rejected by DA" in its operations lane.
+ * @returns {Promise<{ data: { status: 'success', data: { message: string, card_positions?: object[] } } | { status: 'error', message: string } }>} */
+const returnToOperations = (payload) => Gateway.post('/da/return_to_operations', payload);
 /** @param {{ call_id: number, card_id: number }} payload - one "Rejected by DA" card.
  * @returns {Promise<{ data: { status: 'success', data: { moved: boolean, message: string, reasons?: string[],
  *   card_positions?: object[] } } | { status: 'error', message: string } }>}
@@ -461,5 +465,6 @@ export default {
   getInvoiceSubmissionDraft,
   sendInvoiceSubmission,
   assignDaTeam,
+  returnToOperations,
   sendBackToDa,
 };

@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useRef, useMemo, useCallback } from "react";
 import PropTypes from "prop-types";
-import { FiFilePlus, FiFileText, FiClipboard, FiTool, FiCheck, FiX, FiChevronLeft, FiChevronRight, FiRefreshCw, FiUpload, FiTrash2, FiSend } from "react-icons/fi";
+import { FiFilePlus, FiFileText, FiClipboard, FiTool, FiCheck, FiX, FiChevronLeft, FiChevronRight, FiRefreshCw, FiUpload, FiTrash2, FiCornerUpLeft, FiSend } from "react-icons/fi";
 import { Tooltip } from "react-tooltip";
 import "react-tooltip/dist/react-tooltip.css";
 import "@/design/scss/salesOrder.scss";
@@ -444,6 +444,7 @@ const SalesOrderList = ({
   const soRemarks = formValues.soRemarks || "";
   const soDaSupervisorIds = Array.isArray(formValues.soDaSupervisorIds) ? formValues.soDaSupervisorIds : [];
   const soDaCoordinatorIds = Array.isArray(formValues.soDaCoordinatorIds) ? formValues.soDaCoordinatorIds : [];
+  const canMoveBackToOperations = formValues.soCanMoveBackToOperations === true;
   const soDaWaitingReasons = Array.isArray(formValues.soDaWaitingReasons) ? formValues.soDaWaitingReasons : [];
   const soDaReturned = formValues.soDaReturned || null;
   const [sendToDaReasons, setSendToDaReasons] = useState([]);
@@ -1853,6 +1854,48 @@ const SalesOrderList = ({
     }
   };
 
+  // "Move Back to Operations": da/return_to_operations needs a reason and puts the card on "Rejected by DA"
+  // in its operations lane, so the card closes on success.
+  const [showMoveBackModal, setShowMoveBackModal] = useState(false);
+  const [moveBackReason, setMoveBackReason] = useState("");
+  const [isMovingBack, setIsMovingBack] = useState(false);
+  const closeMoveBackModal = () => {
+    if (isMovingBack) return;
+    setShowMoveBackModal(false);
+    setMoveBackReason("");
+  };
+  const handleMoveBackToOperations = async () => {
+    const reason = moveBackReason.trim();
+    if (!reason || isMovingBack) return;
+    const moveCardId = card?.id ?? card?.card_id ?? card?.cardId ?? daCardId;
+    if (!callId || !moveCardId) {
+      useAlertReducer.getState().error("Unable to move back to operations: call or card id is missing.");
+      return;
+    }
+    setIsMovingBack(true);
+    try {
+      const { data } = await daService.returnToOperations({
+        call_id: Number(callId),
+        card_id: Number(moveCardId),
+        reason,
+      });
+      if (data?.status !== "success") {
+        useAlertReducer.getState().error(data?.message || "Failed to move the card back to operations.");
+        return;
+      }
+      useAlertReducer.getState().success(data.data?.message || "Card moved back to operations.");
+      setShowMoveBackModal(false);
+      setMoveBackReason("");
+      onCloseCard?.();
+    } catch (err) {
+      useAlertReducer
+        .getState()
+        .error(err?.response?.data?.message || err?.message || "Failed to move the card back to operations.");
+    } finally {
+      setIsMovingBack(false);
+    }
+  };
+
   // "Send to DA" on "Rejected by DA": da/send_back_to_da moves a ready card to the DA board (moved true); a card
   // still missing something stays (moved false) and the response's reasons are listed in the banner.
   const [isSendingToDa, setIsSendingToDa] = useState(false);
@@ -3226,6 +3269,18 @@ const SalesOrderList = ({
             </button>
           )}
 
+          {canMoveBackToOperations && !readOnly && (
+            <button
+              type="button"
+              className="sales-order-da-status-button"
+              title="Send this card back to operations"
+              onClick={() => setShowMoveBackModal(true)}
+            >
+              <FiCornerUpLeft />
+              Move Back to Operations
+            </button>
+          )}
+
           {isAtRejectedByDa && !readOnly && (
             <button
               type="button"
@@ -4249,6 +4304,45 @@ const SalesOrderList = ({
       )}
 
       {/* Zamil Marine Upload Documents — the signed SO, the PR and the approval email, via da/da_upload_so_approval_proof. */}
+      {canMoveBackToOperations && (
+        <CustomModal
+          show={showMoveBackModal}
+          closeModal={closeMoveBackModal}
+          header={<h5 className="modal-title mb-0">Move Back to Operations</h5>}
+          body={
+            <div className="modal-body">
+              <label className="form-label" htmlFor="so-move-back-reason">
+                Reason
+              </label>
+              <textarea
+                id="so-move-back-reason"
+                className="form-control"
+                rows={3}
+                value={moveBackReason}
+                onChange={(e) => setMoveBackReason(e.target.value)}
+                disabled={isMovingBack}
+                placeholder="Why is this card going back to operations?"
+              />
+            </div>
+          }
+          footer={
+            <div className="modal-footer">
+              <button type="button" className="btn btn-light" onClick={closeMoveBackModal} disabled={isMovingBack}>
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={handleMoveBackToOperations}
+                disabled={isMovingBack || !moveBackReason.trim()}
+              >
+                {isMovingBack ? "Moving..." : "Move Back"}
+              </button>
+            </div>
+          }
+        />
+      )}
+
       {isDaVerifyContext && isZamilMarineWorkflowCard && (
         <SeApprovalUploadModal
           show={showUploadDocumentsModal}
