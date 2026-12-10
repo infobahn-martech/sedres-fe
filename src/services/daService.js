@@ -18,6 +18,12 @@ const assignDaTeam = (payload) => Gateway.post('/da/assign_da_team', payload);
  * not batched. On success the card lands on "Rejected by DA" in its operations lane.
  * @returns {Promise<{ data: { status: 'success', data: { message: string, card_positions?: object[] } } | { status: 'error', message: string } }>} */
 const returnToOperations = (payload) => Gateway.post('/da/return_to_operations', payload);
+/** @param {{ call_id: number, card_id: number }} payload - one "Rejected by DA" card.
+ * @returns {Promise<{ data: { status: 'success', data: { moved: boolean, message: string, reasons?: string[],
+ *   card_positions?: object[] } } | { status: 'error', message: string } }>}
+ * moved true: the card is back on the DA board ("Received from Ops"); moved false: it stays in "Rejected by DA"
+ * and reasons lists what is still missing. */
+const sendBackToDa = (payload) => Gateway.post('/da/send_back_to_da', payload);
 /** @param {{ so_item_id: string|number }} payload */
 const deleteSalesLineItem = (payload) => Gateway.post('/da/da_delete_sales_line_item', payload);
 /** @param {{ so_item_id: string|number }} payload */
@@ -460,4 +466,5 @@ export default {
   sendInvoiceSubmission,
   assignDaTeam,
   returnToOperations,
+  sendBackToDa,
 };

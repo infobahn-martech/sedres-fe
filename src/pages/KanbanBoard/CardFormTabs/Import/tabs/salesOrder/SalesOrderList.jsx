@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useRef, useMemo, useCallback } from "react";
 import PropTypes from "prop-types";
-import { FiFilePlus, FiFileText, FiClipboard, FiTool, FiCheck, FiX, FiChevronLeft, FiChevronRight, FiRefreshCw, FiUpload, FiTrash2, FiCornerUpLeft } from "react-icons/fi";
+import { FiFilePlus, FiFileText, FiClipboard, FiTool, FiCheck, FiX, FiChevronLeft, FiChevronRight, FiRefreshCw, FiUpload, FiTrash2, FiCornerUpLeft, FiSend } from "react-icons/fi";
 import { Tooltip } from "react-tooltip";
 import "react-tooltip/dist/react-tooltip.css";
 import "@/design/scss/salesOrder.scss";
@@ -30,7 +30,7 @@ import SoApprovalEmailModal from "./SoApprovalEmailModal";
 import DocumentListModal from "./DocumentListModal";
 import UploadInvoiceModal from "@/components/UploadInvoiceModal";
 import { compressPdfFiles } from "@/shared/utils/compressPdf";
-import { isApprovalRequestedColumnTitle, isSailedColumnTitle, isApprovalReceivedColumnTitle, isSentToDaColumnTitle, isLntSwimlane, isSubseaSwimlane, isBgpSwimlane, isLamprellSaudiSwimlane, isPoshSaudiSwimlane } from "@/pages/KanbanBoard/utils/columnTitles";
+import { isApprovalRequestedColumnTitle, isSailedColumnTitle, isApprovalReceivedColumnTitle, isSentToDaColumnTitle, isRejectedByDaColumnTitle, isLntSwimlane, isSubseaSwimlane, isBgpSwimlane, isLamprellSaudiSwimlane, isPoshSaudiSwimlane } from "@/pages/KanbanBoard/utils/columnTitles";
 import { SO_TYPE_OPTIONS, VERIFIED_ITEM_STATUS, areAllSoItemsVerifiedForCall } from "@/pages/KanbanBoard/utils/soItemsVerification";
 import SeApprovalUploadModal from "@/pages/KanbanBoard/components/board/SeApprovalUploadModal";
 import CustomModal from "@/components/CustomModal";
@@ -445,6 +445,10 @@ const SalesOrderList = ({
   const soDaSupervisorIds = Array.isArray(formValues.soDaSupervisorIds) ? formValues.soDaSupervisorIds : [];
   const soDaCoordinatorIds = Array.isArray(formValues.soDaCoordinatorIds) ? formValues.soDaCoordinatorIds : [];
   const canMoveBackToOperations = formValues.soCanMoveBackToOperations === true;
+  const soDaWaitingReasons = Array.isArray(formValues.soDaWaitingReasons) ? formValues.soDaWaitingReasons : [];
+  const soDaReturned = formValues.soDaReturned || null;
+  const [sendToDaReasons, setSendToDaReasons] = useState([]);
+  const missingReasons = sendToDaReasons.length ? sendToDaReasons : soDaWaitingReasons;
 
   // Options for the DA Supervisor / DA Coordinator multi-selects (users/get_users_by_role).
   const { options: daSupervisorOptions, loading: daSupervisorsLoading } = useUserOptionsByRole(DA_SUPERVISOR_ROLE_ID);
@@ -501,6 +505,9 @@ const SalesOrderList = ({
   // has a PO can still be selected for Work Order, and vice versa.
   const [selectedPoItems, setSelectedPoItems] = useState(new Set());
   const [selectedWoItems, setSelectedWoItems] = useState(new Set());
+  const [selectedGrnItems, setSelectedGrnItems] = useState(new Set());
+  // Opens the PO modal straight into its Goods Receipt preview (Generate GRN bulk action).
+  const [openGrnOnPoLoad, setOpenGrnOnPoLoad] = useState(false);
   // Per-item verification (DA-only column) — persisted via da/da_verify_sales_line_item.
   // useDaLocalVerifiedItems (daStore.js) holds the tick per call + so_item_id; it is seeded on
   // load from each item's own item_status (see apiVerifiedItemIds below) so the ticks survive a
@@ -813,6 +820,9 @@ const SalesOrderList = ({
   const isOperatorApprovalFlow = isOperatorSrtFlow || isOperatorSoApprovalFlow;
   const isAtSentToDaColumn =
     Array.isArray(stepLabels) && currentStep != null && isSentToDaColumnTitle(stepLabels[currentStep - 1]);
+  // "Rejected by DA": the card lacks details needed before the DA board, or the DA sent it back.
+  const isAtRejectedByDa =
+    Array.isArray(stepLabels) && currentStep != null && isRejectedByDaColumnTitle(stepLabels[currentStep - 1]);
   // Operator board L&T "Approval Received": the DA team is assigned here too; the backend then moves the card on
   // to the DA board (a card with details missing is not moved).
   const isAtLntApprovalReceived =
@@ -1886,6 +1896,46 @@ const SalesOrderList = ({
     }
   };
 
+  // "Send to DA" on "Rejected by DA": da/send_back_to_da moves a ready card to the DA board (moved true); a card
+  // still missing something stays (moved false) and the response's reasons are listed in the banner.
+  const [isSendingToDa, setIsSendingToDa] = useState(false);
+  const handleSendToDa = async () => {
+    if (isSendingToDa) return;
+    // The board card's own id, as the other board actions send it as card_id.
+    const sendCardId = card?.id ?? card?.card_id ?? card?.cardId ?? daCardId;
+    if (!callId || !sendCardId) {
+      useAlertReducer.getState().error("Unable to send to DA: call or card id is missing.");
+      return;
+    }
+    setIsSendingToDa(true);
+    try {
+      const { data } = await daService.sendBackToDa({
+        call_id: Number(callId),
+        card_id: Number(sendCardId),
+      });
+      if (data?.status !== "success") {
+        useAlertReducer.getState().error(data?.message || "Failed to send the card to DA.");
+        return;
+      }
+      if (data.data?.moved) {
+        setSendToDaReasons([]);
+        useAlertReducer.getState().success(data.data.message || "Card sent to DA.");
+        onCloseCard?.();
+        return;
+      }
+      setSendToDaReasons(Array.isArray(data.data?.reasons) ? data.data.reasons : []);
+      useAlertReducer.getState().error(data.data?.message || "The card stays in Rejected by DA.");
+      if (refreshSalesOrder) await refreshSalesOrder({ silent: true });
+      onDaStatusRefresh?.();
+    } catch (err) {
+      useAlertReducer
+        .getState()
+        .error(err?.response?.data?.message || err?.message || "Failed to send the card to DA.");
+    } finally {
+      setIsSendingToDa(false);
+    }
+  };
+
   // Attach to onKeyDown alongside an onBlur handler so Enter commits immediately (blurring
   // triggers the actual save, avoiding a duplicate call for the same value).
   const handleEnterBlur = (e) => {
@@ -2059,6 +2109,11 @@ const SalesOrderList = ({
         return next;
       });
       setSelectedWoItems((prev) => {
+        const next = new Set(prev);
+        next.delete(deletingItem.id);
+        return next;
+      });
+      setSelectedGrnItems((prev) => {
         const next = new Set(prev);
         next.delete(deletingItem.id);
         return next;
@@ -2330,6 +2385,8 @@ const SalesOrderList = ({
   // rather than by disabling the whole bulk action after the fact.
   const isEligibleForPo = (order) => !order.poNo;
   const isEligibleForWo = (order) => !order.workOrder && Number(order.woStatus) !== 1;
+  // GRN is generated against a submitted PO, so only rows with a PO and no GRN yet are selectable.
+  const isEligibleForGrn = (order) => Boolean(order.poId) && !order.grnNo;
 
   const handleItemCheckboxToggle = (itemId, checked, setSelected) => {
     if (isDAModule) return; // Exclude DA module
@@ -2377,6 +2434,7 @@ const SalesOrderList = ({
 
   const canGeneratePO = selectedPoItems.size > 0;
   const canGenerateWorkOrder = selectedWoItems.size > 0;
+  const canGenerateGRN = selectedGrnItems.size > 0;
 
   const handleGenerateWorkOrder = () => {
     if (!canGenerateWorkOrder) return;
@@ -2478,18 +2536,21 @@ const SalesOrderList = ({
     setGeneratePOItemIds(validItemIds);
     setGeneratePOError(null);
     setLastGeneratedPurchaseOrderId(null);
+    setOpenGrnOnPoLoad(false);
     setShowGeneratePOPopup(true);
   };
 
   const handleCloseGeneratePOPopup = () => {
     if (isGeneratingPO) return;
     setShowGeneratePOPopup(false);
+    setOpenGrnOnPoLoad(false);
   };
 
   const handleCopyToGoodsReceipt = (poDetails) => {
     setGrnDetails({ ...poDetails, purchaseOrderId: lastGeneratedPurchaseOrderId });
     setShowGRNModal(true);
     setShowGeneratePOPopup(false);
+    setOpenGrnOnPoLoad(false);
   };
 
   const handleCloseGRNModal = () => {
@@ -2510,7 +2571,28 @@ const SalesOrderList = ({
     setGeneratePOItemIds(itemIds);
     setGeneratePOError(null);
     setLastGeneratedPurchaseOrderId(order.poId);
+    setOpenGrnOnPoLoad(false);
     setShowGeneratePOPopup(true);
+  };
+
+  // sales_order/generate_grn takes a single purchase_order_id, so the selected rows must all
+  // belong to one PO. The PO modal loads that PO and hands off to the Goods Receipt preview.
+  const handleGenerateGRN = () => {
+    if (!canGenerateGRN) return;
+    const validOrders = Array.from(selectedGrnItems)
+      .map((id) => displayOrderList.find((o) => o.id === id))
+      .filter((o) => o && isEligibleForGrn(o));
+    if (validOrders.length === 0) {
+      useAlertReducer.getState().error("Selected items already have a GRN. Please refresh and try again.");
+      return;
+    }
+    const poIds = new Set(validOrders.map((o) => o.poId));
+    if (poIds.size > 1) {
+      useAlertReducer.getState().error("Select items from a single PO to generate a GRN.");
+      return;
+    }
+    handleOpenExistingPO(validOrders[0]);
+    setOpenGrnOnPoLoad(true);
   };
 
   const handleCreateGRN = async (details) => {
@@ -2550,6 +2632,8 @@ const SalesOrderList = ({
       }
       useAlertReducer.getState().success("Goods receipt generated successfully.");
       handleCloseGRNModal();
+      setSelectedGrnItems(new Set());
+      if (refreshSalesOrder) await refreshSalesOrder();
     } catch (err) {
       const msg =
         err?.response?.data?.message ||
@@ -2804,6 +2888,23 @@ const SalesOrderList = ({
             </button>
           ) : (
             "—"
+          )}
+        </div>
+      </td>
+
+      {/* GRN — checkbox to select for Generate GRN (rows with a PO), or the existing GRN number */}
+      <td>
+        <div className="sales-order-table-cell" style={{ textAlign: "center" }}>
+          {!isDAModule && isEligibleForGrn(order) ? (
+            <input
+              type="checkbox"
+              checked={selectedGrnItems.has(order.id)}
+              onChange={(e) => handleItemCheckboxToggle(order.id, e.target.checked, setSelectedGrnItems)}
+              aria-label="Select for Generate GRN"
+              style={{ width: "18px", height: "18px", cursor: "pointer" }}
+            />
+          ) : (
+            order.grnNo || "—"
           )}
         </div>
       </td>
@@ -3177,6 +3278,19 @@ const SalesOrderList = ({
             >
               <FiCornerUpLeft />
               Move Back to Operations
+            </button>
+          )}
+
+          {isAtRejectedByDa && !readOnly && (
+            <button
+              type="button"
+              className="sales-order-da-status-button"
+              title="Send this card back to the DA board"
+              disabled={isSendingToDa}
+              onClick={handleSendToDa}
+            >
+              <FiSend />
+              Send to DA
             </button>
           )}
 
@@ -3576,7 +3690,7 @@ const SalesOrderList = ({
         {/* Right: Table view + Accounting Summary — wider column */}
         <div className="so-right-panel">
           {/* Sticky Bulk Action Bar — each button only appears once its own selection is non-empty */}
-          {!isDAModule && (canGeneratePO || canGenerateWorkOrder) && (
+          {!isDAModule && (canGeneratePO || canGenerateWorkOrder || canGenerateGRN) && (
             <div ref={bulkActionBarRef} className="so-bulk-action-bar so-bulk-action-bar-compact">
               <div className="so-bulk-action-buttons">
                 {canGeneratePO && (
@@ -3587,6 +3701,16 @@ const SalesOrderList = ({
                   >
                     <FiClipboard className="so-bulk-btn-icon" />
                     Generate PO ({selectedPoItems.size})
+                  </button>
+                )}
+                {canGenerateGRN && (
+                  <button
+                    type="button"
+                    onClick={handleGenerateGRN}
+                    className="so-bulk-btn so-bulk-btn-generate-po"
+                  >
+                    <FiClipboard className="so-bulk-btn-icon" />
+                    Generate GRN ({selectedGrnItems.size})
                   </button>
                 )}
                 {canGenerateWorkOrder && (
@@ -3655,6 +3779,7 @@ const SalesOrderList = ({
                   {renderTableHeader("Total Amount", "col-total")}
                   {renderTableHeader("Work Order No.", "col-work-order")}
                   {renderTableHeader("PO No.", "col-po-no")}
+                  {renderTableHeader("GRN", "col-grn")}
                   {renderTableHeader("Type of PO", "col-type-po")}
                   {renderTableHeader("Third Party", "col-third-party")}
                   {renderTableHeader("Supporting Documents", "col-documents")}
@@ -3666,7 +3791,7 @@ const SalesOrderList = ({
                 {displayOrderList.length === 0 && !isLoadingSalesOrder && (
                   <tr>
                     <td
-                      colSpan={13 + (showActionColumn ? 1 : 0)}
+                      colSpan={14 + (showActionColumn ? 1 : 0)}
                       style={{ padding: "28px 16px", textAlign: "center", color: "#64748b", fontSize: "14px" }}
                     >
                       No sales order line items for this call.
@@ -3701,7 +3826,7 @@ const SalesOrderList = ({
                         }}
                         style={{ cursor: "pointer", backgroundColor: isExpanded ? "rgba(42, 0, 255, 0.05)" : "#ffffff" }}
                       >
-                        <td colSpan={showActionColumn ? 14 : 13} style={{ padding: "12px 16px" }}>
+                        <td colSpan={showActionColumn ? 15 : 14} style={{ padding: "12px 16px" }}>
                           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
                             <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
                               {!isDAModule && (
@@ -3722,6 +3847,17 @@ const SalesOrderList = ({
                                   onChange={(e) => {
                                     e.stopPropagation();
                                     handleGroupSelectAll(orders, e.target.checked, isEligibleForWo, setSelectedWoItems);
+                                  }}
+                                  onClick={(e) => e.stopPropagation()}
+                                />
+                              )}
+                              {!isDAModule && orders.some(isEligibleForGrn) && (
+                                <GroupCheckbox
+                                  checked={isGroupAllSelected(orders, selectedGrnItems, isEligibleForGrn)}
+                                  indeterminate={isGroupSomeSelected(orders, selectedGrnItems, isEligibleForGrn)}
+                                  onChange={(e) => {
+                                    e.stopPropagation();
+                                    handleGroupSelectAll(orders, e.target.checked, isEligibleForGrn, setSelectedGrnItems);
                                   }}
                                   onClick={(e) => e.stopPropagation()}
                                 />
@@ -3767,8 +3903,33 @@ const SalesOrderList = ({
         </div>
       </div>
 
-      {/* DA Assignment — its own section, above the Accounting Summary; shown only on the "Sent to DA" and L&T "Approval Received" columns */}
-      {(isAtSentToDaColumn || isAtLntApprovalReceived) && (
+      {isAtRejectedByDa && (soDaReturned || missingReasons.length > 0) && (
+        <div className="so-summary-section">
+          {soDaReturned && (
+            <div className="alert alert-danger py-2 mb-2" role="alert">
+              <strong>Rejected from DA: {soDaReturned.reason}</strong>
+              <div className="small">
+                {[soDaReturned.returned_by, soDaReturned.returned_date, soDaReturned.from_column]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </div>
+            </div>
+          )}
+          {missingReasons.length > 0 && (
+            <div className="alert alert-warning py-2 mb-2" role="alert">
+              <strong>Details missing</strong>
+              <ul className="mb-0">
+                {missingReasons.map((reason, index) => (
+                  <li key={index}>{typeof reason === "string" ? reason : reason?.reason ?? reason?.message}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* DA Assignment — its own section, above the Accounting Summary; shown on the "Sent to DA", L&T "Approval Received" and "Rejected by DA" columns */}
+      {(isAtSentToDaColumn || isAtLntApprovalReceived || isAtRejectedByDa) && (
       <div className="so-summary-section so-da-assignment-section">
         <h3 className="so-summary-section-title">DA Assignment</h3>
         <div className="so-da-assignment-card">
@@ -4059,6 +4220,7 @@ const SalesOrderList = ({
           remarks={soRemarks}
           purchaseOrderId={lastGeneratedPurchaseOrderId}
           onCopyToGoodsReceipt={handleCopyToGoodsReceipt}
+          openGoodsReceiptOnLoad={openGrnOnPoLoad}
           initialDiscountPercentage={formValues.soDiscountPercentage || 0}
         />
       )}

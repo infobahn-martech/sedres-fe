@@ -62,6 +62,8 @@ export function mapSalesOrderResponse(apiData) {
       soBillingEntityFields: [],
       soDaCardId: "",
       soCanMoveBackToOperations: false,
+      soDaWaitingReasons: [],
+      soDaReturned: null,
       soSubtotal: "",
       soTotalDiscount: "",
       soDiscountPercentage: "",
@@ -141,6 +143,7 @@ export function mapSalesOrderResponse(apiData) {
     workOrder: item.work_order?.wo_number || "",
     woId: item.work_order?.wo_id != null ? String(item.work_order.wo_id) : null,
     poNo: item.purchase_order?.po_number || item.po_number || "",
+    grnNo: item.grn?.grn_number || item.grn_number || "",
     poId: (() => {
       const raw =
         item.purchase_order?.po_id ??
@@ -206,6 +209,9 @@ export function mapSalesOrderResponse(apiData) {
     soDaCardId: apiData.da_team?.card_id != null ? String(apiData.da_team.card_id) : "",
     // da_team.can_move_back_to_operations: the card is in "Received from Ops" and not batched.
     soCanMoveBackToOperations: apiData.da_team?.can_move_back_to_operations === true,
+    // Why a card sits on "Rejected by DA": what is still missing before the DA board, or why the DA sent it back.
+    soDaWaitingReasons: Array.isArray(apiData.da_team?.waiting_reasons) ? apiData.da_team.waiting_reasons : [],
+    soDaReturned: apiData.da_team?.returned ?? null,
     soSubtotal: asNumString(apiData.subtotal),
     soTotalDiscount: asNumString(apiData.total_discount),
     soDiscountPercentage: apiData.discount_percentage != null ? String(apiData.discount_percentage).trim() : "",
