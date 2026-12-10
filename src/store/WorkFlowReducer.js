@@ -42,6 +42,43 @@ const useWorkFlowReducer = create((set, get) => ({
         set({ boardsWorkflows, isLoadingBoardsWorkflows: false });
     },
 
+    workflowsSwimlanes: [],
+    isLoadingWorkflowsSwimlanes: false,
+    workflowsSwimlanesRequestId: 0,
+
+    // Flat list of swimlanes (tagged with workflow_id) across several workflows — used by
+    // multi-workflow pickers. Stale responses from an older selection are ignored.
+    getSwimlanesByWorkflows: async ({ workflowIds }) => {
+        const requestId = get().workflowsSwimlanesRequestId + 1;
+        set({ workflowsSwimlanesRequestId: requestId });
+
+        if (!workflowIds?.length) {
+            set({ workflowsSwimlanes: [], isLoadingWorkflowsSwimlanes: false });
+            return;
+        }
+
+        set({ isLoadingWorkflowsSwimlanes: true });
+        let workflowsSwimlanes = [];
+        try {
+            const { data } = await workflowService.getSwimlanesByWorkflows(workflowIds.map(Number));
+            // Supports a grouped response ([{ workflow_id, swimlanes: [...] }]) or a flat swimlane list
+            workflowsSwimlanes = (data?.data || []).flatMap((item) =>
+                Array.isArray(item?.swimlanes)
+                    ? item.swimlanes.map((sl) => ({
+                        ...sl,
+                        workflow_id: String(item.workflow_id ?? sl.workflow_id),
+                        workflow_name: item.workflow_name ?? sl.workflow_name,
+                    }))
+                    : [{ ...item, workflow_id: String(item.workflow_id) }]
+            );
+        } catch {
+            // Picker falls back to an empty swimlane list on failure
+        }
+
+        if (get().workflowsSwimlanesRequestId !== requestId) return;
+        set({ workflowsSwimlanes, isLoadingWorkflowsSwimlanes: false });
+    },
+
     getWorkflowByBoard: async ({ boardId, silent = false }) => {
         try {
             if (!silent) {

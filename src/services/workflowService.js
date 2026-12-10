@@ -6,7 +6,10 @@ const getWorkflowByBoard = (boardId) =>
 const getWorkflowsByBoards = (boardIds) =>
     Gateway.post('/kanban_workflow/get_workflows_by_boards', { board_ids: boardIds });
 
-const renameWorkflow = (workflowId, data) =>
+const getSwimlanesByWorkflows = (workflowIds) =>
+    Gateway.post('/kanban_workflow/get_swimlanes_by_workflows', { workflow_ids: workflowIds });
+
+const renameWorkflow =(workflowId, data) =>
     Gateway.post(`/kanban_workflow/rename_workflow/${workflowId}`, data);
 
 const deleteWorkflow = (workflowId) =>
@@ -72,6 +75,7 @@ const reorderWorkflows = (data) =>
 export default {
     getWorkflowByBoard,
     getWorkflowsByBoards,
+    getSwimlanesByWorkflows,
     renameWorkflow,
     deleteWorkflow,
     disableWorkflow,

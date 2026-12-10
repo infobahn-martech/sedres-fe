@@ -62,6 +62,7 @@ export function UserModal({ showModal, closeModal, onSuccess }) {
       port_id: "",
       board_ids: [],
       workflow_ids: [],
+      swimlane_ids: [],
       address: "",
     },
   });
@@ -69,6 +70,8 @@ export function UserModal({ showModal, closeModal, onSuccess }) {
   const watchedUsername = watch("username");
   const watchedBoardIds = watch("board_ids");
   const boardIdsKey = (watchedBoardIds || []).join(",");
+  const watchedWorkflowIds = watch("workflow_ids");
+  const workflowIdsKey = (watchedWorkflowIds || []).join(",");
 
   const { createUser, updateUser, addEditLoader } = useUserReducer(
     (state) => state
@@ -77,8 +80,14 @@ export function UserModal({ showModal, closeModal, onSuccess }) {
     (state) => state
   );
   const [activeBoards, setActiveBoards] = useState([]);
-  const { boardsWorkflows, isLoadingBoardsWorkflows, getWorkflowsByBoards } =
-    useWorkFlowReducer((state) => state);
+  const {
+    boardsWorkflows,
+    isLoadingBoardsWorkflows,
+    getWorkflowsByBoards,
+    workflowsSwimlanes,
+    isLoadingWorkflowsSwimlanes,
+    getSwimlanesByWorkflows,
+  } = useWorkFlowReducer((state) => state);
   const { ports, getPorts, isLoading: isLoadingPorts } = usePortReducer(
     (state) => state
   );
@@ -133,6 +142,39 @@ export function UserModal({ showModal, closeModal, onSuccess }) {
   const isWorkflowsReady =
     !!boardIdsKey && !isLoadingBoardsWorkflows && workflowSelectOptions.length > 0;
 
+  // With several workflows selected, suffix the workflow name so same-named swimlanes stay distinguishable
+  const swimlaneSelectOptions = useMemo(() => {
+    if (!workflowIdsKey) return [];
+    const multipleWorkflows = workflowIdsKey.includes(",");
+    return (workflowsSwimlanes || []).map((sl) => {
+      const workflowLabel =
+        sl.workflow_name ||
+        boardsWorkflows.find((wf) => String(wf.workflow_id) === sl.workflow_id)?.workflow_name;
+      return {
+        value: String(sl.swimlane_id),
+        label: multipleWorkflows && workflowLabel
+          ? `${sl.swimlane_name} (${workflowLabel})`
+          : sl.swimlane_name,
+      };
+    });
+  }, [workflowIdsKey, workflowsSwimlanes, boardsWorkflows]);
+
+  const isSwimlanesReady =
+    !!workflowIdsKey && !isLoadingWorkflowsSwimlanes && swimlaneSelectOptions.length > 0;
+
+  // Keeps only swimlanes that belong to the given workflows
+  const pruneSwimlanes = (keptWorkflowIds) => {
+    const keptSwimlaneIds = new Set(
+      workflowsSwimlanes
+        .filter((sl) => keptWorkflowIds.includes(sl.workflow_id))
+        .map((sl) => String(sl.swimlane_id))
+    );
+    setValue(
+      "swimlane_ids",
+      (getValues("swimlane_ids") || []).filter((id) => keptSwimlaneIds.has(id))
+    );
+  };
+
   // Fetch roles when modal opens
   useEffect(() => {
     fetchRoles({ params: { page: 1, limit: 100 } });
@@ -157,6 +199,7 @@ export function UserModal({ showModal, closeModal, onSuccess }) {
         port_id: showModal?.port_id != null ? String(showModal.port_id) : "",
         board_ids: [],
         workflow_ids: [],
+        swimlane_ids: [],
       });
 
       setProfileImagePreview(showModal?.avatar_path || userIcon);
@@ -178,6 +221,7 @@ export function UserModal({ showModal, closeModal, onSuccess }) {
         port_id: "",
         board_ids: [],
         workflow_ids: [],
+        swimlane_ids: [],
         address: "",
       });
 
@@ -240,6 +284,26 @@ export function UserModal({ showModal, closeModal, onSuccess }) {
       setValue("workflow_ids", incomingWorkflowIds, { shouldValidate: true });
     }
   }, [showModal?.user_id, showModal?.workflow_ids, isWorkflowsReady, workflowSelectOptions, setValue, getValues]);
+
+  // Load swimlanes for all selected workflows
+  useEffect(() => {
+    getSwimlanesByWorkflows({ workflowIds: workflowIdsKey ? workflowIdsKey.split(",") : [] });
+  }, [workflowIdsKey, getSwimlanesByWorkflows]);
+
+  // Pre-fill swimlanes on edit once the workflows' swimlanes are loaded
+  useEffect(() => {
+    if (!showModal?.user_id) return;
+    if (!isSwimlanesReady) return;
+
+    const incomingSwimlaneIds = toIdArray(showModal?.swimlane_ids).filter((id) =>
+      swimlaneSelectOptions.some((s) => s.value === id)
+    );
+    if (!incomingSwimlaneIds.length) return;
+
+    if ((getValues("swimlane_ids") || []).join(",") !== incomingSwimlaneIds.join(",")) {
+      setValue("swimlane_ids", incomingSwimlaneIds, { shouldValidate: true });
+    }
+  }, [showModal?.user_id, showModal?.swimlane_ids, isSwimlanesReady, swimlaneSelectOptions, setValue, getValues]);
 
   useEffect(() => {
     const usernameInput = (watchedUsername || "").trim();
@@ -316,7 +380,7 @@ export function UserModal({ showModal, closeModal, onSuccess }) {
       formData.append("roleid", data.roleid);
       formData.append("port_id", data.port_id || "");
       formData.append("board_ids", JSON.stringify((data.board_ids || []).map(Number)));
-      formData.append("workflow_ids", JSON.stringify((data.workflow_ids || []).map(Number)));
+      formData.append("swimlane_ids", JSON.stringify((data.swimlane_ids || []).map(Number)));
 
       if (profileImage) {
         formData.append("profileimg", profileImage);
@@ -390,7 +454,7 @@ export function UserModal({ showModal, closeModal, onSuccess }) {
             </div>
           </div>
 
-          {/* ===== Name + Email ===== */}
+          {/* ===== Name + Board ===== */}
           <div className="mb-lg-3 mb-sm-0">
             <div className="row g-3">
               {/* NAME */}
@@ -418,7 +482,138 @@ export function UserModal({ showModal, closeModal, onSuccess }) {
                 </div>
               </div>
 
-              {/* EMAIL */}
+              {/* BOARD */}
+              <div className="col-lg-6 col-sm-12">
+                <div className="form-field">
+                  <div className="phone-wrapper">
+                    <label className="phone-label">Board</label>
+                    <Controller
+                      name="board_ids"
+                      control={control}
+                      render={({ field }) => (
+                        <PremiumSelect
+                          isMulti
+                          showSelectAll
+                          className="premium-select--multi"
+                          value={field.value || []}
+                          onChange={(e) => {
+                            const nextBoardIds = e.target.value;
+                            field.onChange(nextBoardIds);
+                            // Drop workflows that belonged to a deselected board
+                            const keptWorkflowIds = new Set(
+                              boardsWorkflows
+                                .filter((wf) => nextBoardIds.includes(wf.board_id))
+                                .map((wf) => String(wf.workflow_id))
+                            );
+                            const nextWorkflowIds = (getValues("workflow_ids") || []).filter(
+                              (id) => keptWorkflowIds.has(id)
+                            );
+                            setValue("workflow_ids", nextWorkflowIds);
+                            // ...and swimlanes that belonged to a dropped workflow
+                            pruneSwimlanes(nextWorkflowIds);
+                          }}
+                          options={boardSelectOptions}
+                          placeholder={
+                            boardSelectOptions.length ? "Select Boards" : "Loading boards..."
+                          }
+                          searchPlaceholder="Search board..."
+                          disabled={!boardSelectOptions.length}
+                          hasError={Boolean(errors.board_ids)}
+                          menuPortalTarget={
+                            typeof document !== "undefined"
+                              ? document.body
+                              : undefined
+                          }
+                          menuClassName="user-modal-premium-select-menu"
+                        />
+                      )}
+                    />
+                  </div>
+                  {errors.board_ids && (
+                    <span className="field-error">
+                      {errors.board_ids.message}
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* ===== Username + Workflow ===== */}
+          <div className="mb-lg-3 mb-sm-0">
+            <div className="row g-3">
+              <div className="col-lg-6 col-sm-12">
+                <div className="form-field">
+                  <div className="form-floating desig-inp">
+                    <input
+                      type="text"
+                      className={`form-control ${errors.username ? "is-invalid" : ""}`}
+                      placeholder="Username"
+                      {...register("username")}
+                    />
+                    <label>Username</label>
+                  </div>
+                  {errors.username && (
+                    <span className="field-error">
+                      {errors.username.message}
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              <div className="col-lg-6 col-sm-12">
+                <div className="form-field">
+                  <div className="phone-wrapper">
+                    <label className="phone-label">Workflow</label>
+                    <Controller
+                      name="workflow_ids"
+                      control={control}
+                      render={({ field }) => (
+                        <PremiumSelect
+                          isMulti
+                          showSelectAll
+                          className="premium-select--multi"
+                          value={field.value || []}
+                          onChange={(e) => {
+                            const nextWorkflowIds = e.target.value;
+                            field.onChange(nextWorkflowIds);
+                            // Drop swimlanes that belonged to a deselected workflow
+                            pruneSwimlanes(nextWorkflowIds);
+                          }}
+                          options={workflowSelectOptions}
+                          placeholder={
+                            !boardIdsKey
+                              ? "Select a board first"
+                              : isLoadingBoardsWorkflows
+                                ? "Loading workflows..."
+                                : "Select Workflows"
+                          }
+                          searchPlaceholder="Search workflow..."
+                          disabled={!isWorkflowsReady}
+                          hasError={Boolean(errors.workflow_ids)}
+                          menuPortalTarget={
+                            typeof document !== "undefined"
+                              ? document.body
+                              : undefined
+                          }
+                          menuClassName="user-modal-premium-select-menu"
+                        />
+                      )}
+                    />
+                  </div>
+                  {errors.workflow_ids && (
+                    <span className="field-error">
+                      {errors.workflow_ids.message}
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+
+              {/* ===== Email + Swimlane ===== */}
+          <div className="mb-lg-3 mb-sm-0">
+            <div className="row g-3">
               <div className="col-lg-6 col-sm-12">
                 <div className="form-field">
                   <div className="form-floating desig-inp">
@@ -443,31 +638,57 @@ export function UserModal({ showModal, closeModal, onSuccess }) {
                   )}
                 </div>
               </div>
-            </div>
-          </div>
 
-          {/* ===== Username + Role ===== */}
-          <div className="mb-lg-3 mb-sm-0">
-            <div className="row g-3">
               <div className="col-lg-6 col-sm-12">
                 <div className="form-field">
-                  <div className="form-floating desig-inp">
-                    <input
-                      type="text"
-                      className={`form-control ${errors.username ? "is-invalid" : ""}`}
-                      placeholder="Username"
-                      {...register("username")}
+                  <div className="phone-wrapper">
+                    <label className="phone-label">Swimlane</label>
+                    <Controller
+                      name="swimlane_ids"
+                      control={control}
+                      render={({ field }) => (
+                        <PremiumSelect
+                          isMulti
+                          showSelectAll
+                          className="premium-select--multi"
+                          value={field.value || []}
+                          onChange={(e) => field.onChange(e.target.value)}
+                          options={swimlaneSelectOptions}
+                          placeholder={
+                            !workflowIdsKey
+                              ? "Select a workflow first"
+                              : isLoadingWorkflowsSwimlanes
+                                ? "Loading swimlanes..."
+                                : swimlaneSelectOptions.length
+                                  ? "Select Swimlanes"
+                                  : "No swimlanes found"
+                          }
+                          searchPlaceholder="Search swimlane..."
+                          disabled={!isSwimlanesReady}
+                          hasError={Boolean(errors.swimlane_ids)}
+                          menuPortalTarget={
+                            typeof document !== "undefined"
+                              ? document.body
+                              : undefined
+                          }
+                          menuClassName="user-modal-premium-select-menu"
+                        />
+                      )}
                     />
-                    <label>Username</label>
                   </div>
-                  {errors.username && (
+                  {errors.swimlane_ids && (
                     <span className="field-error">
-                      {errors.username.message}
+                      {errors.swimlane_ids.message}
                     </span>
                   )}
                 </div>
               </div>
+            </div>
+          </div>
 
+          {/* ===== Role + Phone ===== */}
+          <div className="mb-lg-3 mb-sm-0">
+            <div className="row g-3">
               <div className="col-lg-6 col-sm-12">
                 <div className="form-field">
                   <div className="phone-wrapper">
@@ -506,114 +727,6 @@ export function UserModal({ showModal, closeModal, onSuccess }) {
                   )}
                 </div>
               </div>
-            </div>
-          </div>
-
-              {/* ===== Board + Workflow ===== */}
-          <div className="mb-lg-3 mb-sm-0">
-            <div className="row g-3">
-              <div className="col-lg-6 col-sm-12">
-                <div className="form-field">
-                  <div className="phone-wrapper">
-                    <label className="phone-label">Board</label>
-                    <Controller
-                      name="board_ids"
-                      control={control}
-                      render={({ field }) => (
-                        <PremiumSelect
-                          isMulti
-                          showSelectAll
-                          className="premium-select--multi"
-                          value={field.value || []}
-                          onChange={(e) => {
-                            const nextBoardIds = e.target.value;
-                            field.onChange(nextBoardIds);
-                            // Drop workflows that belonged to a deselected board
-                            const keptWorkflowIds = new Set(
-                              boardsWorkflows
-                                .filter((wf) => nextBoardIds.includes(wf.board_id))
-                                .map((wf) => String(wf.workflow_id))
-                            );
-                            setValue(
-                              "workflow_ids",
-                              (getValues("workflow_ids") || []).filter((id) =>
-                                keptWorkflowIds.has(id)
-                              )
-                            );
-                          }}
-                          options={boardSelectOptions}
-                          placeholder={
-                            boardSelectOptions.length ? "Select Boards" : "Loading boards..."
-                          }
-                          searchPlaceholder="Search board..."
-                          disabled={!boardSelectOptions.length}
-                          hasError={Boolean(errors.board_ids)}
-                          menuPortalTarget={
-                            typeof document !== "undefined"
-                              ? document.body
-                              : undefined
-                          }
-                          menuClassName="user-modal-premium-select-menu"
-                        />
-                      )}
-                    />
-                  </div>
-                  {errors.board_ids && (
-                    <span className="field-error">
-                      {errors.board_ids.message}
-                    </span>
-                  )}
-                </div>
-              </div>
-
-              <div className="col-lg-6 col-sm-12">
-                <div className="form-field">
-                  <div className="phone-wrapper">
-                    <label className="phone-label">Workflow</label>
-                    <Controller
-                      name="workflow_ids"
-                      control={control}
-                      render={({ field }) => (
-                        <PremiumSelect
-                          isMulti
-                          showSelectAll
-                          className="premium-select--multi"
-                          value={field.value || []}
-                          onChange={(e) => field.onChange(e.target.value)}
-                          options={workflowSelectOptions}
-                          placeholder={
-                            !boardIdsKey
-                              ? "Select a board first"
-                              : isLoadingBoardsWorkflows
-                                ? "Loading workflows..."
-                                : "Select Workflows"
-                          }
-                          searchPlaceholder="Search workflow..."
-                          disabled={!isWorkflowsReady}
-                          hasError={Boolean(errors.workflow_ids)}
-                          menuPortalTarget={
-                            typeof document !== "undefined"
-                              ? document.body
-                              : undefined
-                          }
-                          menuClassName="user-modal-premium-select-menu"
-                        />
-                      )}
-                    />
-                  </div>
-                  {errors.workflow_ids && (
-                    <span className="field-error">
-                      {errors.workflow_ids.message}
-                    </span>
-                  )}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* ===== Phone + Port ===== */}
-          <div className="mb-lg-3 mb-sm-0">
-            <div className="row g-3">
               <div className="col-lg-6 col-sm-12">
                 <div className="form-field">
                   <div className="phone-wrapper">
@@ -647,6 +760,12 @@ export function UserModal({ showModal, closeModal, onSuccess }) {
                   )}
                 </div>
               </div>
+            </div>
+          </div>
+
+          {/* ===== Port + Address ===== */}
+          <div className="mb-lg-3 mb-sm-0">
+            <div className="row g-3">
               <div className="col-lg-6 col-sm-12">
                 <div className="form-field">
                   <div className="phone-wrapper">
@@ -676,12 +795,7 @@ export function UserModal({ showModal, closeModal, onSuccess }) {
                   </div>
                 </div>
               </div>
-            </div>
-          </div>
 
-          {/* ===== Address ===== */}
-          <div className="mb-lg-3 mb-sm-0">
-            <div className="row g-3">
               <div className="col-lg-6 col-sm-12">
                 <div className="form-field">
                   <div className="form-floating desig-inp">
@@ -694,8 +808,12 @@ export function UserModal({ showModal, closeModal, onSuccess }) {
                   </div>
                 </div>
               </div>
+            </div>
+          </div>
 
-              {/* ===== Signature ===== */}
+          {/* ===== Signature ===== */}
+          <div className="mb-lg-3 mb-sm-0">
+            <div className="row g-3">
               <div className="col-lg-6 col-sm-12">
                 <SignatureUpload
                   compact
