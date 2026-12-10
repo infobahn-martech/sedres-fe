@@ -182,7 +182,9 @@ function Workspaces() {
   // Find the first workspace with boards to set as initially expanded
   const firstWorkspaceWithBoards = workspacesData.find((workspace) => workspace.boards?.length > 0);
   const [filterValue, setFilterValue] = useState('');
-  const [selectedWorkspace, setSelectedWorkspace] = useState(null);
+  // Multiple workspaces can be expanded at the same time.
+  const [expandedWorkspaceIds, setExpandedWorkspaceIds] = useState(() => new Set());
+  const hasInitializedExpansionRef = useRef(false);
 
   // Local drag-and-drop order for workspace cards, persisted to the backend
   // via reorderWorkspace on drop. workspaceOrderIds only holds ids the user
@@ -221,10 +223,11 @@ function Workspaces() {
   }, [isDashboardView, dashboardId]);
 
   useEffect(() => {
-    if (selectedWorkspace == null && workspacesData.length > 0 && firstWorkspaceWithBoards) {
-      setSelectedWorkspace(firstWorkspaceWithBoards.id);
+    if (!hasInitializedExpansionRef.current && firstWorkspaceWithBoards) {
+      hasInitializedExpansionRef.current = true;
+      setExpandedWorkspaceIds(new Set([firstWorkspaceWithBoards.id]));
     }
-  }, [workspacesData, firstWorkspaceWithBoards, selectedWorkspace]);
+  }, [firstWorkspaceWithBoards]);
 
   const [showNewWorkspaceModal, setShowNewWorkspaceModal] = useState(false);
   const [showAddBoardModal, setShowAddBoardModal] = useState(false);
@@ -321,7 +324,12 @@ function Workspaces() {
 
   const handleWorkspaceClick = (workspace) => {
     if (workspace.boards?.length > 0) {
-      setSelectedWorkspace(selectedWorkspace === workspace.id ? null : workspace.id);
+      setExpandedWorkspaceIds((prev) => {
+        const next = new Set(prev);
+        if (next.has(workspace.id)) next.delete(workspace.id);
+        else next.add(workspace.id);
+        return next;
+      });
     }
   };
 
@@ -596,7 +604,11 @@ function Workspaces() {
     archiveWorkspace({
       workspace_id: selectedWorkspaceForArchive.id,
       cb: () => {
-        setSelectedWorkspace(null);
+        setExpandedWorkspaceIds((prev) => {
+          const next = new Set(prev);
+          next.delete(selectedWorkspaceForArchive.id);
+          return next;
+        });
         setShowArchiveWorkspaceModal(false);
         setSelectedWorkspaceForArchive(null);
       },
@@ -801,7 +813,7 @@ function Workspaces() {
             ref={workspaceDraggableProvided.innerRef}
             {...workspaceDraggableProvided.draggableProps}
             id={`workspace-row-${workspace.id}`}
-            className={`workspace-card ${selectedWorkspace === workspace.id ? 'expanded' : ''} ${workspace.boards?.length === 0 ? 'no-boards' : ''} ${openWorkspaceMenuId === workspace.id || hasOpenBoardMenu ? 'menu-open' : ''} ${workspaceDraggableSnapshot.isDragging ? 'dragging' : ''}`}
+            className={`workspace-card ${expandedWorkspaceIds.has(workspace.id) ? 'expanded' : ''} ${workspace.boards?.length === 0 ? 'no-boards' : ''} ${openWorkspaceMenuId === workspace.id || hasOpenBoardMenu ? 'menu-open' : ''} ${workspaceDraggableSnapshot.isDragging ? 'dragging' : ''}`}
             onClick={() => handleWorkspaceClick(workspace)}
           >
             <div className="workspace-card-header">
@@ -1053,7 +1065,7 @@ function Workspaces() {
               )}
             </div>
 
-            {selectedWorkspace === workspace.id && workspace.boards?.length > 0 && (
+            {expandedWorkspaceIds.has(workspace.id) && workspace.boards?.length > 0 && (
                 <div className="workspace-boards">
                 {workspace.boards.map((board) => {
                   const boardMenuBackground = normalizeDashboardBackground(board.background);
