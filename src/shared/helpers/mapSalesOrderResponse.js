@@ -61,6 +61,8 @@ export function mapSalesOrderResponse(apiData) {
       soDaCoordinatorIds: [],
       soBillingEntityFields: [],
       soDaCardId: "",
+      soDaWaitingReasons: [],
+      soDaReturned: null,
       soSubtotal: "",
       soTotalDiscount: "",
       soDiscountPercentage: "",
@@ -203,6 +205,9 @@ export function mapSalesOrderResponse(apiData) {
     soBillingEntityFields: mapBillingEntityFields(apiData.billing_entity_fields),
     // card_id that da/assign_da_team expects for this sales order's card.
     soDaCardId: apiData.da_team?.card_id != null ? String(apiData.da_team.card_id) : "",
+    // Why a card sits on "Rejected by DA": what is still missing before the DA board, or why the DA sent it back.
+    soDaWaitingReasons: Array.isArray(apiData.da_team?.waiting_reasons) ? apiData.da_team.waiting_reasons : [],
+    soDaReturned: apiData.da_team?.returned ?? null,
     soSubtotal: asNumString(apiData.subtotal),
     soTotalDiscount: asNumString(apiData.total_discount),
     soDiscountPercentage: apiData.discount_percentage != null ? String(apiData.discount_percentage).trim() : "",

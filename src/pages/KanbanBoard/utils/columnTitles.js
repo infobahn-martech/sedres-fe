@@ -102,6 +102,12 @@ const APPROVAL_RECEIVED_COLUMN_PATTERN = /^approval\s+received$/i;
 export const isApprovalReceivedColumnTitle = (columnTitle) =>
   APPROVAL_RECEIVED_COLUMN_PATTERN.test(String(columnTitle ?? "").trim());
 
+const REJECTED_BY_DA_COLUMN_PATTERN = /^rejected\s+by\s+da$/i;
+
+/* Operator board "Rejected by DA": cards the DA moved back, or that were still missing details before the DA board. */
+export const isRejectedByDaColumnTitle = (columnTitle) =>
+  REJECTED_BY_DA_COLUMN_PATTERN.test(String(columnTitle ?? "").trim());
+
 const SENT_TO_DA_COLUMN_PATTERN = /^sent\s+to\s+f?da$/i;
 
 export const isSentToDaColumnTitle = (columnTitle) =>

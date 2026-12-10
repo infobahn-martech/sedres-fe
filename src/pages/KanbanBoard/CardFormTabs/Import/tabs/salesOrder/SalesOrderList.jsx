@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useRef, useMemo, useCallback } from "react";
 import PropTypes from "prop-types";
-import { FiFilePlus, FiFileText, FiClipboard, FiTool, FiCheck, FiX, FiChevronLeft, FiChevronRight, FiRefreshCw, FiUpload, FiTrash2 } from "react-icons/fi";
+import { FiFilePlus, FiFileText, FiClipboard, FiTool, FiCheck, FiX, FiChevronLeft, FiChevronRight, FiRefreshCw, FiUpload, FiTrash2, FiSend } from "react-icons/fi";
 import { Tooltip } from "react-tooltip";
 import "react-tooltip/dist/react-tooltip.css";
 import "@/design/scss/salesOrder.scss";
@@ -30,7 +30,7 @@ import SoApprovalEmailModal from "./SoApprovalEmailModal";
 import DocumentListModal from "./DocumentListModal";
 import UploadInvoiceModal from "@/components/UploadInvoiceModal";
 import { compressPdfFiles } from "@/shared/utils/compressPdf";
-import { isApprovalRequestedColumnTitle, isSailedColumnTitle, isApprovalReceivedColumnTitle, isSentToDaColumnTitle, isLntSwimlane, isSubseaSwimlane, isBgpSwimlane, isLamprellSaudiSwimlane, isPoshSaudiSwimlane } from "@/pages/KanbanBoard/utils/columnTitles";
+import { isApprovalRequestedColumnTitle, isSailedColumnTitle, isApprovalReceivedColumnTitle, isSentToDaColumnTitle, isRejectedByDaColumnTitle, isLntSwimlane, isSubseaSwimlane, isBgpSwimlane, isLamprellSaudiSwimlane, isPoshSaudiSwimlane } from "@/pages/KanbanBoard/utils/columnTitles";
 import { SO_TYPE_OPTIONS, VERIFIED_ITEM_STATUS, areAllSoItemsVerifiedForCall } from "@/pages/KanbanBoard/utils/soItemsVerification";
 import SeApprovalUploadModal from "@/pages/KanbanBoard/components/board/SeApprovalUploadModal";
 import CustomModal from "@/components/CustomModal";
@@ -444,6 +444,10 @@ const SalesOrderList = ({
   const soRemarks = formValues.soRemarks || "";
   const soDaSupervisorIds = Array.isArray(formValues.soDaSupervisorIds) ? formValues.soDaSupervisorIds : [];
   const soDaCoordinatorIds = Array.isArray(formValues.soDaCoordinatorIds) ? formValues.soDaCoordinatorIds : [];
+  const soDaWaitingReasons = Array.isArray(formValues.soDaWaitingReasons) ? formValues.soDaWaitingReasons : [];
+  const soDaReturned = formValues.soDaReturned || null;
+  const [sendToDaReasons, setSendToDaReasons] = useState([]);
+  const missingReasons = sendToDaReasons.length ? sendToDaReasons : soDaWaitingReasons;
 
   // Options for the DA Supervisor / DA Coordinator multi-selects (users/get_users_by_role).
   const { options: daSupervisorOptions, loading: daSupervisorsLoading } = useUserOptionsByRole(DA_SUPERVISOR_ROLE_ID);
@@ -812,6 +816,9 @@ const SalesOrderList = ({
   const isOperatorApprovalFlow = isOperatorSrtFlow || isOperatorSoApprovalFlow;
   const isAtSentToDaColumn =
     Array.isArray(stepLabels) && currentStep != null && isSentToDaColumnTitle(stepLabels[currentStep - 1]);
+  // "Rejected by DA": the card lacks details needed before the DA board, or the DA sent it back.
+  const isAtRejectedByDa =
+    Array.isArray(stepLabels) && currentStep != null && isRejectedByDaColumnTitle(stepLabels[currentStep - 1]);
   const isSrtApprovalContext = isDaVerifyContext || isOperatorApprovalFlow;
   // Operator board: a card of those swimlanes on "Approval Received" takes the signed SO the client sent and,
   // optionally, the client's approval email (da/da_upload_so_approval_proof); the backend then moves the
@@ -1833,6 +1840,46 @@ const SalesOrderList = ({
       const msg =
         err?.response?.data?.message || err?.response?.data?.error || err?.message || "Failed to update the sales order.";
       useAlertReducer.getState().error(msg);
+    }
+  };
+
+  // "Send to DA" on "Rejected by DA": da/send_back_to_da moves a ready card to the DA board (moved true); a card
+  // still missing something stays (moved false) and the response's reasons are listed in the banner.
+  const [isSendingToDa, setIsSendingToDa] = useState(false);
+  const handleSendToDa = async () => {
+    if (isSendingToDa) return;
+    // The board card's own id, as the other board actions send it as card_id.
+    const sendCardId = card?.id ?? card?.card_id ?? card?.cardId ?? daCardId;
+    if (!callId || !sendCardId) {
+      useAlertReducer.getState().error("Unable to send to DA: call or card id is missing.");
+      return;
+    }
+    setIsSendingToDa(true);
+    try {
+      const { data } = await daService.sendBackToDa({
+        call_id: Number(callId),
+        card_id: Number(sendCardId),
+      });
+      if (data?.status !== "success") {
+        useAlertReducer.getState().error(data?.message || "Failed to send the card to DA.");
+        return;
+      }
+      if (data.data?.moved) {
+        setSendToDaReasons([]);
+        useAlertReducer.getState().success(data.data.message || "Card sent to DA.");
+        onCloseCard?.();
+        return;
+      }
+      setSendToDaReasons(Array.isArray(data.data?.reasons) ? data.data.reasons : []);
+      useAlertReducer.getState().error(data.data?.message || "The card stays in Rejected by DA.");
+      if (refreshSalesOrder) await refreshSalesOrder({ silent: true });
+      onDaStatusRefresh?.();
+    } catch (err) {
+      useAlertReducer
+        .getState()
+        .error(err?.response?.data?.message || err?.message || "Failed to send the card to DA.");
+    } finally {
+      setIsSendingToDa(false);
     }
   };
 
@@ -3118,6 +3165,19 @@ const SalesOrderList = ({
             </button>
           )}
 
+          {isAtRejectedByDa && !readOnly && (
+            <button
+              type="button"
+              className="sales-order-da-status-button"
+              title="Send this card back to the DA board"
+              disabled={isSendingToDa}
+              onClick={handleSendToDa}
+            >
+              <FiSend />
+              Send to DA
+            </button>
+          )}
+
           {!readOnly && (
             <button
               type="button"
@@ -3705,8 +3765,33 @@ const SalesOrderList = ({
         </div>
       </div>
 
-      {/* DA Assignment — its own section, above the Accounting Summary; shown only on the "Sent to DA" column */}
-      {isAtSentToDaColumn && (
+      {isAtRejectedByDa && (soDaReturned || missingReasons.length > 0) && (
+        <div className="so-summary-section">
+          {soDaReturned && (
+            <div className="alert alert-danger py-2 mb-2" role="alert">
+              <strong>Rejected from DA: {soDaReturned.reason}</strong>
+              <div className="small">
+                {[soDaReturned.returned_by, soDaReturned.returned_date, soDaReturned.from_column]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </div>
+            </div>
+          )}
+          {missingReasons.length > 0 && (
+            <div className="alert alert-warning py-2 mb-2" role="alert">
+              <strong>Details missing</strong>
+              <ul className="mb-0">
+                {missingReasons.map((reason, index) => (
+                  <li key={index}>{typeof reason === "string" ? reason : reason?.reason ?? reason?.message}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* DA Assignment — its own section, above the Accounting Summary; shown on the "Sent to DA" and "Rejected by DA" columns */}
+      {(isAtSentToDaColumn || isAtRejectedByDa) && (
       <div className="so-summary-section so-da-assignment-section">
         <h3 className="so-summary-section-title">DA Assignment</h3>
         <div className="so-da-assignment-card">
