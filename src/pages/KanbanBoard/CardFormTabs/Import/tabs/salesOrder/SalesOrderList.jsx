@@ -30,7 +30,7 @@ import SoApprovalEmailModal from "./SoApprovalEmailModal";
 import DocumentListModal from "./DocumentListModal";
 import UploadInvoiceModal from "@/components/UploadInvoiceModal";
 import { compressPdfFiles } from "@/shared/utils/compressPdf";
-import { isApprovalRequestedColumnTitle, isApprovalReceivedColumnTitle, isSentToDaColumnTitle, isLntSwimlane, isSubseaSwimlane, isBgpSwimlane, isLamprellSaudiSwimlane, isPoshSaudiSwimlane } from "@/pages/KanbanBoard/utils/columnTitles";
+import { isApprovalRequestedColumnTitle, isSailedColumnTitle, isApprovalReceivedColumnTitle, isSentToDaColumnTitle, isLntSwimlane, isSubseaSwimlane, isBgpSwimlane, isLamprellSaudiSwimlane, isPoshSaudiSwimlane } from "@/pages/KanbanBoard/utils/columnTitles";
 import { SO_TYPE_OPTIONS, VERIFIED_ITEM_STATUS, areAllSoItemsVerifiedForCall } from "@/pages/KanbanBoard/utils/soItemsVerification";
 import SeApprovalUploadModal from "@/pages/KanbanBoard/components/board/SeApprovalUploadModal";
 import CustomModal from "@/components/CustomModal";
@@ -964,6 +964,12 @@ const SalesOrderList = ({
   // Operator board: the Action column (Verify/Delete) also shows on its "Approval Requested" column.
   const isAtApprovalRequestedColumn =
     Array.isArray(stepLabels) && currentStep != null && isApprovalRequestedColumnTitle(stepLabels[currentStep - 1]);
+  // Operator board L&T: Verify/Delete show on its "Sailed" column, and verifying every line item closes the card.
+  const isAtLntSailedColumn =
+    Array.isArray(stepLabels) &&
+    currentStep != null &&
+    isSailedColumnTitle(stepLabels[currentStep - 1]) &&
+    (isLntSwimlane({ title: card?.workflow_name }) || isLntSwimlane({ title: soCustomerName }));
   const isAtSccReceivedColumn =
     Array.isArray(stepLabels) && currentStep != null && /scc received/i.test(stepLabels[currentStep - 1] || "");
   // Zamil Marine's "PR Received / Submitted to FDA" column is the PR Received column, which keeps the Upload Documents action.
@@ -990,9 +996,10 @@ const SalesOrderList = ({
     currentStep != null &&
     SEND_FOR_PO_APPROVAL_COLUMN_PATTERN.test(stepLabels[currentStep - 1] || "");
   // "Approval Requested" shows the usual Action column (verify tick + delete bin) to every user.
-  const canUseActionColumn = canViewActionColumn || isAtApprovalRequestedColumn;
+  const canUseActionColumn = canViewActionColumn || isAtApprovalRequestedColumn || isAtLntSailedColumn;
   const showActionColumn =
     isAtApprovalRequestedColumn ||
+    isAtLntSailedColumn ||
     (canViewActionColumn &&
     (isLamprellUaeWorkflowCard
       ? isAtSendForPoApprovalColumn
@@ -1946,6 +1953,9 @@ const SalesOrderList = ({
       // Subsea 7 (srt_flow) cards stay put after the last tick: "Send SRT request" takes over there.
       if (isLamprellUaeWorkflowCard) {
         if (allVerified && isAtSendForPoApprovalColumn) onCloseCard?.();
+      } else if (allVerified && isAtLntSailedColumn) {
+        // The list shows one SO type at a time; the card closes only once Marine and Husbandry are both fully verified.
+        if (await areAllSoItemsVerifiedForCall(callId)) onCloseCard?.();
       } else if (allVerified && isBeforeSubmittedToDa && !isPoshWorkflowCard && !hasSendForSoApprovalColumn && !isSrtFlow) {
         onAdvanceDaStage?.({ label: stepLabels[submittedToDaStepIndex], skipStatusUpdate: true });
         if (wasMovedToDa) onCloseCard?.();
@@ -1955,9 +1965,6 @@ const SalesOrderList = ({
         (wasMovedToDa || isZakherWorkflowCard)
       ) {
         onCloseCard?.();
-      } else if (allVerified && isAtApprovalRequestedColumn && (isLntSwimlane({ title: card?.workflow_name }) || isLntSwimlane({ title: soCustomerName }))) {
-        // The list shows one SO type at a time; the card closes only once Marine and Husbandry are both fully verified.
-        if (await areAllSoItemsVerifiedForCall(callId)) onCloseCard?.();
       }
     } catch (err) {
       const msg =
