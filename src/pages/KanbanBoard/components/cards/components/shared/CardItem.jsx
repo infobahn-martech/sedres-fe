@@ -940,10 +940,63 @@ function ApiCardTaskLine({ card }) {
   );
 }
 
+const MAX_VISIBLE_CARD_AVATARS = 3;
+
+/** Assignees (de-duplicated by name, excluding the card username) + the card username. */
+function getCardAvatarUsers(card) {
+  const username = hasText(card.user) ? String(card.user).trim() : "";
+  const seen = new Set(username ? [username.toLowerCase()] : []);
+  const assignees = [];
+  (Array.isArray(card.assignees) ? card.assignees : []).forEach((a) => {
+    if (!hasText(a?.name)) return;
+    const name = String(a.name).trim();
+    const key = name.toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    assignees.push(name);
+  });
+  return { assignees, username };
+}
+
+/** Overlapping avatar stack (assignees, username always last) with the blocker badge on the wrap. */
+function ApiCardUserAvatars({ card }) {
+  const { assignees, username } = getCardAvatarUsers(card);
+  if (assignees.length === 0 && !username) return null;
+  // Username always occupies the last visible slot.
+  const assigneeSlots = username ? MAX_VISIBLE_CARD_AVATARS - 1 : MAX_VISIBLE_CARD_AVATARS;
+  const visible = assignees.slice(0, assigneeSlots);
+  const hidden = assignees.slice(assigneeSlots);
+  const allNames = username ? [...assignees, username] : assignees;
+
+  const renderAvatar = (name) => (
+    <span key={name} className="card-api-user-avatar" title={name} aria-hidden>
+      {getUsernameInitial(name)}
+    </span>
+  );
+
+  return (
+    <span className="card-api-avatar-wrap" title={allNames.join(", ")}>
+      <span className="card-api-avatar-stack">
+        {visible.map(renderAvatar)}
+        {hidden.length > 0 ? (
+          <span
+            className="card-api-user-avatar card-api-user-avatar--more"
+            title={hidden.join(", ")}
+            aria-hidden
+          >
+            +{hidden.length}
+          </span>
+        ) : null}
+        {username ? renderAvatar(username) : null}
+      </span>
+      <ApiCardBlockerBadge card={card} />
+    </span>
+  );
+}
+
 /** API-driven board cards: only fields from backend, no mock footer / extra icon rows. */
 function ApiKanbanCardShrunk({ card, setSelectedCard }) {
   const displayTitle = getApiCardDisplayTitle(card);
-  const usernameInitial = getUsernameInitial(card.user);
   const hasTimeline = hasText(card.timeLeft);
   const hasProgress = isValidProgress(card.progress);
   const showSummaryRow = hasTimeline || hasProgress;
@@ -959,14 +1012,7 @@ function ApiKanbanCardShrunk({ card, setSelectedCard }) {
         >
           {displayTitle}
         </div>
-        {usernameInitial ? (
-          <span className="card-api-avatar-wrap">
-            <span className="card-api-user-avatar" title={hasText(card.user) ? String(card.user).trim() : undefined} aria-hidden>
-              {usernameInitial}
-            </span>
-            <ApiCardBlockerBadge card={card} />
-          </span>
-        ) : null}
+        <ApiCardUserAvatars card={card} />
       </div>
       <ApiCardTaskLine card={card} />
       {showSummaryRow ? (
@@ -1070,7 +1116,6 @@ function ApiKanbanCardFull({
 /** Level 3 (Compact) card body: title + avatar (with blocker badge) + optional select toggle on one row. */
 function CardCompactRow({ card, setSelectedCard, selectToggle = null }) {
   const displayTitle = getApiCardDisplayTitle(card);
-  const usernameInitial = getUsernameInitial(card.user);
 
   return (
     <div className="card-compact-row">
@@ -1081,14 +1126,7 @@ function CardCompactRow({ card, setSelectedCard, selectToggle = null }) {
       >
         {displayTitle}
       </span>
-      {usernameInitial ? (
-        <span className="card-api-avatar-wrap">
-          <span className="card-api-user-avatar" title={String(card.user).trim()} aria-hidden>
-            {usernameInitial}
-          </span>
-          <ApiCardBlockerBadge card={card} />
-        </span>
-      ) : null}
+      <ApiCardUserAvatars card={card} />
       {selectToggle}
     </div>
   );
@@ -1174,7 +1212,6 @@ function CardItem({
       isLntApprovalRequestedCell(laneTitle, columnTitle)) &&
     typeof onToggleSelectForAction === "function" &&
     !isExportApprovalHeld;
-  const topRowUsernameInitial = isApiCard && !isShrunk ? getUsernameInitial(card.user) : null;
   const isTransportCoordinatorWorkflow = String(workflowTitle || "").trim().toLowerCase().includes("transport coordinator");
   const cardColor = card.color || "#2A00FF";
   const invoiceAmount = card.invoiceAmount != null ? Number(card.invoiceAmount) : null;
@@ -1324,18 +1361,7 @@ function CardItem({
                 </div>
               ) : null}
               <div className="kanban-card-top-row-right">
-                {isApiCard && !isShrunk && topRowUsernameInitial ? (
-                  <span className="card-api-avatar-wrap">
-                    <span
-                      className="card-api-user-avatar"
-                      title={hasText(card.user) ? String(card.user).trim() : undefined}
-                      aria-hidden
-                    >
-                      {topRowUsernameInitial}
-                    </span>
-                    <ApiCardBlockerBadge card={card} />
-                  </span>
-                ) : null}
+                {isApiCard && !isShrunk ? <ApiCardUserAvatars card={card} /> : null}
                 {selectToggle}
               </div>
             </div>

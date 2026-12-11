@@ -321,6 +321,15 @@ export function mapBoardWorkflowFromApi(workflow) {
             title: card.card_name || "",
             name: card.billing_entity || "",
             user: card.username || "",
+            // get_full_board per-card assignees: [{ user_id, name }] — rendered as overlapping avatars on the card.
+            assignees: Array.isArray(card.assignees)
+              ? card.assignees
+                  .filter((a) => a && a.name != null && String(a.name).trim() !== "")
+                  .map((a) => ({
+                    userId: a.user_id != null ? String(a.user_id) : "",
+                    name: String(a.name).trim(),
+                  }))
+              : [],
             vesselName: card.vessel_name || "",
             taskName:
               card.task_name != null && String(card.task_name).trim() !== ""

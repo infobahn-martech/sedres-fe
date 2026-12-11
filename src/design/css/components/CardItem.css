@@ -1101,6 +1101,33 @@
   flex-shrink: 0;
 }
 
+/* Overlapping avatar stack: card username + assignees */
+.card-api-avatar-stack {
+  display: inline-flex;
+  align-items: center;
+}
+
+.card-api-avatar-stack .card-api-user-avatar {
+  box-shadow: 0 0 0 1.5px var(--card-bg, #fff);
+  cursor: default;
+}
+
+.card-api-avatar-stack .card-api-user-avatar + .card-api-user-avatar {
+  margin-left: -7px;
+}
+
+.card-api-avatar-stack .card-api-user-avatar:hover {
+  position: relative;
+  z-index: 1;
+}
+
+.card-api-user-avatar--more {
+  font-size: 9.5px;
+  background: #f1f5f9;
+  color: #475569;
+  border-color: #cbd5e1;
+}
+
 .card-api-sticker-row {
   display: flex;
   justify-content: center;
