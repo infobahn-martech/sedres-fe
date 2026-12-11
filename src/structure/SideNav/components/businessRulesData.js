@@ -180,6 +180,8 @@ export const UPDATE_ACTION_OPTIONS = [
   { key: 'remove_stickers', label: 'Remove stickers', field: 'Stickers' },
   { key: 'set_blocker', label: 'Set blocker', field: 'Blocker' },
   { key: 'set_color', label: 'Set color', field: 'Color' },
+  { key: 'set_da_coordinators', label: 'Set DA coordinators', field: 'DA coordinators' },
+  { key: 'set_da_supervisor', label: 'Set DA supervisor', field: 'DA supervisor' },
   { key: 'set_deadline', label: 'Set deadline', field: 'Deadline' },
   { key: 'set_description', label: 'Set description', field: 'Description' },
   { key: 'set_milestones', label: 'Set milestones', field: 'Milestones' },

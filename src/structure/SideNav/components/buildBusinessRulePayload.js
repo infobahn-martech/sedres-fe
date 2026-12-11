@@ -93,6 +93,11 @@ const buildWhenFieldsWatchList = (formState) => formState.whenFields.map((f) => 
   if (f.fieldType === 'task') entry.task_field_id = f.fieldId;
   else if (f.fieldType === 'custom') entry.custom_field_id = f.fieldId;
   else if (f.fieldType === 'regular') entry.regular_field_id = f.fieldId;
+  // SO item codes / Checklist items: no operator or value means "any change".
+  if (f.operatorKey && f.value) {
+    entry.operator = f.operatorKey;
+    entry.input_value = f.value;
+  }
   entry.connector = normalizeConnector(f.joinWord);
   return entry;
 });

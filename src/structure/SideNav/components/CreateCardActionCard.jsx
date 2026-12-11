@@ -95,6 +95,7 @@ function CreateCardActionCard({ action, catalog, defaultBoardId, copyable = true
         titleCopied={isTitleCopied}
         copyFields={copyFields}
         showEmailPreview={!isChildAction}
+        isChild={isChildAction}
         // A typed title replaces copying it from the originator, so both are never sent.
         onChange={(patch) => set(patch.title ? { ...patch, copyKeys: action.copyKeys.filter((k) => k !== titleCopyKey) } : patch)}
         onSave={() => setShowCardDetails(false)}
