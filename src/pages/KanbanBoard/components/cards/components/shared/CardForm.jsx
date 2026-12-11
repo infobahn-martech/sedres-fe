@@ -6,7 +6,14 @@ import callFileService from "@/services/callFileService";
 import groService from "@/services/groService";
 import { resolveGroCardId } from "../GRO/User/groCardUtils";
 import daService from "@/services/daService";
-import { mapSalesOrderResponse } from "@/shared/helpers/mapSalesOrderResponse";
+import {
+  mapSalesOrderResponse,
+  getCallDetailSalesOrderTab,
+  getCallDetailSalesOrders,
+  salesOrderSubtabKey,
+  salesOrderSubtabToApiData,
+  summarizeSalesOrderSubtab,
+} from "@/shared/helpers/mapSalesOrderResponse";
 import { useLocation } from "react-router-dom";
 import PropTypes from "prop-types";
 import { Tag, Layers3, AlertTriangle, Sticker, LayoutTemplate, Pencil, Check } from "lucide-react";
@@ -2649,6 +2656,18 @@ function CardForm({
   const canSelectSoType = ["1", "2"].includes(String(userRoleId ?? ""));
   const salesOrderSoType = canSelectSoType ? formValues?.soType || "Marine" : undefined;
 
+  // Calls whose get_call_detail carries the sales orders (sales_order tab → subtabs, one per
+  // sales order) bind the Sales Order tab from that shared snapshot — no extra request. Calls
+  // without it keep using sales_order/get_so_items_by_call below.
+  const callDetailSalesOrderTab = useMemo(
+    () => getCallDetailSalesOrderTab(callDetailSnapshot),
+    [callDetailSnapshot]
+  );
+  const isSalesOrderFromCallDetail = Boolean(callDetailSalesOrderTab);
+  // Until the snapshot arrives it is not known which of the two sources applies.
+  const isSalesOrderSourcePending = Boolean(snapshotCallId) && !callDetailSnapshot && isCallDetailLoading;
+  const activeSalesOrderKey = formValues?.soActiveKey ?? "";
+
   const loadSalesOrder = useCallback((callId, { markKey, silent = false, soType } = {}) => {
     if (!callId) {
       if (silent) return Promise.resolve();
@@ -2710,6 +2729,7 @@ function CardForm({
       lastSalesOrderFetchKeyRef.current = null;
       return;
     }
+    if (isSalesOrderSourcePending || isSalesOrderFromCallDetail) return;
 
     const callIdRaw = card?.call_id ?? card?.callId;
     const callId = callIdRaw === undefined || callIdRaw === null ? "" : String(callIdRaw).trim();
@@ -2723,18 +2743,69 @@ function CardForm({
     if (lastSalesOrderFetchKeyRef.current === key) return;
 
     loadSalesOrder(callId, { markKey: key, soType: salesOrderSoType });
-  }, [show, activeTopTab, card?.call_id, card?.callId, card?.id, loadSalesOrder, salesOrderSoType]);
+  }, [
+    show,
+    activeTopTab,
+    card?.call_id,
+    card?.callId,
+    card?.id,
+    loadSalesOrder,
+    salesOrderSoType,
+    isSalesOrderSourcePending,
+    isSalesOrderFromCallDetail,
+  ]);
+
+  // get_call_detail source: the open sales order (soActiveKey; default the is_main one, else the
+  // first) is mapped into the same form fields get_so_items_by_call fills, and every sales order's
+  // header summary goes to soSalesOrders for the Sales Order accordion. Re-runs when the snapshot
+  // is refetched (refreshSalesOrder) or another sales order is opened.
+  useEffect(() => {
+    if (!show || activeTopTab !== "Sales Order" || !callDetailSalesOrderTab) return;
+    const orders = getCallDetailSalesOrders(callDetailSalesOrderTab);
+    const active =
+      orders.find((s) => salesOrderSubtabKey(s) === activeSalesOrderKey) ||
+      orders.find((s) => Number(s.is_main) === 1) ||
+      orders[0] ||
+      null;
+    const mapped = mapSalesOrderResponse(
+      active ? salesOrderSubtabToApiData(active, callDetailSalesOrderTab) : null
+    );
+    setFormValues((prev) => ({
+      ...prev,
+      ...mapped,
+      soSalesOrders: orders.map(summarizeSalesOrderSubtab),
+      soActiveKey: active ? salesOrderSubtabKey(active) : "",
+    }));
+    setSalesOrderApiError(null);
+  }, [show, activeTopTab, callDetailSalesOrderTab, activeSalesOrderKey]);
 
   // Re-fetches the current call's sales order items — used after actions that mutate SO
   // items server-side (e.g. sales_order/generate_work_order) so the table reflects the
   // updated Work Order No. / wo_status without requiring the tab to be closed and reopened.
   // Pass { silent: true } after plain field edits so the table doesn't flash the loading overlay.
-  const refreshSalesOrder = useCallback(({ silent = false } = {}) => {
+  const refreshSalesOrder = useCallback(async ({ silent = false } = {}) => {
+    if (isSalesOrderFromCallDetail) {
+      if (!silent) setSalesOrderApiLoading(true);
+      try {
+        await refetchCallDetailSnapshot();
+      } finally {
+        if (!silent) setSalesOrderApiLoading(false);
+      }
+      return;
+    }
     const callIdRaw = card?.call_id ?? card?.callId;
     const callId = callIdRaw === undefined || callIdRaw === null ? "" : String(callIdRaw).trim();
     const key = `${card?.id ?? ""}:${callId}:${salesOrderSoType ?? ""}`;
     return loadSalesOrder(callId, { markKey: key, silent, soType: salesOrderSoType });
-  }, [card?.call_id, card?.callId, card?.id, loadSalesOrder, salesOrderSoType]);
+  }, [
+    card?.call_id,
+    card?.callId,
+    card?.id,
+    loadSalesOrder,
+    salesOrderSoType,
+    isSalesOrderFromCallDetail,
+    refetchCallDetailSnapshot,
+  ]);
 
   const [isSavingGeneral, setIsSavingGeneral] = useState(false);
   const [hasSubmitted, setHasSubmitted] = useState(false);
@@ -3482,7 +3553,7 @@ function CardForm({
                 isSimplifiedMode,
                 isDAModule,
                 addModeSaveProps,
-                salesOrderApiLoading,
+                salesOrderApiLoading || (activeTopTab === "Sales Order" && isSalesOrderSourcePending),
                 salesOrderApiError,
                 refetchCallDetailSnapshot,
                 daStatusRefreshToken,

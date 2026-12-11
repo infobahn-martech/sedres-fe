@@ -5,7 +5,8 @@ import SalesOrderList from "./SalesOrderList";
 import salesOrderService from "@/services/salesOrderService";
 import useAuthReducer from "@/store/AuthReducer";
 import { getFirstUserRoleId } from "@/shared/helpers/groUserRoles";
-import { mapSalesOrderResponse } from "@/shared/helpers/mapSalesOrderResponse";
+import { mapSalesOrderResponse, getCallDetailSalesOrderTab } from "@/shared/helpers/mapSalesOrderResponse";
+import { useSharedCallDetail } from "@/pages/KanbanBoard/CardFormTabs/shared/callDetailContext";
 import { SO_TYPE_OPTIONS } from "@/pages/KanbanBoard/utils/soItemsVerification";
 
 // Header summary of one sales order, read from the mapped get_so_items_by_call shape.
@@ -61,19 +62,49 @@ function SalesOrder({
 }) {
   const cardColor = "#e2e6ff";
 
+  const callIdRaw = card?.call_id ?? card?.callId;
+  const callId = callIdRaw == null ? "" : String(callIdRaw).trim();
+
+  // Source of the sales orders (decided the same way as CardForm): calls whose get_call_detail
+  // carries them (sales_order tab → one subtab per sales order) list every sales order of the
+  // call; CardForm binds the open one into formValues and their summaries into soSalesOrders.
+  // Other calls keep the role-based Marine / Husbandry split over get_so_items_by_call.
+  const sharedCallDetail = useSharedCallDetail(callId);
+  const isSourcePending = Boolean(sharedCallDetail?.loading && !sharedCallDetail?.detail);
+  const isDetailMode = Boolean(getCallDetailSalesOrderTab(sharedCallDetail?.detail));
+
   // Same rule CardForm uses to send so_type: only Port Manager (1) / Port Operator (2) get
   // separate Marine and Husbandry sales orders; everyone else sees the call's single SO.
   const userProfile = useAuthReducer((state) => state.userProfile);
   const canSelectSoType = ["1", "2"].includes(String(getFirstUserRoleId(userProfile) ?? ""));
-  const panelTypes = canSelectSoType ? SO_TYPE_OPTIONS : [null];
   const activeType = canSelectSoType ? formValues?.soType || "Marine" : null;
 
+  const detailOrders = Array.isArray(formValues?.soSalesOrders) ? formValues.soSalesOrders : [];
+  // Panels: { key, label, soType, summary }. A call with no sales order yet still gets one panel
+  // so the list (and its Add Item flow) stays reachable.
+  const panels = isDetailMode
+    ? detailOrders.length
+      ? detailOrders.map((order, index) => ({
+        key: order.key,
+        label: order.label || `Sales Order ${index + 1}`,
+        soType: order.soType,
+        summary: order,
+      }))
+      : [{ key: "", label: "Sales Order 1", soType: "", summary: null }]
+    : (canSelectSoType ? SO_TYPE_OPTIONS : [null]).map((type, index) => ({
+      key: type ?? "",
+      label: `Sales Order ${index + 1}`,
+      soType: type ?? "",
+      summary: null,
+    }));
+  const activeKey = isDetailMode ? formValues?.soActiveKey ?? "" : activeType ?? "";
+
   const [isActiveExpanded, setIsActiveExpanded] = useState(true);
-  // Summaries of the panels that are not open (formValues only ever holds the open one).
+  // Legacy mode: summaries of the panels that are not open (formValues only holds the open one).
   const [cachedSummaries, setCachedSummaries] = useState({});
 
-  // Which SO type formValues currently holds: after a switch, formValues still carries the
-  // previous type's data until CardForm's fetch for the new so_type finishes.
+  // Legacy mode: which SO type formValues currently holds — after a switch, formValues still
+  // carries the previous type's data until CardForm's fetch for the new so_type finishes.
   const activeTypeRef = useRef(activeType);
   activeTypeRef.current = activeType;
   const [loadedType, setLoadedType] = useState(salesOrderApiLoading ? undefined : activeType);
@@ -81,16 +112,17 @@ function SalesOrder({
     if (!salesOrderApiLoading) setLoadedType(activeTypeRef.current);
   }, [salesOrderApiLoading]);
 
+  // In detail mode formValues is bound from the snapshot together with soActiveKey, so it is
+  // never another sales order's data.
   const activeSummary =
-    !salesOrderApiLoading && !salesOrderApiError && loadedType === activeType
+    !salesOrderApiLoading && !salesOrderApiError && (isDetailMode || loadedType === activeType)
       ? summarizeSalesOrder(formValues)
       : null;
 
-  // One read of each closed SO type so its header can show SO No / items / total.
-  const callIdRaw = card?.call_id ?? card?.callId;
-  const callId = callIdRaw == null ? "" : String(callIdRaw).trim();
+  // Legacy mode only: one read of each closed SO type so its header can show SO No / items / total.
+  const isLegacyMode = !isSourcePending && !isDetailMode;
   useEffect(() => {
-    if (!canSelectSoType || !callId) return undefined;
+    if (!isLegacyMode || !canSelectSoType || !callId) return undefined;
     let cancelled = false;
     SO_TYPE_OPTIONS.filter((type) => type !== activeTypeRef.current).forEach((type) => {
       salesOrderService
@@ -106,27 +138,31 @@ function SalesOrder({
     return () => {
       cancelled = true;
     };
-  }, [canSelectSoType, callId]);
+  }, [isLegacyMode, canSelectSoType, callId]);
 
-  const handlePanelClick = (type) => {
-    if (type === activeType) {
+  const handlePanelClick = (key) => {
+    if (key === activeKey) {
       setIsActiveExpanded((open) => !open);
       return;
     }
     if (salesOrderApiLoading) return;
-    if (activeSummary) setCachedSummaries((prev) => ({ ...prev, [activeType]: activeSummary }));
     setIsActiveExpanded(true);
-    handleChange?.("soType")(type);
+    if (isDetailMode) {
+      handleChange?.("soActiveKey")(key);
+      return;
+    }
+    if (activeSummary) setCachedSummaries((prev) => ({ ...prev, [activeType]: activeSummary }));
+    handleChange?.("soType")(key);
   };
 
-  const renderMeta = (type, isActive) => {
+  const renderMeta = (panel, isActive) => {
     if (isActive && salesOrderApiLoading) {
       return <span className="so-acc-meta-muted">Loading…</span>;
     }
     if (isActive && salesOrderApiError) {
       return <span className="so-acc-meta-muted is-error">Unable to load</span>;
     }
-    const summary = isActive ? activeSummary : cachedSummaries[type];
+    const summary = isActive ? activeSummary : panel.summary ?? cachedSummaries[panel.key];
     if (!summary) {
       return <span className="so-acc-meta-muted">{isActive ? "" : "Click to open"}</span>;
     }
@@ -158,10 +194,10 @@ function SalesOrder({
 
   // Rendered as one flat keyed list so the single SalesOrderList instance is moved (not
   // remounted) when the open panel changes — it keeps its state and fetches exactly as before.
-  const panelNodes = panelTypes.flatMap((type, index) => {
-    const isActive = type === activeType;
+  const panelNodes = panels.flatMap((panel, index) => {
+    const isActive = panel.key === activeKey;
     const isOpen = isActive && isActiveExpanded;
-    const headKey = `so-acc-head-${type ?? "default"}`;
+    const headKey = `so-acc-head-${panel.key || "default"}`;
     const nodes = [
       <button
         key={headKey}
@@ -170,17 +206,21 @@ function SalesOrder({
         aria-expanded={isOpen}
         aria-controls={isActive ? "so-acc-body" : undefined}
         disabled={!isActive && salesOrderApiLoading}
-        onClick={() => handlePanelClick(type)}
+        onClick={() => handlePanelClick(panel.key)}
       >
         <span className="so-acc-chevron" aria-hidden="true">
           <FiChevronRight />
         </span>
         <span className="so-acc-index">{index + 1}</span>
         <span className="so-acc-title-group">
-          <span className="so-acc-title">Sales Order {index + 1}</span>
-          {type && <span className={`so-acc-type so-acc-type--${type.toLowerCase()}`}>{type}</span>}
+          <span className="so-acc-title">{panel.label}</span>
+          {panel.soType && (
+            <span className={`so-acc-type so-acc-type--${panel.soType.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`}>
+              {panel.soType}
+            </span>
+          )}
         </span>
-        <span className="so-acc-meta">{renderMeta(type, isActive)}</span>
+        <span className="so-acc-meta">{renderMeta(panel, isActive)}</span>
       </button>,
     ];
     if (isActive) {

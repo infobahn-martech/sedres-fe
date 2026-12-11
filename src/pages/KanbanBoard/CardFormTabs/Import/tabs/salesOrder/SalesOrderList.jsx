@@ -464,10 +464,11 @@ const SalesOrderList = ({
   const [isAccordionOpen, setIsAccordionOpen] = useState(false);
   const [expandedCallFiles, setExpandedCallFiles] = useState(new Set());
   const [currentPage, setCurrentPage] = useState(1);
-  // The SO type can also be switched from outside (SalesOrder accordion), so reset paging here.
+  // The SO type / open sales order can also be switched from outside (SalesOrder accordion),
+  // so reset paging here.
   useEffect(() => {
     setCurrentPage(1);
-  }, [formValues?.soType]);
+  }, [formValues?.soType, formValues?.soActiveKey]);
   const [newItemForm, setNewItemForm] = useState(EMPTY_NEW_ITEM_FORM);
 
   // Item code lookup + item details autofill (sales_order/get_item_codes, sales_order/get_item_details)

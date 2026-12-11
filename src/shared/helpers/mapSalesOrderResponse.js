@@ -225,3 +225,137 @@ export function mapSalesOrderResponse(apiData) {
     salesOrderList,
   };
 }
+
+/* ----------------------------------------------------------------------------------------
+ * Sales orders bound from GET call_file/get_call_detail/{call_id}
+ * (`data.template.tabs[tab_key = "sales_order"]`): every sales order of the call is one
+ * entry of that tab's `subtabs` (sales_order_id, sales_order_no, so_type, so_status, owner,
+ * remarks, fields[], items[], totals{}), and `da_team` sits on the tab itself.
+ * ---------------------------------------------------------------------------------------- */
+
+const SALES_ORDER_TAB_KEY = "sales_order";
+
+const normalizeKey = (value) =>
+  String(value ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "");
+
+// Header fields SalesOrderList renders itself; every other entry of `fields[]` is a
+// configurable (billing-entity) field, saved by update_sales_order under `fields[field_key]`.
+const STANDARD_SO_FIELD_KEYS = new Set([
+  "customer_code",
+  "customer_name",
+  "contact_person",
+  "contact_email",
+  "port",
+  "branch",
+  "sales_order_no",
+  "sales_order_date",
+  "delivery_date",
+  "document_date",
+  "ship_name",
+  "currency",
+]);
+
+const soFieldKeyOf = (field) => String(field?.sales_order_key ?? field?.field_key ?? "");
+
+/**
+ * The raw `sales_order` tab of a call detail, or null when the call detail does not carry
+ * sales orders (older templates) — callers then keep using sales_order/get_so_items_by_call.
+ */
+export const getCallDetailSalesOrderTab = (detail) => {
+  const rawTabs = detail?.template?.tabs;
+  if (!Array.isArray(rawTabs)) return null;
+  const tab = rawTabs.find((t) => normalizeKey(t?.tab_key) === SALES_ORDER_TAB_KEY);
+  if (!tab || !Array.isArray(tab.subtabs)) return null;
+  const hasSalesOrders =
+    tab.sales_order_count !== undefined || tab.subtabs.some((s) => s?.sales_order_id != null);
+  return hasSalesOrders ? tab : null;
+};
+
+/** Stable key of one sales order subtab (its sales_order_id, else its tab_key). */
+export const salesOrderSubtabKey = (subtab) =>
+  String(subtab?.sales_order_id ?? subtab?.tab_key ?? "");
+
+/** Sales order subtabs in display order. */
+export const getCallDetailSalesOrders = (salesOrderTab) =>
+  (Array.isArray(salesOrderTab?.subtabs) ? salesOrderTab.subtabs : [])
+    .filter((s) => s && typeof s === "object")
+    .map((s, index) => ({ s, index }))
+    .sort((a, b) => (Number(a.s.display_order) || 0) - (Number(b.s.display_order) || 0) || a.index - b.index)
+    .map(({ s }) => s);
+
+/** One sales order subtab → the get_so_items_by_call `data` shape mapSalesOrderResponse reads. */
+export const salesOrderSubtabToApiData = (subtab, salesOrderTab) => {
+  const fields = Array.isArray(subtab?.fields) ? subtab.fields : [];
+  const valueOf = (key) => fields.find((f) => soFieldKeyOf(f) === key)?.value ?? null;
+  const totals = subtab?.totals && typeof subtab.totals === "object" ? subtab.totals : {};
+
+  const billingEntityFields = fields
+    .filter((f) => soFieldKeyOf(f) && !STANDARD_SO_FIELD_KEYS.has(soFieldKeyOf(f)))
+    .map((f) => ({
+      field_id: f.custom_field_id ?? f.field_id ?? soFieldKeyOf(f),
+      field_name: f.field_label ?? soFieldKeyOf(f),
+      field_key: soFieldKeyOf(f),
+      field_type: f.field_type,
+      is_required: f.is_required,
+      field_value: f.value,
+      // Grid reading order: row, then column.
+      sequence_order: (Number(f.row_no) || 0) * 100 + (Number(f.col_no) || 0),
+    }));
+
+  return {
+    sales_order_id: subtab?.sales_order_id ?? null,
+    sales_order_no: subtab?.sales_order_no ?? valueOf("sales_order_no"),
+    so_status: subtab?.so_status ?? null,
+    owner: subtab?.owner ?? null,
+    remarks: subtab?.remarks ?? null,
+    customer_code: valueOf("customer_code"),
+    customer_name: valueOf("customer_name"),
+    contact_person: valueOf("contact_person"),
+    contact_email: valueOf("contact_email"),
+    port: valueOf("port"),
+    branch: valueOf("branch"),
+    sales_order_date: valueOf("sales_order_date"),
+    delivery_date: valueOf("delivery_date"),
+    document_date: valueOf("document_date"),
+    ship_name: valueOf("ship_name"),
+    currency: valueOf("currency") ?? totals.currency ?? null,
+    conversion_rate: totals.conversion_rate,
+    subtotal: totals.subtotal,
+    discount_percentage: totals.discount_percentage,
+    total_discount: totals.total_discount,
+    total_tax: totals.total_tax,
+    rounding: totals.rounding,
+    rounding_rate: totals.rounding_rate,
+    grand_total: totals.grand_total,
+    da_team: salesOrderTab?.da_team ?? null,
+    billing_entity_fields: billingEntityFields,
+    items: Array.isArray(subtab?.items) ? subtab.items : [],
+  };
+};
+
+/** Header summary of one sales order subtab for the Sales Order accordion. */
+export const summarizeSalesOrderSubtab = (subtab) => {
+  const items = Array.isArray(subtab?.items) ? subtab.items : [];
+  const liveItems = items.filter(
+    (item) => String(item?.item_status ?? item?.status ?? "").trim().toLowerCase() !== "cancelled"
+  );
+  const totals = subtab?.totals && typeof subtab.totals === "object" ? subtab.totals : {};
+  const grandTotal = totals.grand_total;
+  const hasGrandTotal = grandTotal != null && String(grandTotal).trim() !== "";
+  return {
+    key: salesOrderSubtabKey(subtab),
+    label: String(subtab?.tab_label ?? "").trim(),
+    soType: subtab?.so_type ? String(subtab.so_type) : "",
+    soNo: subtab?.sales_order_no ? String(subtab.sales_order_no) : "",
+    status: subtab?.so_status ? String(subtab.so_status) : "",
+    currency: totals.currency || "SAR",
+    itemCount: liveItems.length,
+    total: hasGrandTotal
+      ? Number(grandTotal) || 0
+      : liveItems.reduce((sum, item) => sum + (Number(item?.total_price) || 0), 0),
+  };
+};
