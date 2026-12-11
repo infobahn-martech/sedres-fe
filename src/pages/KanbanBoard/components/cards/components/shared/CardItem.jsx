@@ -942,10 +942,9 @@ function ApiCardTaskLine({ card }) {
 
 const MAX_VISIBLE_CARD_AVATARS = 3;
 
-/** Assignees (de-duplicated by name, excluding the card username) + the card username. */
-function getCardAvatarUsers(card) {
-  const username = hasText(card.user) ? String(card.user).trim() : "";
-  const seen = new Set(username ? [username.toLowerCase()] : []);
+/** Card assignees, de-duplicated by name (card username is not shown). */
+function getCardAssigneeNames(card) {
+  const seen = new Set();
   const assignees = [];
   (Array.isArray(card.assignees) ? card.assignees : []).forEach((a) => {
     if (!hasText(a?.name)) return;
@@ -955,18 +954,22 @@ function getCardAvatarUsers(card) {
     seen.add(key);
     assignees.push(name);
   });
-  return { assignees, username };
+  return assignees;
 }
 
-/** Overlapping avatar stack (assignees, username always last) with the blocker badge on the wrap. */
+/** Overlapping avatar stack of card assignees with the blocker badge on the wrap. */
 function ApiCardUserAvatars({ card }) {
-  const { assignees, username } = getCardAvatarUsers(card);
-  if (assignees.length === 0 && !username) return null;
-  // Username always occupies the last visible slot.
-  const assigneeSlots = username ? MAX_VISIBLE_CARD_AVATARS - 1 : MAX_VISIBLE_CARD_AVATARS;
-  const visible = assignees.slice(0, assigneeSlots);
-  const hidden = assignees.slice(assigneeSlots);
-  const allNames = username ? [...assignees, username] : assignees;
+  const assignees = getCardAssigneeNames(card);
+  if (assignees.length === 0) {
+    // Keep the blocker badge visible even when the card has no assignees.
+    return resolveIconComponentStrict(card.blockerIcon) ? (
+      <span className="card-api-avatar-wrap">
+        <ApiCardBlockerBadge card={card} />
+      </span>
+    ) : null;
+  }
+  const visible = assignees.slice(0, MAX_VISIBLE_CARD_AVATARS);
+  const hidden = assignees.slice(MAX_VISIBLE_CARD_AVATARS);
 
   const renderAvatar = (name) => (
     <span key={name} className="card-api-user-avatar" title={name} aria-hidden>
@@ -975,7 +978,7 @@ function ApiCardUserAvatars({ card }) {
   );
 
   return (
-    <span className="card-api-avatar-wrap" title={allNames.join(", ")}>
+    <span className="card-api-avatar-wrap" title={assignees.join(", ")}>
       <span className="card-api-avatar-stack">
         {visible.map(renderAvatar)}
         {hidden.length > 0 ? (
@@ -987,7 +990,6 @@ function ApiCardUserAvatars({ card }) {
             +{hidden.length}
           </span>
         ) : null}
-        {username ? renderAvatar(username) : null}
       </span>
       <ApiCardBlockerBadge card={card} />
     </span>
