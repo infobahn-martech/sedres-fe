@@ -208,6 +208,7 @@ const EMPTY_NEW_ITEM_FORM = {
   supplierCode: "",
   supplierName: "",
   documents: [],
+  remarks: "",
 };
 
 const isThirdParty = (value) => value === 1 || value === "1" || value === true;
@@ -2327,7 +2328,7 @@ const SalesOrderList = ({
     setIsSavingItem(true);
     try {
       // sales_order/save_sales_order_item — multipart/form-data: { call_id, tariff_id, quantity,
-      // documents[], vendor_id, discount_percentage }. Files picked from the device are staged
+      // documents[], vendor_id, discount_percentage, remarks }. Files picked from the device are staged
       // with their File (DocumentListModal); library docs only carry a url, so they're fetched
       // into Files here, same as handleCreateSoApprovalEmail does for its library attachments.
       const documentFiles = [];
@@ -2352,6 +2353,7 @@ const SalesOrderList = ({
       documentFiles.forEach((file) => formData.append("documents[]", file));
       formData.append("vendor_id", newItemForm.supplierCode || "");
       formData.append("discount_percentage", parseFloat(newItemForm.discount) || 0);
+      formData.append("remarks", (newItemForm.remarks || "").trim());
 
       const response = await salesOrderService.saveSalesOrderItem(formData);
       const body = response?.data;
@@ -3487,6 +3489,16 @@ const SalesOrderList = ({
                           searchPlaceholder="Search by code or name..."
                           className="so-add-form-select"
                           menuClassName="so-add-form-select-menu"
+                        />
+                      </div>
+                      <div className="sales-order-add-form-field">
+                        <label>Remarks</label>
+                        <input
+                          type="text"
+                          value={newItemForm.remarks}
+                          onChange={(e) => handleFormChange("remarks", e.target.value)}
+                          placeholder="Add remarks..."
+                          className="sales-order-add-form-input"
                         />
                       </div>
                     </div>
