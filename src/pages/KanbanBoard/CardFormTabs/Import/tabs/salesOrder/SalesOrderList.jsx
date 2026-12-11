@@ -393,6 +393,8 @@ const SalesOrderList = ({
   soActionStateResetToken,
   onCloseCard,
   embedded = false,
+  // Embedded (accordion) mode: the open panel's SO type (e.g. "Marine"), shown as the list header title.
+  soTypeLabel = "",
 }) => {
   // Broader "this is a DA card" signal — isDAModule alone only covers the dedicated DA-desk
   // board routes; isDaCardContext also covers DA-variant/DA-board cards reached via the
@@ -465,6 +467,12 @@ const SalesOrderList = ({
   const [isAccordionOpen, setIsAccordionOpen] = useState(false);
   const [expandedCallFiles, setExpandedCallFiles] = useState(new Set());
   const [currentPage, setCurrentPage] = useState(1);
+  // Pagination lives under the table: on page change, scroll the table back to its first row.
+  const tableScrollRef = useRef(null);
+  const handleTablePageChange = (page) => {
+    setCurrentPage(page);
+    if (tableScrollRef.current) tableScrollRef.current.scrollTop = 0;
+  };
   // The SO type / open sales order can also be switched from outside (SalesOrder accordion),
   // so reset paging here.
   useEffect(() => {
@@ -1766,8 +1774,8 @@ const SalesOrderList = ({
     handleChange("salesOrderList")({ target: { value: updatedList } });
   };
 
-  // Persists Quantity / Discount % / Tax Code edits to sales_order/update_sales_order_item_amount.
-  // Fired on blur (qty/discount inputs) or immediately after a select change (tax code) —
+  // Persists Quantity / Discount % / Tax Code / Remarks edits to sales_order/update_sales_order_item_amount.
+  // Fired on blur (qty/discount/remarks inputs) or immediately after a select change (tax code) —
   // not on every keystroke, to avoid spamming the API while the user is still typing.
   const handleUpdateItemAmount = async (order) => {
     if (!order?.id) return;
@@ -1777,6 +1785,7 @@ const SalesOrderList = ({
       discount_percentage: parseFloat(order.discount) || 0,
       tax_percentage: parseFloat(String(order.taxCode ?? "0").replace(/%/g, "")) || 0,
       vendor_id: order.supplierCode || "",
+      remarks: (order.remarks || "").trim(),
     };
     try {
       await updateSalesOrderItemAmount(payload);
@@ -2990,7 +2999,7 @@ const SalesOrderList = ({
         </div>
       </td>
 
-      {/* Remarks — per-item remarks (local form state only; no save API for item remarks yet) */}
+      {/* Remarks — per-item remarks, saved on blur via sales_order/update_sales_order_item_amount */}
       <td>
         <div className="sales-order-table-cell">
           {readOnly ? (
@@ -3003,6 +3012,7 @@ const SalesOrderList = ({
               title={order.remarks || ""}
               value={order.remarks || ""}
               onChange={(e) => handleFieldChange(order.id, "remarks", e.target.value)}
+              onBlur={() => handleUpdateItemAmount(order)}
               aria-label="Item remarks"
             />
           )}
@@ -3087,14 +3097,15 @@ const SalesOrderList = ({
           )}
         </div>
         )}
+        {embedded && soTypeLabel && (
+          <div className="sales-order-list-header-left">
+            <h3 className="sales-order-list-title" style={{ textTransform: "none", letterSpacing: "0.01em" }}>
+              <span className="sales-order-list-title-bar"></span>
+              {soTypeLabel}
+            </h3>
+          </div>
+        )}
         <div className="sales-order-list-header-actions">
-          <SalesOrderPagination
-            page={currentPage}
-            total={totalOrderCount}
-            limit={SALES_ORDER_PAGE_SIZE}
-            onPageChange={setCurrentPage}
-            compact
-          />
           {isSrtApprovalContext &&
             // Hard floor: the DA header action button must never appear before the card has
             // physically reached column 4 ("SO Sent for approval") — steps 1-3 show nothing at
@@ -3777,7 +3788,11 @@ const SalesOrderList = ({
             </div>
           )}
 
-          <div className="table-wrapper sales-order-table-container sales-order-list-scroll" style={{ position: "relative" }}>
+          <div
+            ref={tableScrollRef}
+            className="table-wrapper sales-order-table-container sales-order-list-scroll"
+            style={{ position: "relative" }}
+          >
             {isLoadingSalesOrder && (
               <div
                 className="so-loading-overlay"
@@ -3951,6 +3966,15 @@ const SalesOrderList = ({
               </tbody>
             </table>
           </div>
+
+          {/* Table footer pagination — sits outside the scroll container so it stays visible
+              under the table; changing page brings the table back to its first row. */}
+          <SalesOrderPagination
+            page={currentPage}
+            total={totalOrderCount}
+            limit={SALES_ORDER_PAGE_SIZE}
+            onPageChange={handleTablePageChange}
+          />
         </div>
       </div>
 
@@ -4469,6 +4493,7 @@ SalesOrderList.propTypes = {
   soActionStateResetToken: PropTypes.number,
   onCloseCard: PropTypes.func,
   embedded: PropTypes.bool,
+  soTypeLabel: PropTypes.string,
 };
 
 export default SalesOrderList;

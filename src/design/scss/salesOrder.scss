@@ -437,6 +437,21 @@
   margin: 0;
 }
 
+/* Table footer pagination: attached to the table's bottom edge as one card (cancels the
+   panel's 14px flex gap; table and footer share the border and corner radius). */
+.so-right-panel > .so-pagination {
+  margin: -14px 0 0;
+  padding: 10px 16px;
+  border-top: 0;
+  border-radius: 0 0 12px 12px;
+  box-shadow: none;
+}
+
+.so-right-panel > .sales-order-table-container:has(+ .so-pagination) {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
 @media (max-width: 1200px) {
   .so-left-field-list {
     grid-template-columns: repeat(3, 1fr);
@@ -5322,6 +5337,11 @@ $so-po-blue: #1a56db;
     top: calc(var(--so-acc-head-h) - 1px);
     z-index: 155;
     box-shadow: 0 6px 12px -10px rgba(15, 23, 42, 0.25);
+
+    /* SO type title (e.g. "Marine") stays left; actions remain right-aligned. */
+    > .sales-order-list-header-left {
+      margin-right: auto;
+    }
   }
 }
 

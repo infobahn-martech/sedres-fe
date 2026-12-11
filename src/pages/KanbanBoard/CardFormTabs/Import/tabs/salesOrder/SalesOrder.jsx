@@ -214,11 +214,7 @@ function SalesOrder({
         <span className="so-acc-index">{index + 1}</span>
         <span className="so-acc-title-group">
           <span className="so-acc-title">{panel.label}</span>
-          {panel.soType && (
-            <span className={`so-acc-type so-acc-type--${panel.soType.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`}>
-              {panel.soType}
-            </span>
-          )}
+          {/* SO type is shown as the open panel's list header title (SalesOrderList soTypeLabel), not as a badge here. */}
         </span>
         <span className="so-acc-meta">{renderMeta(panel, isActive)}</span>
       </button>,
@@ -247,6 +243,7 @@ function SalesOrder({
             soActionStateResetToken={soActionStateResetToken}
             onCloseCard={onCloseCard}
             embedded
+            soTypeLabel={panel.soType}
           />
         </div>
       );
