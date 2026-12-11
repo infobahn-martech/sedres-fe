@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
-import { FiChevronRight, FiFileText, FiLayers } from "react-icons/fi";
+import { FiChevronRight, FiFileText, FiLayers, FiPlus } from "react-icons/fi";
 import SalesOrderList from "./SalesOrderList";
+import NewSalesOrderPanel from "./NewSalesOrderPanel";
 import salesOrderService from "@/services/salesOrderService";
 import useAuthReducer from "@/store/AuthReducer";
 import { getFirstUserRoleId } from "@/shared/helpers/groUserRoles";
@@ -251,10 +252,100 @@ function SalesOrder({
     return nodes;
   });
 
+  // "+ Add Sales Order" (toolbar above the panels) appends an unsaved "Sales Order N" panel with the
+  // same Order Details layout (NewSalesOrderPanel: get_new_sales_order_fields + create_sales_order).
+  // One draft at a time; Cancel removes it, Save removes it and reloads the call's sales orders.
+  // Read-only (simplified) views can't create one.
+  const [isDraftOpen, setIsDraftOpen] = useState(false);
+  const [isDraftExpanded, setIsDraftExpanded] = useState(true);
+  const draftHeadRef = useRef(null);
+  const canAddSalesOrder = !isSimplifiedMode && Boolean(callId) && !isSourcePending;
+  const portId = sharedCallDetail?.detail?.port_id ?? card?.port_id ?? card?.portId ?? null;
+
+  useEffect(() => {
+    if (isDraftOpen) draftHeadRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [isDraftOpen]);
+
+  const handleAddSalesOrder = () => {
+    if (isDraftOpen) {
+      setIsDraftExpanded(true);
+      draftHeadRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      return;
+    }
+    setIsActiveExpanded(false);
+    setIsDraftExpanded(true);
+    setIsDraftOpen(true);
+  };
+
+  const handleDraftCancel = () => setIsDraftOpen(false);
+
+  const handleSalesOrderCreated = async () => {
+    setIsDraftOpen(false);
+    setIsActiveExpanded(true);
+    if (refreshSalesOrder) await refreshSalesOrder();
+  };
+
+  if (isDraftOpen && canAddSalesOrder) {
+    panelNodes.push(
+      <button
+        key="so-acc-head-new"
+        ref={draftHeadRef}
+        type="button"
+        className={`so-acc-head is-active is-draft${isDraftExpanded ? " is-open" : ""}`}
+        aria-expanded={isDraftExpanded}
+        aria-controls="so-acc-body-new"
+        onClick={() => setIsDraftExpanded((open) => !open)}
+      >
+        <span className="so-acc-chevron" aria-hidden="true">
+          <FiChevronRight />
+        </span>
+        <span className="so-acc-index">{panels.length + 1}</span>
+        <span className="so-acc-title-group">
+          <span className="so-acc-title">Sales Order {panels.length + 1}</span>
+        </span>
+        <span className="so-acc-meta">
+          <span className="so-acc-cell so-acc-cell--status">
+            <span className="so-acc-status so-acc-status--neutral">
+              <span className="so-acc-status-dot" aria-hidden="true" />
+              New · not saved
+            </span>
+          </span>
+        </span>
+      </button>,
+      <div key="so-acc-body-new" id="so-acc-body-new" className="so-acc-body" hidden={!isDraftExpanded}>
+        <NewSalesOrderPanel
+          callId={callId}
+          portId={portId}
+          canSelectSoType={canSelectSoType}
+          defaultSoType={activeType || ""}
+          onCancel={handleDraftCancel}
+          onCreated={handleSalesOrderCreated}
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="operation-wrapper" style={{ "--card-color": cardColor }}>
       <div className="operation-content-container">
-        <div className="operation-right">
+        <div className={`operation-right so-tab-body${canAddSalesOrder ? " so-has-toolbar" : ""}`}>
+          {canAddSalesOrder && (
+            <div className="so-acc-toolbar">
+              <div className="so-acc-toolbar-title">
+                Sales Orders
+                <span className="so-acc-toolbar-count">{panels.length + (isDraftOpen ? 1 : 0)}</span>
+              </div>
+              <button
+                type="button"
+                className="sales-order-add-button"
+                onClick={handleAddSalesOrder}
+                disabled={salesOrderApiLoading}
+              >
+                <FiPlus aria-hidden="true" />
+                Add Sales Order
+              </button>
+            </div>
+          )}
           <div className="so-accordion">{panelNodes}</div>
         </div>
       </div>

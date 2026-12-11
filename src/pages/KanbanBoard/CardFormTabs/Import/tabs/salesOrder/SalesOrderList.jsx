@@ -1,4 +1,5 @@
-import React, { useEffect, useState, useRef, useMemo, useCallback } from "react";
+import React, { useEffect, useLayoutEffect, useState, useRef, useMemo, useCallback } from "react";
+import { createPortal } from "react-dom";
 import PropTypes from "prop-types";
 import { FiFilePlus, FiFileText, FiClipboard, FiTool, FiCheck, FiX, FiChevronLeft, FiChevronRight, FiRefreshCw, FiUpload, FiTrash2, FiCornerUpLeft, FiSend } from "react-icons/fi";
 import { Tooltip } from "react-tooltip";
@@ -2282,6 +2283,56 @@ const SalesOrderList = ({
     setIsAccordionOpen(true);
   };
 
+  // Add Item popover is portaled out of the panel's scroll containers — into the card overlay
+  // (.cardform-overlay, z-index 1200) so it shares the card's stacking context: above the card
+  // content, below the document picker / select menus it opens. <body> would put it behind the
+  // card. Positioned (fixed) against the "+ Add Item" button, so the panel list / modal body
+  // scroll containers and the stepper footer can never clip it.
+  // Opens below the button, or above it when there's clearly more room there; its height is capped
+  // to the free space (the form body scrolls, header and Save/Cancel stay visible). Follows the
+  // button on scroll / resize.
+  const addItemButtonRef = useRef(null);
+  const [addItemPopoverStyle, setAddItemPopoverStyle] = useState(null);
+  const [addItemPopoverHost, setAddItemPopoverHost] = useState(null);
+  useLayoutEffect(() => {
+    if (!isAccordionOpen) {
+      setAddItemPopoverStyle(null);
+      return undefined;
+    }
+    const GAP = 8;
+    const EDGE = 16;
+    let frame = 0;
+    const place = () => {
+      frame = 0;
+      const button = addItemButtonRef.current;
+      if (!button) return;
+      const host = button.closest(".cardform-overlay") || document.body;
+      setAddItemPopoverHost((prev) => (prev === host ? prev : host));
+      const rect = button.getBoundingClientRect();
+      const viewportH = window.innerHeight;
+      const spaceBelow = viewportH - rect.bottom - GAP - EDGE;
+      const spaceAbove = rect.top - GAP - EDGE;
+      const openAbove = spaceBelow < 360 && spaceAbove > spaceBelow;
+      setAddItemPopoverStyle({
+        position: "fixed",
+        right: Math.max(EDGE, window.innerWidth - rect.right),
+        ...(openAbove ? { bottom: viewportH - rect.top + GAP } : { top: rect.bottom + GAP }),
+        maxHeight: Math.max(240, openAbove ? spaceAbove : spaceBelow),
+      });
+    };
+    const schedule = () => {
+      if (!frame) frame = window.requestAnimationFrame(place);
+    };
+    place();
+    window.addEventListener("resize", schedule);
+    window.addEventListener("scroll", schedule, true);
+    return () => {
+      if (frame) window.cancelAnimationFrame(frame);
+      window.removeEventListener("resize", schedule);
+      window.removeEventListener("scroll", schedule, true);
+    };
+  }, [isAccordionOpen]);
+
   // No backend endpoint yet — button placeholder, API wiring to follow separately.
   const handleSyncSap = () => {
     useAlertReducer.getState().error("Sync SAP is not available yet.");
@@ -3359,18 +3410,25 @@ const SalesOrderList = ({
           {!readOnly && (
             <div className="sales-order-add-button-wrap">
               <button
+                ref={addItemButtonRef}
                 type="button"
                 className="sales-order-add-button"
                 onClick={handleAddNewItem}
+                aria-expanded={isAccordionOpen}
               >
                 + Add Item
               </button>
 
               {/* Add Item Popover — anchored directly below the button */}
-              {isAccordionOpen && (
+              {isAccordionOpen && addItemPopoverStyle && addItemPopoverHost && createPortal(
                 <>
                   <div className="sales-order-add-popover-backdrop" onClick={handleCancel} />
-                  <div className="sales-order-add-accordion sales-order-add-popover" style={{ "--card-color": cardColor }}>
+                  <div
+                    className="sales-order-add-accordion sales-order-add-popover"
+                    role="dialog"
+                    aria-label="Add New Sales Order Item"
+                    style={{ "--card-color": cardColor, ...addItemPopoverStyle }}
+                  >
                   <div className="sales-order-add-accordion-header">
                     <h4 className="sales-order-add-accordion-title">Add New Sales Order Item</h4>
                     <button
@@ -3532,7 +3590,8 @@ const SalesOrderList = ({
                     </div>
                   </div>
                   </div>
-                </>
+                </>,
+                addItemPopoverHost
               )}
             </div>
           )}

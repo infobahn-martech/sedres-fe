@@ -155,7 +155,30 @@ const getDefaultLineItems = ({ entity_id, port_id, call_type_id }) =>
  */
 const addCallLineItem = (payload) => Gateway.post("sales_order/add_call_line_item", payload);
 
+/**
+ * Header fields for a new sales order on a call (template-driven).
+ * @param {string|number} callId
+ * @returns {Promise<{ data: { status: string, data: { call_id: number, entity_id: number,
+ *   billing_entity: string, sub_entity_id: number|null, so_type: string|null,
+ *   template: { template_id: number, template_name: string },
+ *   fields: Array<{ custom_field_id: number, field_key: string, field_label: string, field_type: string,
+ *     field_source: string, option_source: string|null, options: Array<{ option_value: string, option_label: string }>,
+ *     placeholder: string|null, is_required: 0|1, is_disabled: 0|1, row_no: number, col_no: number, value: any }> } } }>}
+ */
+const getNewSalesOrderFields = (callId) =>
+  Gateway.get(`sales_order/get_new_sales_order_fields/${encodeURIComponent(String(callId))}`);
+
+/**
+ * Creates a new sales order on a call.
+ * @param {{ call_id: number, entity_id: number, so_type?: string,
+ *   custom_fields: Array<{ custom_field_id: number, value: any }>,
+ *   sales_order_items?: Array<{ tariff_id: number, quantity: number, unit_price?: number, remarks?: string }> }} payload
+ */
+const createSalesOrder = (payload) => Gateway.post("sales_order/create_sales_order", payload);
+
 export default {
+  getNewSalesOrderFields,
+  createSalesOrder,
   getDefaultLineItems,
   addCallLineItem,
   getSoItemsByCall,
