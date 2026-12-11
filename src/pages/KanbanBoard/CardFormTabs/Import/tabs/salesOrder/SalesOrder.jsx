@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
-import { FiChevronRight } from "react-icons/fi";
+import { FiChevronRight, FiFileText, FiLayers } from "react-icons/fi";
 import SalesOrderList from "./SalesOrderList";
 import salesOrderService from "@/services/salesOrderService";
 import useAuthReducer from "@/store/AuthReducer";
@@ -130,23 +130,26 @@ function SalesOrder({
     if (!summary) {
       return <span className="so-acc-meta-muted">{isActive ? "" : "Click to open"}</span>;
     }
+    const isEmpty = summary.itemCount === 0;
     return (
       <>
-        <span className="so-acc-meta-item">
-          <span className="so-acc-meta-label">SO No</span>
-          <span className="so-acc-meta-value">{summary.soNo || "—"}</span>
+        <span className="so-acc-cell so-acc-cell--so" title={summary.soNo ? `SO No ${summary.soNo}` : undefined}>
+          <FiFileText className="so-acc-cell-icon" aria-hidden="true" />
+          <span className="so-acc-cell-text">{summary.soNo || "No SO number"}</span>
         </span>
-        <span className="so-acc-meta-item is-end">
-          <span className="so-acc-meta-label">Items</span>
-          <span className="so-acc-meta-value">{summary.itemCount}</span>
+        <span className={`so-acc-cell so-acc-cell--items${isEmpty ? " is-muted" : ""}`}>
+          <FiLayers className="so-acc-cell-icon" aria-hidden="true" />
+          {isEmpty ? "No items" : `${summary.itemCount} ${summary.itemCount === 1 ? "item" : "items"}`}
         </span>
-        <span className="so-acc-meta-item is-end">
-          <span className="so-acc-meta-label">Total</span>
-          <span className="so-acc-meta-value is-strong">{formatAmount(summary.total, summary.currency)}</span>
+        <span className={`so-acc-cell so-acc-cell--total${isEmpty ? " is-muted" : ""}`}>
+          {formatAmount(summary.total, summary.currency)}
         </span>
-        <span className="so-acc-meta-status">
+        <span className="so-acc-cell so-acc-cell--status">
           {summary.status && (
-            <span className={`so-acc-status so-acc-status--${statusTone(summary.status)}`}>{summary.status}</span>
+            <span className={`so-acc-status so-acc-status--${statusTone(summary.status)}`}>
+              <span className="so-acc-status-dot" aria-hidden="true" />
+              {summary.status}
+            </span>
           )}
         </span>
       </>

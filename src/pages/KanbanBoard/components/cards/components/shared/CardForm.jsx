@@ -1337,19 +1337,13 @@ const TopTabs = ({ tabs, activeTab, onTabChange, enabledTabs, tabLabels = {} }) 
         return (
           <NavTabButton
             key={tab}
-            className={`tab ${!isEnabled ? "disabled" : ""} ${tab === "Sales Order" ? "tab-has-status" : ""}`}
+            className={`tab ${!isEnabled ? "disabled" : ""}`}
             active={tab === activeTab}
             locked={isEnabled && tab === activeTab}
             onClick={() => onTabChange(tab)}
             disabled={!isEnabled}
           >
             {tabLabels[tab] || tab}
-            {tab === "Sales Order" && (
-              <span
-                className="tab-status-dot"
-                style={{ backgroundColor: "#e02020" }}
-              />
-            )}
           </NavTabButton>
         );
       })}
