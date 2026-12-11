@@ -5026,3 +5026,302 @@ $so-po-blue: #1a56db;
     color: var(--text-body) !important;
   }
 }
+
+/* ==========================================================
+   SALES ORDER ACCORDION — Sales Order 1 (Marine), Sales Order 2 (Husbandry)
+   ========================================================== */
+
+.so-accordion {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex: 1;
+  min-height: 0;
+  max-height: calc(100vh - 220px);
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 4px 6px 16px 2px;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: #9ca8c3 transparent;
+  animation: salesOrderFadeIn 0.25s ease-out;
+}
+
+.so-acc-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 64px;
+  padding: 12px 20px;
+  margin: 0;
+  text-align: left;
+  font: inherit;
+  color: var(--text-primary);
+  background: var(--surface-primary);
+  border: 1px solid var(--border-primary);
+  border-radius: 12px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+
+  &:hover:not(:disabled) {
+    border-color: rgba(0, 54, 140, 0.35);
+    box-shadow: 0 4px 14px rgba(0, 54, 140, 0.1);
+  }
+
+  &:focus-visible {
+    outline: 2px solid #00368c;
+    outline-offset: 2px;
+  }
+
+  &:disabled {
+    cursor: progress;
+    opacity: 0.65;
+  }
+
+  &.is-open {
+    border-color: rgba(0, 54, 140, 0.3);
+    border-bottom-color: transparent;
+    border-radius: 12px 12px 0 0;
+    background: linear-gradient(180deg, rgba(0, 54, 140, 0.06), rgba(0, 54, 140, 0.015));
+    box-shadow: none;
+
+    .so-acc-chevron {
+      transform: rotate(90deg);
+      color: #00368c;
+    }
+
+    [data-theme="dark"] & {
+      background: linear-gradient(180deg, rgba(120, 150, 255, 0.12), rgba(120, 150, 255, 0.03));
+    }
+  }
+}
+
+.so-acc-chevron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: rgba(0, 54, 140, 0.06);
+  color: var(--text-secondary, #5b6b8c);
+  font-size: 16px;
+  flex-shrink: 0;
+  transition: transform 0.2s ease, color 0.2s ease;
+}
+
+.so-acc-index {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #00368c;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  flex-shrink: 0;
+  box-shadow: 0 2px 6px rgba(0, 54, 140, 0.25);
+
+  .so-acc-head:not(.is-active) & {
+    background: rgba(0, 54, 140, 0.12);
+    color: #00368c;
+    box-shadow: none;
+  }
+}
+
+.so-acc-title-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex-shrink: 0;
+}
+
+.so-acc-title {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+
+.so-acc-type {
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  text-transform: uppercase;
+  white-space: nowrap;
+
+  &--marine {
+    background: rgba(0, 54, 140, 0.1);
+    color: #00368c;
+  }
+
+  &--husbandry {
+    background: rgba(13, 148, 136, 0.12);
+    color: #0f766e;
+  }
+
+  [data-theme="dark"] & {
+    filter: brightness(1.6);
+  }
+}
+
+.so-acc-meta {
+  /* Fixed columns so SO No / Items / Total / Status line up across every panel. */
+  display: grid;
+  grid-template-columns: 190px 64px 150px 104px;
+  align-items: center;
+  column-gap: 24px;
+  margin-left: auto;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.so-acc-meta-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+  line-height: 1.2;
+
+  &.is-end {
+    align-items: flex-end;
+    text-align: right;
+  }
+
+  .so-acc-meta-value {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+.so-acc-meta-status {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.so-acc-meta-label {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  color: var(--text-secondary, #64748b);
+}
+
+.so-acc-meta-value {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-primary);
+  white-space: nowrap;
+
+  &.is-strong {
+    font-weight: 700;
+    color: #00368c;
+
+    [data-theme="dark"] & {
+      color: #9db4ff;
+    }
+  }
+}
+
+.so-acc-meta-muted {
+  grid-column: 1 / -1;
+  justify-self: end;
+  font-size: 12.5px;
+  color: var(--text-secondary, #64748b);
+
+  &.is-error {
+    color: #b91c1c;
+  }
+}
+
+.so-acc-status {
+  display: inline-block;
+  min-width: 72px;
+  max-width: 104px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: center;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  border: 1px solid transparent;
+
+  &--success {
+    background: #ecfdf5;
+    color: #047857;
+    border-color: #a7f3d0;
+  }
+
+  &--danger {
+    background: #fef2f2;
+    color: #b91c1c;
+    border-color: #fecaca;
+  }
+
+  &--warning {
+    background: #fffbeb;
+    color: #b45309;
+    border-color: #fde68a;
+  }
+
+  &--neutral {
+    background: #f1f5f9;
+    color: #475569;
+    border-color: #e2e8f0;
+  }
+}
+
+.so-acc-body {
+  flex-shrink: 0;
+  margin-top: -12px; /* join the open header (cancels the accordion gap) */
+  border: 1px solid rgba(0, 54, 140, 0.3);
+  border-top: 0;
+  border-radius: 0 0 12px 12px;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.06);
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+/* SalesOrderList inside the accordion: the accordion owns scrolling and the frame. */
+.sales-order-content-wrapper.is-embedded {
+  height: auto;
+  max-height: none;
+  overflow: visible !important;
+  border-radius: 0 0 12px 12px;
+  box-shadow: none;
+  animation: none;
+  scrollbar-gutter: auto;
+
+  > .sales-order-list-header {
+    justify-content: flex-end;
+    padding: 12px 20px;
+  }
+}
+
+@media (max-width: 768px) {
+  .so-acc-head {
+    flex-wrap: wrap;
+    padding: 12px 14px;
+  }
+
+  .so-acc-meta {
+    width: 100%;
+    grid-template-columns: minmax(0, 1fr) auto auto auto;
+    column-gap: 16px;
+    margin-left: 0;
+  }
+}

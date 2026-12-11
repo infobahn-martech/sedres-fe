@@ -391,6 +391,7 @@ const SalesOrderList = ({
   stepLabels,
   soActionStateResetToken,
   onCloseCard,
+  embedded = false,
 }) => {
   // Broader "this is a DA card" signal — isDAModule alone only covers the dedicated DA-desk
   // board routes; isDaCardContext also covers DA-variant/DA-board cards reached via the
@@ -463,6 +464,10 @@ const SalesOrderList = ({
   const [isAccordionOpen, setIsAccordionOpen] = useState(false);
   const [expandedCallFiles, setExpandedCallFiles] = useState(new Set());
   const [currentPage, setCurrentPage] = useState(1);
+  // The SO type can also be switched from outside (SalesOrder accordion), so reset paging here.
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [formValues?.soType]);
   const [newItemForm, setNewItemForm] = useState(EMPTY_NEW_ITEM_FORM);
 
   // Item code lookup + item details autofill (sales_order/get_item_codes, sales_order/get_item_details)
@@ -3043,8 +3048,12 @@ const SalesOrderList = ({
   };
 
   return (
-    <div className="cardform-left-full sales-order-content-wrapper" style={{ "--card-color": cardColor }}>
+    <div
+      className={`cardform-left-full sales-order-content-wrapper${embedded ? " is-embedded" : ""}`}
+      style={{ "--card-color": cardColor }}
+    >
       <div className="sales-order-list-header">
+        {!embedded && (
         <div className="sales-order-list-header-left">
           <h3 className="sales-order-list-title" style={{ textTransform: "none", letterSpacing: "0.01em" }}>
             <span className="sales-order-list-title-bar"></span>
@@ -3074,6 +3083,7 @@ const SalesOrderList = ({
             </div>
           )}
         </div>
+        )}
         <div className="sales-order-list-header-actions">
           <SalesOrderPagination
             page={currentPage}
@@ -4445,6 +4455,7 @@ SalesOrderList.propTypes = {
   daStatusRefreshToken: PropTypes.number,
   soActionStateResetToken: PropTypes.number,
   onCloseCard: PropTypes.func,
+  embedded: PropTypes.bool,
 };
 
 export default SalesOrderList;

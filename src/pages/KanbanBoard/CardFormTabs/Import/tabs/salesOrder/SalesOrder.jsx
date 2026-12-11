@@ -1,5 +1,44 @@
+import { useEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
+import { FiChevronRight } from "react-icons/fi";
 import SalesOrderList from "./SalesOrderList";
+import salesOrderService from "@/services/salesOrderService";
+import useAuthReducer from "@/store/AuthReducer";
+import { getFirstUserRoleId } from "@/shared/helpers/groUserRoles";
+import { mapSalesOrderResponse } from "@/shared/helpers/mapSalesOrderResponse";
+import { SO_TYPE_OPTIONS } from "@/pages/KanbanBoard/utils/soItemsVerification";
+
+// Header summary of one sales order, read from the mapped get_so_items_by_call shape.
+const summarizeSalesOrder = (values) => {
+  const items = Array.isArray(values?.salesOrderList) ? values.salesOrderList : [];
+  const grandTotalRaw = values?.soGrandTotal;
+  const hasGrandTotal = grandTotalRaw != null && String(grandTotalRaw).trim() !== "";
+  return {
+    soNo: values?.soSoNo || "",
+    status: values?.soStatus || "",
+    currency: values?.soBpCurrency || "SAR",
+    itemCount: items.length,
+    total: hasGrandTotal ? Number(grandTotalRaw) || 0 : Number(values?.lineItemTotal) || 0,
+  };
+};
+
+const formatAmount = (amount, currency) => {
+  const upper = String(currency || "SAR").toUpperCase();
+  const code = upper === "EURO" ? "EUR" : upper;
+  try {
+    return new Intl.NumberFormat("en-US", { style: "currency", currency: code, minimumFractionDigits: 2 }).format(amount);
+  } catch {
+    return `${code} ${(Number(amount) || 0).toFixed(2)}`;
+  }
+};
+
+const statusTone = (status) => {
+  const s = String(status).toLowerCase();
+  if (/approv|complet|verif|clos|paid/.test(s)) return "success";
+  if (/reject|cancel|fail/.test(s)) return "danger";
+  if (/draft|pend|await|open/.test(s)) return "warning";
+  return "neutral";
+};
 
 function SalesOrder({
   card,
@@ -22,10 +61,128 @@ function SalesOrder({
 }) {
   const cardColor = "#e2e6ff";
 
-  return (
-    <div className="operation-wrapper" style={{ "--card-color": cardColor }}>
-      <div className="operation-content-container">
-        <div className="operation-right">
+  // Same rule CardForm uses to send so_type: only Port Manager (1) / Port Operator (2) get
+  // separate Marine and Husbandry sales orders; everyone else sees the call's single SO.
+  const userProfile = useAuthReducer((state) => state.userProfile);
+  const canSelectSoType = ["1", "2"].includes(String(getFirstUserRoleId(userProfile) ?? ""));
+  const panelTypes = canSelectSoType ? SO_TYPE_OPTIONS : [null];
+  const activeType = canSelectSoType ? formValues?.soType || "Marine" : null;
+
+  const [isActiveExpanded, setIsActiveExpanded] = useState(true);
+  // Summaries of the panels that are not open (formValues only ever holds the open one).
+  const [cachedSummaries, setCachedSummaries] = useState({});
+
+  // Which SO type formValues currently holds: after a switch, formValues still carries the
+  // previous type's data until CardForm's fetch for the new so_type finishes.
+  const activeTypeRef = useRef(activeType);
+  activeTypeRef.current = activeType;
+  const [loadedType, setLoadedType] = useState(salesOrderApiLoading ? undefined : activeType);
+  useEffect(() => {
+    if (!salesOrderApiLoading) setLoadedType(activeTypeRef.current);
+  }, [salesOrderApiLoading]);
+
+  const activeSummary =
+    !salesOrderApiLoading && !salesOrderApiError && loadedType === activeType
+      ? summarizeSalesOrder(formValues)
+      : null;
+
+  // One read of each closed SO type so its header can show SO No / items / total.
+  const callIdRaw = card?.call_id ?? card?.callId;
+  const callId = callIdRaw == null ? "" : String(callIdRaw).trim();
+  useEffect(() => {
+    if (!canSelectSoType || !callId) return undefined;
+    let cancelled = false;
+    SO_TYPE_OPTIONS.filter((type) => type !== activeTypeRef.current).forEach((type) => {
+      salesOrderService
+        .getSoItemsByCall(callId, type)
+        .then((response) => {
+          const body = response?.data;
+          if (cancelled || body?.status !== "success" || !body?.data) return;
+          const summary = summarizeSalesOrder(mapSalesOrderResponse(body.data));
+          setCachedSummaries((prev) => (prev[type] ? prev : { ...prev, [type]: summary }));
+        })
+        .catch(() => {});
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [canSelectSoType, callId]);
+
+  const handlePanelClick = (type) => {
+    if (type === activeType) {
+      setIsActiveExpanded((open) => !open);
+      return;
+    }
+    if (salesOrderApiLoading) return;
+    if (activeSummary) setCachedSummaries((prev) => ({ ...prev, [activeType]: activeSummary }));
+    setIsActiveExpanded(true);
+    handleChange?.("soType")(type);
+  };
+
+  const renderMeta = (type, isActive) => {
+    if (isActive && salesOrderApiLoading) {
+      return <span className="so-acc-meta-muted">Loading…</span>;
+    }
+    if (isActive && salesOrderApiError) {
+      return <span className="so-acc-meta-muted is-error">Unable to load</span>;
+    }
+    const summary = isActive ? activeSummary : cachedSummaries[type];
+    if (!summary) {
+      return <span className="so-acc-meta-muted">{isActive ? "" : "Click to open"}</span>;
+    }
+    return (
+      <>
+        <span className="so-acc-meta-item">
+          <span className="so-acc-meta-label">SO No</span>
+          <span className="so-acc-meta-value">{summary.soNo || "—"}</span>
+        </span>
+        <span className="so-acc-meta-item is-end">
+          <span className="so-acc-meta-label">Items</span>
+          <span className="so-acc-meta-value">{summary.itemCount}</span>
+        </span>
+        <span className="so-acc-meta-item is-end">
+          <span className="so-acc-meta-label">Total</span>
+          <span className="so-acc-meta-value is-strong">{formatAmount(summary.total, summary.currency)}</span>
+        </span>
+        <span className="so-acc-meta-status">
+          {summary.status && (
+            <span className={`so-acc-status so-acc-status--${statusTone(summary.status)}`}>{summary.status}</span>
+          )}
+        </span>
+      </>
+    );
+  };
+
+  // Rendered as one flat keyed list so the single SalesOrderList instance is moved (not
+  // remounted) when the open panel changes — it keeps its state and fetches exactly as before.
+  const panelNodes = panelTypes.flatMap((type, index) => {
+    const isActive = type === activeType;
+    const isOpen = isActive && isActiveExpanded;
+    const headKey = `so-acc-head-${type ?? "default"}`;
+    const nodes = [
+      <button
+        key={headKey}
+        type="button"
+        className={`so-acc-head${isActive ? " is-active" : ""}${isOpen ? " is-open" : ""}`}
+        aria-expanded={isOpen}
+        aria-controls={isActive ? "so-acc-body" : undefined}
+        disabled={!isActive && salesOrderApiLoading}
+        onClick={() => handlePanelClick(type)}
+      >
+        <span className="so-acc-chevron" aria-hidden="true">
+          <FiChevronRight />
+        </span>
+        <span className="so-acc-index">{index + 1}</span>
+        <span className="so-acc-title-group">
+          <span className="so-acc-title">Sales Order {index + 1}</span>
+          {type && <span className={`so-acc-type so-acc-type--${type.toLowerCase()}`}>{type}</span>}
+        </span>
+        <span className="so-acc-meta">{renderMeta(type, isActive)}</span>
+      </button>,
+    ];
+    if (isActive) {
+      nodes.push(
+        <div key="so-acc-body" id="so-acc-body" className="so-acc-body" hidden={!isOpen}>
           <SalesOrderList
             card={card}
             formValues={formValues}
@@ -46,7 +203,19 @@ function SalesOrder({
             stepLabels={stepLabels}
             soActionStateResetToken={soActionStateResetToken}
             onCloseCard={onCloseCard}
+            embedded
           />
+        </div>
+      );
+    }
+    return nodes;
+  });
+
+  return (
+    <div className="operation-wrapper" style={{ "--card-color": cardColor }}>
+      <div className="operation-content-container">
+        <div className="operation-right">
+          <div className="so-accordion">{panelNodes}</div>
         </div>
       </div>
     </div>
@@ -74,4 +243,3 @@ SalesOrder.propTypes = {
 };
 
 export default SalesOrder;
-
