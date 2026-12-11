@@ -82,6 +82,14 @@ export const getUsedFieldKey = (customFieldId, label, taskFieldId) => {
 // GRO task card field: has task_field_id and no custom_field_id.
 export const isTaskField = (field) => field?.task_field_id != null;
 
+// A regular field listed in the custom-fields category (SO item codes, Checklist items): has
+// regular_field_id and neither custom_field_id nor task_field_id. Saved as a regular field.
+export const isRegularListedField = (field) =>
+  field?.regular_field_id != null && field.custom_field_id == null && field.task_field_id == null;
+
+// WHEN rows of these fields carry their own operator + value picker (contains / not_contains).
+export const WHEN_VALUE_FIELD_KEYS = ['so_item_codes', 'checklist_items'];
+
 // Text of an empty dropdown / board-structure value in a condition row.
 export const NOT_SET_LABEL = 'Not Set';
 

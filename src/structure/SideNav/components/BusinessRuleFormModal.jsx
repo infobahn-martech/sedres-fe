@@ -29,7 +29,7 @@ import BoardFilterPicker from './BoardFilterPicker';
 import FormTemplateFilter from './FormTemplateFilter';
 import DisabledFieldsToggle from './DisabledFieldsToggle';
 import useCustomFieldsByTrigger from './useCustomFieldsByTrigger';
-import { getConditionOperators, isSubqueryField, fieldTakesValue, getOperatorId, operatorTakesValue, operatorNeedsTimeUnit, isYesNoOptions, getDateFieldEmptyLabel, getDateFieldEmptyOperatorKey, getOperatorKey, normalizeConnector, splitNoValueOperatorLabel, getUsedFieldKey, isTaskField, fieldNeedsTimeUnit, getDatePeriods, BETWEEN_SEPARATOR } from './businessRuleFieldUtils';
+import { getConditionOperators, isSubqueryField, fieldTakesValue, getOperatorId, operatorTakesValue, operatorNeedsTimeUnit, isYesNoOptions, getDateFieldEmptyLabel, getDateFieldEmptyOperatorKey, getOperatorKey, normalizeConnector, splitNoValueOperatorLabel, getUsedFieldKey, isTaskField, isRegularListedField, WHEN_VALUE_FIELD_KEYS, fieldNeedsTimeUnit, getDatePeriods, BETWEEN_SEPARATOR } from './businessRuleFieldUtils';
 import DynamicIcon from './DynamicIcon';
 import useBusinessRuleReducer from '../../../store/BusinessRuleReducer';
 import useAlertReducer from '../../../store/AlertReducer';
@@ -272,7 +272,7 @@ function describeCronFields(day, month, dow, year) {
 // value get a user picker (avatar + name, multi-select via AND) instead of the plain
 // text input every other field uses. Keyed against UPDATE_ACTION_OPTIONS' dev-fallback
 // keys — the live backend's own field_key for these may differ, best-effort until confirmed.
-const USER_REFERENCE_UPDATE_KEYS = ['add_co_owners', 'remove_co_owners', 'add_watcher'];
+const USER_REFERENCE_UPDATE_KEYS = ['add_co_owners', 'remove_co_owners', 'add_watcher', 'set_da_coordinators'];
 
 // Same idea as USER_REFERENCE_UPDATE_KEYS, but for the sticker-list update actions —
 // picks from the board-management sticker catalog (useKanbanManagementReducer's
@@ -289,7 +289,7 @@ const TYPE_UPDATE_KEYS = ['set_type'];
 
 // Same idea again, for the single-value owner picker — picks from the same `users` list
 // USER_REFERENCE_UPDATE_KEYS already uses, just single-select instead of a repeatable list.
-const OWNER_UPDATE_KEYS = ['set_owner'];
+const OWNER_UPDATE_KEYS = ['set_owner', 'set_da_supervisor'];
 
 // Action keys whose header shows a small "mode" dropdown next to the label (append/replace
 // for list fields, relative/absolute for the deadline) — resolved to its option list via
@@ -412,9 +412,14 @@ const getFieldLabel = (field) =>
   field.field_label ?? field.unit_label ?? field.field_name ?? field.custom_field_name ?? field.unit_name ?? '';
 
 // Hover text of a custom-field pill: the tasks of a task card field, else its templates.
-const getFieldHint = (field) => (isTaskField(field)
+const getFieldHint = (field) => (field.hint ? field.hint : isTaskField(field)
   ? `Task card field: ${(field.tasks ?? []).map((t) => t.task_name).join(', ')}`
   : field.templates?.map((t) => t.template_name).join(', ') ?? field.template_name);
+
+const isWhenValueField = (f) => f.fieldType === 'regular' && WHEN_VALUE_FIELD_KEYS.includes(f.fieldKey);
+
+// WHEN operators of a value-taking field: one of the picked values added (contains) or removed (not_contains).
+const WHEN_VALUE_OPERATOR_KEYS = ['contains', 'not_contains'];
 
 // A library field is listed once, so a saved id can be another template's id of the same field.
 const isSameCustomField = (field, id) =>
@@ -921,7 +926,7 @@ function CardPropertyMatchModal({ show, onClose, onSelect, existingFieldLabels, 
                       <div className="br-property-picker-empty">No custom fields found</div>
                     ) : (
                       filteredCustomFields.map((field, idx) => {
-                        const key = isTaskField(field) ? `task-${field.task_field_id}` : `custom-${field.custom_field_id ?? idx}`;
+                        const key = isTaskField(field) ? `task-${field.task_field_id}` : isRegularListedField(field) ? `regular-${field.regular_field_id}` : `custom-${field.custom_field_id ?? idx}`;
                         return (
                           <PropertyPill
                             key={key}
@@ -5569,6 +5574,20 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
     return match ? getFieldLabel(match) : `Field #${fieldId}`;
   };
 
+  // SO item codes / Checklist items carry an operator + picked values in WHEN: load their options.
+  useEffect(() => {
+    whenFields.filter(isWhenValueField).forEach((f) => {
+      const key = `${f.fieldType}-${f.fieldId}`;
+      if (fieldDetailsByKey[key] === undefined && !isLoadingFieldDetails[key]) getFieldDetails(f.fieldType, f.fieldId);
+    });
+  }, [whenFields, fieldDetailsByKey]);
+
+  const resolveEditFieldKey = (fieldType, fieldId) => {
+    if (fieldType !== 'regular') return undefined;
+    return whenFieldCategories.flatMap((category) => category.fields ?? [])
+      .find((f) => String(f.regular_field_id) === String(fieldId))?.field_key;
+  };
+
   // The field lists reload whenever a picker opens, so a second restore would drop unsaved rows.
   // The saved rule is restored once per load; later runs only name fields that were still unnamed.
   const restoredWhenRef = useRef([]);
@@ -5578,7 +5597,7 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
     if (!row.fieldLabel.endsWith(`#${row.fieldId}`)) return row;
     const fieldLabel = resolveEditFieldLabel(row.fieldType, row.fieldId);
     const isColor = row.fieldType === 'regular' && fieldLabel.trim().toLowerCase() === 'color';
-    return { ...row, fieldLabel, ...(isColor ? { valueType: 'color' } : {}) };
+    return { ...row, fieldLabel, fieldKey: row.fieldKey ?? resolveEditFieldKey(row.fieldType, row.fieldId), ...(isColor ? { valueType: 'color' } : {}) };
   };
 
   useEffect(() => {
@@ -5602,6 +5621,9 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
         const fieldId = wf.task_field_id ?? wf.regular_field_id ?? wf.custom_field_id;
         return {
           id: `when-${wf.when_id}`,
+          fieldKey: wf.field_key ?? resolveEditFieldKey(fieldType, fieldId),
+          operatorKey: wf.operator ?? '',
+          value: wf.input_value ?? '',
           fieldLabel: resolveEditFieldLabel(fieldType, fieldId),
           category: fieldType,
           fieldType,
@@ -6579,7 +6601,7 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
 
   const handleSelectProperty = (field, category) => {
     const pickedColumns = category.positionColumns ?? [];
-    const fieldType = isTaskField(field) ? 'task' : category.category_key === 'custom' ? 'custom' : category.category_key === 'regular' ? 'regular' : null;
+    const fieldType = isTaskField(field) ? 'task' : isRegularListedField(field) ? 'regular' : category.category_key === 'custom' ? 'custom' : category.category_key === 'regular' ? 'regular' : null;
     const fieldId = field.task_field_id ?? field.regular_field_id ?? field.custom_field_id ?? null;
     const isRegularColorField = category.category_key === 'regular' && getFieldLabel(field).trim().toLowerCase() === 'color';
     const fieldProps = {
@@ -6640,10 +6662,11 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
   };
 
   const handleSelectWhenField = (field, category) => {
-    const fieldType = isTaskField(field) ? 'task' : category.category_key === 'custom' ? 'custom' : category.category_key === 'regular' ? 'regular' : null;
+    const fieldType = isTaskField(field) ? 'task' : isRegularListedField(field) ? 'regular' : category.category_key === 'custom' ? 'custom' : category.category_key === 'regular' ? 'regular' : null;
     const fieldId = field.task_field_id ?? field.regular_field_id ?? field.custom_field_id ?? null;
     setWhenFields((prev) => [...prev, {
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      fieldKey: field.field_key,
       fieldLabel: getFieldLabel(field),
       category: category.category_key,
       fieldType,
@@ -6654,6 +6677,10 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
 
   const handleToggleWhenFieldJoinWord = (id) => {
     setWhenFields((prev) => prev.map((f) => (f.id === id ? { ...f, joinWord: normalizeConnector(f.joinWord) === 'AND' ? 'OR' : 'AND' } : f)));
+  };
+
+  const handleChangeWhenFieldValue = (id, patch) => {
+    setWhenFields((prev) => prev.map((f) => (f.id === id ? { ...f, ...patch } : f)));
   };
 
   const handleRemoveWhenField = (id) => {
@@ -7894,6 +7921,35 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
                         >
                           {field.fieldLabel}
                         </button>
+                        {isWhenValueField(field) && (() => {
+                          const details = fieldDetailsByKey[`${field.fieldType}-${field.fieldId}`];
+                          const whenOperators = (details?.operators ?? []).filter((op) => WHEN_VALUE_OPERATOR_KEYS.includes(getOperatorKey(op)));
+                          const whenOperator = whenOperators.find((op) => getOperatorKey(op) === field.operatorKey);
+                          return (
+                            <>
+                              <select
+                                className="form-select form-select-sm w-auto"
+                                value={field.operatorKey ?? ''}
+                                onChange={(e) => handleChangeWhenFieldValue(field.id, { operatorKey: e.target.value, ...(e.target.value ? {} : { value: '' }) })}
+                                aria-label={`Operator of ${field.fieldLabel}`}
+                              >
+                                <option value="">Any change</option>
+                                {whenOperators.map((op) => (
+                                  <option key={getOperatorKey(op)} value={getOperatorKey(op)}>{op.operator_label}</option>
+                                ))}
+                              </select>
+                              {whenOperator && (
+                                <BusinessRuleFieldValue
+                                  details={details}
+                                  operator={whenOperator}
+                                  value={field.value ?? ''}
+                                  label={field.fieldLabel}
+                                  onChange={(val) => handleChangeWhenFieldValue(field.id, { value: val })}
+                                />
+                              )}
+                            </>
+                          );
+                        })()}
                         <div className="business-rule-form-filter-row-actions ms-auto">
                           <button
                             type="button"

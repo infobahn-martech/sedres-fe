@@ -9,7 +9,7 @@ import BoardMinimapModal from './BoardMinimapModal';
 import SedresColorPicker from '../../../components/SedresColorPicker/SedresColorPicker';
 import { normalizeHexColor } from '../../../components/SedresColorPicker/sedresColorPickerConstants';
 import { buildBoardMinimapWorkflows } from './boardMinimap.utils';
-import { getGenericFieldKey, isCopiedCardField, isCustomGenericField } from './genericThenAction';
+import { CALL_SHARED_CARD_FIELD_KEYS, getGenericFieldKey, isCopiedCardField, isCustomGenericField } from './genericThenAction';
 import EmailPreviewPanel from '../../../pages/KanbanBoard/CardFormTabs/Import/tabs/appointment/EmailPreviewPanel';
 import ColorPickerIcon from '../../../assets/images/ColorPicker.png';
 // Header and stepper use the card form's common classes.
@@ -38,7 +38,7 @@ const labelOf = (field) => labelKey(field.field_label);
 
 // "Card details" of a create-card action: the values set on the new card and where it goes.
 // Only fields the backend offers (cardFields) are drawn, so nothing typed here is lost on save.
-function CardDetailsModal({ show, action, cardFields, titleCopied, copyFields = EMPTY_LIST, showEmailPreview = true, onChange, onSave, onClose }) {
+function CardDetailsModal({ show, action, cardFields, titleCopied, copyFields = EMPTY_LIST, showEmailPreview = true, isChild = false, onChange, onSave, onClose }) {
   const {
     fieldDetailsByKey, getFieldDetails, boardPickerWorkspaces, getBoardPickerWorkspaces, boardWorkflowsByBoard, getBoardWorkflows,
   } = useBusinessRuleReducer((s) => s);
@@ -111,6 +111,7 @@ function CardDetailsModal({ show, action, cardFields, titleCopied, copyFields = 
       <div key={key} className="cf-field br-card-details-field br-card-details-field--full">
         <div className="br-card-details-field-head">
           <label>{field.field_label}</label>
+          {isChild && CALL_SHARED_CARD_FIELD_KEYS.includes(key) && <span className="form-text small ms-2">from the call</span>}
           {key in fields && (
             <button type="button" className="br-card-details-section-action" onClick={() => removeField(key)} aria-label={`Remove ${field.field_label}`}>
               <FiX size={12} />
@@ -328,6 +329,7 @@ CardDetailsModal.propTypes = {
   titleCopied: PropTypes.bool.isRequired,
   copyFields: PropTypes.array,
   showEmailPreview: PropTypes.bool,
+  isChild: PropTypes.bool,
   onChange: PropTypes.func.isRequired,
   onSave: PropTypes.func.isRequired,
   onClose: PropTypes.func.isRequired,

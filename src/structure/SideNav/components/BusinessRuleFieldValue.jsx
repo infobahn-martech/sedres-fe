@@ -88,7 +88,9 @@ function ValueControl({ details, operator, options, value, savedLabel, onChange,
     return <ColorValueDropdown value={value ?? ''} ariaLabel={ariaLabel} onChange={onChange} />;
   }
 
-  if (fieldType === 'multiselect' || fieldType === 'checkbox') {
+  // A person list (operators, DA coordinators) comes as a dropdown flagged is_multiple.
+  const isMultiDropdown = isChoiceDropdown && Number(details?.is_multiple) === 1;
+  if (fieldType === 'multiselect' || fieldType === 'checkbox' || isMultiDropdown) {
     return (
       <SearchableSelect
         isMulti
