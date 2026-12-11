@@ -97,12 +97,12 @@ function Index() {
             <img src={SedresLogo} alt="Sedres Logo" />
           </div>
 
-          <div className="head-wrap">
+          {/* <div className="head-wrap">
             <h2 className="title">
               Login to your account
             </h2>
             <p className="des">Welcome back! Please enter your details.</p>
-          </div>
+          </div> */}
 
           <div className="form-content-wrap">
             {/* FORM START */}
