@@ -1,6 +1,6 @@
 import { ACTION_GROUP_TYPE_TO_SECTION_ID } from './businessRulesData';
 import { buildCreateCardThenActions, buildGenericThenActions } from './genericThenAction';
-import { getOperatorId, getOperatorKey, operatorTakesValue, fieldNeedsTimeUnit, fieldTakesValue, getDateFieldEmptyOperatorKey, normalizeConnector } from './businessRuleFieldUtils';
+import { getOperatorId, getOperatorKey, operatorTakesValue, fieldNeedsTimeUnit, fieldTakesValue, getDateFieldEmptyOperatorKey, normalizeConnector, splitMultiValue, WHEN_VALUE_FIELD_KEYS } from './businessRuleFieldUtils';
 
 const findActionTypeId = (triggerActions, sectionId) =>
   triggerActions.find((a) => ACTION_GROUP_TYPE_TO_SECTION_ID[a.group_type] === sectionId)?.action_type_id ?? null;
@@ -32,7 +32,15 @@ const buildConditions = (formState, ctx) => {
   const entries = [];
 
   conditions.forEach((cond) => {
-    cond.values.forEach((row) => {
+    // SO item codes / Checklist items in AND: one condition row per picked value (same field = any of them).
+    const isValueListField = cond.fieldType === 'regular' && WHEN_VALUE_FIELD_KEYS.includes(cond.fieldKey);
+    const valueRows = isValueListField
+      ? cond.values.flatMap((row) => {
+        const picked = splitMultiValue(row.value);
+        return picked.length > 1 ? picked.map((value) => ({ ...row, value, conditionId: null })) : [row];
+      })
+      : cond.values;
+    valueRows.forEach((row) => {
       const selectedOperator = findOperator(fieldDetailsByKey, cond.fieldType, cond.fieldId, cond.operatorId);
       // Deadline / Last moved left on their empty state ("Not Set" / "Not Moved") are saved as the
       // field's is_empty operator, so the empty choice is not lost as "is" with no value.
