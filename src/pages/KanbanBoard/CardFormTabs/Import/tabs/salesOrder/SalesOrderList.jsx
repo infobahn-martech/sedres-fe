@@ -1863,6 +1863,8 @@ const SalesOrderList = ({
       });
       // Reload get_so_items_by_call so the page reflects the saved da_team.
       if (refreshSalesOrder) await refreshSalesOrder({ silent: true });
+      // L&T "Approval Received": with both assigned the backend moves the card to the DA board, so close it.
+      if (isAtLntApprovalReceived && supervisorIds.filter(Boolean).length && coordinatorIds.length) onCloseCard?.();
     } catch (err) {
       handleChange(formKey)({ target: { value: previous } });
       const msg =
@@ -3371,7 +3373,8 @@ const SalesOrderList = ({
             </button>
           )}
 
-          {canMoveBackToOperations && !readOnly && (
+          {/* DA board only: an open operations card can already report can_move_back once the DA team is saved. */}
+          {canMoveBackToOperations && !isAtLntApprovalReceived && !readOnly && (
             <button
               type="button"
               className="sales-order-da-status-button"
