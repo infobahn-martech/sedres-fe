@@ -1,10 +1,12 @@
 import React, { useEffect, useLayoutEffect, useState, useRef, useMemo, useCallback } from "react";
 import { createPortal } from "react-dom";
 import PropTypes from "prop-types";
-import { FiFilePlus, FiFileText, FiClipboard, FiTool, FiCheck, FiX, FiChevronLeft, FiChevronRight, FiRefreshCw, FiUpload, FiTrash2, FiCornerUpLeft, FiSend } from "react-icons/fi";
+import { FiFilePlus, FiFileText, FiClipboard, FiTool, FiCheck, FiX, FiChevronLeft, FiChevronRight, FiRefreshCw, FiUpload, FiTrash2, FiCornerUpLeft, FiSend, FiXCircle } from "react-icons/fi";
 import { Tooltip } from "react-tooltip";
 import "react-tooltip/dist/react-tooltip.css";
 import "@/design/scss/salesOrder.scss";
+import "@/design/scss/modal-designs.scss";
+import "@/design/scss/prospect-modal.scss";
 import "./salesOrderListScroll.scss";
 import { PORT_OPTIONS_WITH_ID } from "@/shared/constants/ports";
 import salesOrderService from "@/services/salesOrderService";
@@ -4443,38 +4445,45 @@ const SalesOrderList = ({
       {/* Zamil Marine Upload Documents — the signed SO, the PR and the approval email, via da/da_upload_so_approval_proof. */}
       {canMoveBackToOperations && (
         <CustomModal
+          createModal
+          className="modal change-pass fade employee-modal logout-modal gro-doc-action-modal"
           show={showMoveBackModal}
           closeModal={closeMoveBackModal}
-          header={<h5 className="modal-title mb-0">Move Back to Operations</h5>}
           body={
             <div className="modal-body">
-              <label className="form-label" htmlFor="so-move-back-reason">
-                Reason
-              </label>
-              <textarea
-                id="so-move-back-reason"
-                className="form-control"
-                rows={3}
-                value={moveBackReason}
-                onChange={(e) => setMoveBackReason(e.target.value)}
-                disabled={isMovingBack}
-                placeholder="Why is this card going back to operations?"
-              />
-            </div>
-          }
-          footer={
-            <div className="modal-footer">
-              <button type="button" className="btn btn-light" onClick={closeMoveBackModal} disabled={isMovingBack}>
-                Cancel
-              </button>
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={handleMoveBackToOperations}
-                disabled={isMovingBack || !moveBackReason.trim()}
-              >
-                {isMovingBack ? "Moving..." : "Move Back"}
-              </button>
+              <div className="profile-img gro-doc-action-modal__icon-wrap">
+                <FiXCircle size={60} color="#dc2626" aria-hidden />
+              </div>
+              <div className="popup-title">Are you sure you want to move this card back to operations?</div>
+              <div className="gro-doc-action-modal__details">
+                <div className="gro-doc-action-modal__detail-row">
+                  <label className="gro-doc-action-modal__detail-label" htmlFor="so-move-back-reason">
+                    Reason
+                  </label>
+                  <textarea
+                    id="so-move-back-reason"
+                    className="gro-doc-action-modal__textarea"
+                    rows={4}
+                    value={moveBackReason}
+                    onChange={(e) => setMoveBackReason(e.target.value)}
+                    disabled={isMovingBack}
+                    placeholder="Enter reason"
+                  />
+                </div>
+              </div>
+              <div className="two-btn logout-btn gro-doc-action-modal__footer">
+                <button type="button" className="btn-common close" onClick={closeMoveBackModal} disabled={isMovingBack}>
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  className="save btn-common gro-doc-confirm-reject-btn"
+                  onClick={handleMoveBackToOperations}
+                  disabled={isMovingBack || !moveBackReason.trim()}
+                >
+                  {isMovingBack ? "Moving..." : "Move Back"}
+                </button>
+              </div>
             </div>
           }
         />
