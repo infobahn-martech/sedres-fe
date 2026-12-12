@@ -251,6 +251,7 @@ export default function KanbanBoardPage() {
     workflows,
     setWorkflows,
     refetchBoard,
+    refetchAfterRules,
     patchCardColor,
     patchCardTitle,
     patchCardType,
@@ -294,7 +295,7 @@ export default function KanbanBoardPage() {
   const { findCardColumn, moveCardToColumn, createDragEndHandler } = useKanbanDnD(
     workflows,
     setWorkflows,
-    { userProfile, refetchBoard, boardId: selectedBoardId }
+    { userProfile, refetchBoard, refetchAfterRules, boardId: selectedBoardId }
   );
 
   /** Flat id -> card lookup across every workflow, used to resolve linked-card navigation (see CardItem). */
@@ -3198,7 +3199,7 @@ export default function KanbanBoardPage() {
           isAddMode={isAddMode}
           variant={selectedCard?.cardVariant ?? resolveCardFormVariant(selectedCard?.workflow_role_id, userRoleId)}
           boardId={selectedBoardId}
-          onBoardRefresh={isOperatorBoard ? undefined : refetchBoard}
+          onBoardRefresh={isOperatorBoard ? undefined : async () => { await refetchBoard(); refetchAfterRules(); }}
           patchCardColor={patchCardColor}
           patchCardTitle={patchCardTitle}
           patchCardType={patchCardType}

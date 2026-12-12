@@ -251,7 +251,15 @@ const BusinessRules = () => {
                         </div>
                       </td>
                       <td>{ruleId}</td>
-                      <td><span className={`br-rule-name${isMissingReference ? ' text-danger' : ''}`}>{name}</span></td>
+                      <td>
+                        <button
+                          type="button"
+                          className={`btn btn-link p-0 text-start br-rule-name${isMissingReference ? ' text-danger' : ''}`}
+                          onClick={() => { setSelectedRuleId(ruleId); setDetailsInitialTab('details'); setShowDetailsModal(true); }}
+                        >
+                          {name}
+                        </button>
+                      </td>
                       <td><OwnerCell owner={rule?.owner} /></td>
                       <td><BoardNameCell boards={rule?.board_name} /></td>
                       <td>{execOrder}</td>
@@ -269,6 +277,7 @@ const BusinessRules = () => {
                             className="br-action-btn"
                             type="button"
                             data-bs-toggle="dropdown"
+                            data-bs-popper-config='{"strategy":"fixed"}'
                             aria-expanded="false"
                           >
                             &#8942;

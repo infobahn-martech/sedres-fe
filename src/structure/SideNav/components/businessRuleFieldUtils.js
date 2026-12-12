@@ -73,6 +73,15 @@ export const splitMultiValue = (value) =>
 
 export const joinMultiValue = (values) => values.join(',');
 
+// The checklist field's options say which checklist each item belongs to.
+export const isChecklistField = (details) => (details?.options ?? []).some((o) => o.checklist_id != null);
+
+// "All items" and single items exclude each other: whichever was picked last wins.
+export const pickChecklistItems = (previous, next, allValue) => {
+  if (!next.includes(allValue)) return next;
+  return previous.includes(allValue) ? next.filter((v) => v !== allValue) : [allValue];
+};
+
 // "Already added" key of a picker field. Custom form fields repeat names across templates, so they match on id.
 export const getUsedFieldKey = (customFieldId, label, taskFieldId) => {
   if (taskFieldId != null) return `task-${taskFieldId}`;

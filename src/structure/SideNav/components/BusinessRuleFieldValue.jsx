@@ -17,6 +17,7 @@ import { isSubqueryField,
   fieldNeedsTimeUnit,
   getDateFieldEmptyLabel,
   getDatePeriods,
+  isChecklistField,
   isYesNoOptions,
   joinMultiValue,
   operatorIsBetween,
@@ -24,6 +25,7 @@ import { isSubqueryField,
   splitMultiValue,
 } from './businessRuleFieldUtils';
 import SubqueryValue from './SubqueryValue';
+import ChecklistItemsValue from './ChecklistItemsValue';
 
 const EMPTY_OPTIONS = [];
 const SELECT_DATE_LABEL = 'Select date';
@@ -257,6 +259,11 @@ function BusinessRuleFieldValue({
   useEffect(() => {
     if (needsUnit && String(timeUnitId ?? '') === '' && firstUnitId != null) onTimeUnitChange(String(firstUnitId));
   }, [needsUnit, timeUnitId, firstUnitId]);
+
+  // Checklist field: are present / are not present still need the checklist, so any operator takes a value.
+  if (isChecklistField(details)) {
+    return <ChecklistItemsValue options={details.options} value={value} label={label} onChange={onChange} />;
+  }
 
   if (!fieldTakesValue(details) || !operatorTakesValue(operator)) return null;
 
