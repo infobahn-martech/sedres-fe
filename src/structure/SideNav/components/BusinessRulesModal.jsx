@@ -421,6 +421,7 @@ const BusinessRulesModal = ({ show, onClose, boardName, pickerOnly = false }) =>
                                   className="br-table-action-btn"
                                   type="button"
                                   data-bs-toggle="dropdown"
+                                  data-bs-popper-config='{"strategy":"fixed"}'
                                   aria-expanded="false"
                                   aria-label="Action"
                                 >

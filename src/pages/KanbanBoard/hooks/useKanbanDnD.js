@@ -226,7 +226,7 @@ const getCompanionCards = (workflow, draggableId, startColumnKey) => {
     .filter(Boolean);
 };
 
-export default function useKanbanDnD(workflows, setWorkflows, { userProfile, refetchBoard, boardId } = {}) {
+export default function useKanbanDnD(workflows, setWorkflows, { userProfile, refetchBoard, refetchAfterRules, boardId } = {}) {
   const findCardColumn = useCallback(
     (cardId) => findColumnByCardId(workflows, cardId),
     [workflows]
@@ -350,6 +350,7 @@ export default function useKanbanDnD(workflows, setWorkflows, { userProfile, ref
           if (refetchBoard) {
             await refetchBoard();
           }
+          refetchAfterRules?.();
           setWorkflows((prev) =>
             ensureCardInColumn(
               prev,
@@ -459,6 +460,7 @@ export default function useKanbanDnD(workflows, setWorkflows, { userProfile, ref
 
       try {
         await kanbanBoardService.moveCard({ card_id: draggableId, to_column_id: targetColumnId });
+        refetchAfterRules?.();
       } catch (err) {
         setWorkflows((prev) =>
           applyCrossColumnMove(prev, workflowId, {
@@ -474,7 +476,7 @@ export default function useKanbanDnD(workflows, setWorkflows, { userProfile, ref
         notify(dragApiErrorMessage(err, "Failed to move card."), "error");
       }
     },
-    [workflows, setWorkflows, userProfile, refetchBoard, boardId]
+    [workflows, setWorkflows, userProfile, refetchBoard, refetchAfterRules, boardId]
   );
 
   return {

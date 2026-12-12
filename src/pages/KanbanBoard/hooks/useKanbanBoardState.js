@@ -136,15 +136,19 @@ export default function useKanbanBoardState(selectedBoardId) {
     [selectedBoardId]
   );
 
-  const refetchBoard = useCallback(async () => {
+  // silent: no loader, and a failure keeps the board already on screen.
+  const refetchBoard = useCallback(async ({ silent } = {}) => {
     if (!selectedBoardId || isOperatorBoardId(selectedBoardId)) return;
-    setBoardLoading(true);
-    setBoardLoadError(null);
+    if (!silent) {
+      setBoardLoading(true);
+      setBoardLoadError(null);
+    }
     try {
       const { payload, mapped } = await fetchBoardWithScopes(
         selectedBoardId,
         cardScopeRef.current
       );
+      if (boardIdRef.current !== selectedBoardId) return;
       loadBatches(selectedBoardId, mapped);
       setWorkflows(mapped);
       setBoardBackground(extractFullBoardBackground(payload));
@@ -156,6 +160,7 @@ export default function useKanbanBoardState(selectedBoardId) {
       });
       setBoardLoadError(null);
     } catch (e) {
+      if (silent) return;
       setWorkflows([]);
       setBoardLoadError(
         e?.response?.status === 403
@@ -166,6 +171,14 @@ export default function useKanbanBoardState(selectedBoardId) {
       setBoardLoading(false);
     }
   }, [selectedBoardId]);
+
+  // Business rules run after the move/save response is sent, so their changes need a later re-read.
+  const rulesTimerRef = useRef(null);
+  const refetchAfterRules = useCallback(() => {
+    clearTimeout(rulesTimerRef.current);
+    rulesTimerRef.current = setTimeout(() => refetchBoard({ silent: true }), 1500);
+  }, [refetchBoard]);
+  useEffect(() => () => clearTimeout(rulesTimerRef.current), [selectedBoardId]);
 
   useEffect(() => {
     if (!selectedBoardId) {
@@ -386,6 +399,7 @@ export default function useKanbanBoardState(selectedBoardId) {
     workflows,
     setWorkflows,
     refetchBoard,
+    refetchAfterRules,
     patchCardColor,
     patchCardTitle,
     patchCardType,

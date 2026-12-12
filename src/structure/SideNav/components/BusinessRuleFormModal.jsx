@@ -29,7 +29,7 @@ import BoardFilterPicker from './BoardFilterPicker';
 import FormTemplateFilter from './FormTemplateFilter';
 import DisabledFieldsToggle from './DisabledFieldsToggle';
 import useCustomFieldsByTrigger from './useCustomFieldsByTrigger';
-import { getConditionOperators, isSubqueryField, fieldTakesValue, getOperatorId, operatorTakesValue, operatorNeedsTimeUnit, isYesNoOptions, getDateFieldEmptyLabel, getDateFieldEmptyOperatorKey, getOperatorKey, normalizeConnector, splitNoValueOperatorLabel, getUsedFieldKey, isTaskField, isRegularListedField, WHEN_VALUE_FIELD_KEYS, fieldNeedsTimeUnit, getDatePeriods, BETWEEN_SEPARATOR } from './businessRuleFieldUtils';
+import { getConditionOperators, isSubqueryField, fieldTakesValue, getOperatorId, operatorTakesValue, operatorNeedsTimeUnit, isYesNoOptions, getDateFieldEmptyLabel, getDateFieldEmptyOperatorKey, getOperatorKey, normalizeConnector, splitNoValueOperatorLabel, getUsedFieldKey, isTaskField, isRegularListedField, isChecklistField, WHEN_VALUE_FIELD_KEYS, fieldNeedsTimeUnit, getDatePeriods, BETWEEN_SEPARATOR } from './businessRuleFieldUtils';
 import DynamicIcon from './DynamicIcon';
 import useBusinessRuleReducer from '../../../store/BusinessRuleReducer';
 import useAlertReducer from '../../../store/AlertReducer';
@@ -418,6 +418,9 @@ const getFieldHint = (field) => (field.hint ? field.hint : isTaskField(field)
 
 const isWhenValueField = (f) => f.fieldType === 'regular' && WHEN_VALUE_FIELD_KEYS.includes(f.fieldKey);
 
+// SO item codes / Checklist items take several values, but their field details don't say is_multiple.
+const asMultiValue = (details) => details && { ...details, is_multiple: 1 };
+
 // WHEN operators of a value-taking field: one of the picked values added (contains) or removed (not_contains).
 const WHEN_VALUE_OPERATOR_KEYS = ['contains', 'not_contains'];
 
@@ -621,7 +624,7 @@ function PropertyPill({ pillKey, label, title, selected, dotColor, disabled, onC
   );
 }
 
-function CardPropertyMatchModal({ show, onClose, onSelect, existingFieldLabels, triggerTypeId, showTimeUnit = true, showCustomFields = true, pickColumnForField = null, defaultBoardId = '', list = '', allowTaskFields = false }) {
+function CardPropertyMatchModal({ show, onClose, onSelect, existingFieldLabels, triggerTypeId, showTimeUnit = true, showCustomFields = true, regularFieldsOverride = null, pickColumnForField = null, defaultBoardId = '', list = '', allowTaskFields = false }) {
   const [selectedRegularFields, setSelectedRegularFields] = useState([]);
   const [selectedTimeUnits, setSelectedTimeUnits] = useState([]);
   const [selectedCustomFields, setSelectedCustomFields] = useState([]);
@@ -655,7 +658,10 @@ function CardPropertyMatchModal({ show, onClose, onSelect, existingFieldLabels, 
     .filter((category) => category.category_key === categoryKey)
     .flatMap((category) => category.fields ?? [])
     .filter((f) => getFieldLabel(f).toLowerCase().includes(debouncedSearch.toLowerCase()));
-  const displayRegularFields = list ? listFields('regular_fields') : regularFields;
+  const allRegularFields = list ? listFields('regular_fields') : regularFields;
+  const displayRegularFields = regularFieldsOverride
+    ? regularFieldsOverride.filter((f) => getFieldLabel(f).toLowerCase().includes(debouncedSearch.toLowerCase()))
+    : allRegularFields;
   const displayTimeUnits = timeUnits;
   // Task card fields come from get_fields (not sent while a template filter is picked).
   const listedCustomFields = listFields('custom_fields');
@@ -814,7 +820,7 @@ function CardPropertyMatchModal({ show, onClose, onSelect, existingFieldLabels, 
                   <div className="br-property-picker-empty">No fields found</div>
                 ) : (
                   displayRegularFields.map((field, idx) => {
-                    const key = `regular-${field.regular_field_id ?? idx}`;
+                    const key = `regular-${field.regular_field_id ?? field.field_key ?? idx}`;
                     return (
                       <Fragment key={key}>
                         {positionPicks.filter((pick) => pick.field.regular_field_id === field.regular_field_id).map((pick) => (
@@ -5574,9 +5580,10 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
     return match ? getFieldLabel(match) : `Field #${fieldId}`;
   };
 
-  // SO item codes / Checklist items carry an operator + picked values in WHEN: load their options.
+  // Some WHEN fields carry an operator + picked values. The checklist field is only recognised by
+  // its options, so load the details of every regular WHEN field.
   useEffect(() => {
-    whenFields.filter(isWhenValueField).forEach((f) => {
+    whenFields.filter((f) => f.fieldType === 'regular').forEach((f) => {
       const key = `${f.fieldType}-${f.fieldId}`;
       if (fieldDetailsByKey[key] === undefined && !isLoadingFieldDetails[key]) getFieldDetails(f.fieldType, f.fieldId);
     });
@@ -7434,6 +7441,7 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
     <Modal
       show={show}
       onHide={handleCloseAttempt}
+      keyboard={false}
       className="business-rule-form-modal business-rule-form-list-modal"
       dialogClassName="business-rule-form-modal-dialog"
       backdropClassName="business-rule-form-modal-backdrop"
@@ -7921,8 +7929,10 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
                         >
                           {field.fieldLabel}
                         </button>
-                        {isWhenValueField(field) && (() => {
+                        {field.fieldType === 'regular' && (() => {
                           const details = fieldDetailsByKey[`${field.fieldType}-${field.fieldId}`];
+                          const isChecklist = isChecklistField(details);
+                          if (!isWhenValueField(field) && !isChecklist) return null;
                           const whenOperators = (details?.operators ?? []).filter((op) => WHEN_VALUE_OPERATOR_KEYS.includes(getOperatorKey(op)));
                           const whenOperator = whenOperators.find((op) => getOperatorKey(op) === field.operatorKey);
                           return (
@@ -7930,7 +7940,7 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
                               <select
                                 className="form-select form-select-sm w-auto"
                                 value={field.operatorKey ?? ''}
-                                onChange={(e) => handleChangeWhenFieldValue(field.id, { operatorKey: e.target.value, ...(e.target.value ? {} : { value: '' }) })}
+                                onChange={(e) => handleChangeWhenFieldValue(field.id, { operatorKey: e.target.value, ...(e.target.value || isChecklist ? {} : { value: '' }) })}
                                 aria-label={`Operator of ${field.fieldLabel}`}
                               >
                                 <option value="">Any change</option>
@@ -7938,9 +7948,9 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
                                   <option key={getOperatorKey(op)} value={getOperatorKey(op)}>{op.operator_label}</option>
                                 ))}
                               </select>
-                              {whenOperator && (
+                              {(whenOperator || isChecklist) && (
                                 <BusinessRuleFieldValue
-                                  details={details}
+                                  details={isChecklist ? details : asMultiValue(details)}
                                   operator={whenOperator}
                                   value={field.value ?? ''}
                                   label={field.fieldLabel}
@@ -8040,7 +8050,7 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
                   const operators = getConditionOperators(details, cond.desiredOperatorLabel);
                   const showOperator = operators.length > 0 && Number(details?.has_operator) !== 0;
                   const selectedOperator = operators.find((op) => getOperatorId(op) === cond.operatorId);
-                  const showValueInput = fieldTakesValue(details) && operatorTakesValue(selectedOperator);
+                  const showValueInput = isChecklistField(details) || (fieldTakesValue(details) && operatorTakesValue(selectedOperator));
                   const { head: operatorHead, tail: operatorTail } = splitNoValueOperatorLabel(selectedOperator);
                   // A state field with no value box (e.g. Blocked: is / is not) reads "Blocked is v / Blocked".
                   const impliedStateLabel = details && selectedOperator && !fieldTakesValue(details) && operatorTakesValue(selectedOperator)
@@ -8193,7 +8203,7 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
                               </div>
                             ) : (
                               <BusinessRuleFieldValue
-                                details={details}
+                                details={cond.fieldType === 'regular' && WHEN_VALUE_FIELD_KEYS.includes(cond.fieldKey) ? asMultiValue(details) : details}
                                 operator={selectedOperator}
                                 value={v.value}
                                 savedLabel={v.value === v.savedValue ? v.savedLabel : ''}
@@ -8970,6 +8980,17 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
                                   <FiPlus size={14} aria-hidden />
                                   {untilLabel ? 'Change field' : 'Add fields'}
                                 </button>
+                                {untilLabel && (
+                                  <select
+                                    className="form-select form-select-sm w-auto"
+                                    value={action.untilMode || 'updated'}
+                                    onChange={(e) => handleSetUpdateActionField(action.id, 'untilMode', e.target.value)}
+                                    aria-label="Stop blinking when the field"
+                                  >
+                                    <option value="updated">is updated</option>
+                                    <option value="has_value">has a value</option>
+                                  </select>
+                                )}
                               </>
                             )}
                           </div>
@@ -10185,6 +10206,7 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
       show={blinkPickerActionId != null}
       onClose={() => setBlinkPickerActionId(null)}
       onSelect={handleSelectBlinkUntilField}
+      regularFieldsOverride={blinkUntil?.regular_fields ?? []}
       existingFieldLabels={[]}
       triggerTypeId={rule.id}
       showTimeUnit={false}

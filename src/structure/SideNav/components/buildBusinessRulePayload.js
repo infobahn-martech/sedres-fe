@@ -1,6 +1,6 @@
 import { ACTION_GROUP_TYPE_TO_SECTION_ID } from './businessRulesData';
 import { buildCreateCardThenActions, buildGenericThenActions } from './genericThenAction';
-import { getOperatorId, getOperatorKey, operatorTakesValue, fieldNeedsTimeUnit, fieldTakesValue, getDateFieldEmptyOperatorKey, normalizeConnector, splitMultiValue, WHEN_VALUE_FIELD_KEYS } from './businessRuleFieldUtils';
+import { getOperatorId, getOperatorKey, operatorTakesValue, fieldNeedsTimeUnit, fieldTakesValue, isChecklistField, getDateFieldEmptyOperatorKey, normalizeConnector, splitMultiValue, WHEN_VALUE_FIELD_KEYS } from './businessRuleFieldUtils';
 
 const findActionTypeId = (triggerActions, sectionId) =>
   triggerActions.find((a) => ACTION_GROUP_TYPE_TO_SECTION_ID[a.group_type] === sectionId)?.action_type_id ?? null;
@@ -54,7 +54,7 @@ const buildConditions = (formState, ctx) => {
         operator: getOperatorKey(operator) ?? operator?.operator_label ?? null,
         connector: normalizeConnector(row.joinWord),
       };
-      if (fieldTakesValue(fieldDetails) && operatorTakesValue(operator)) entry.input_value = row.value;
+      if (isChecklistField(fieldDetails) || (fieldTakesValue(fieldDetails) && operatorTakesValue(operator))) entry.input_value = row.value;
       if (fieldNeedsTimeUnit(fieldDetails, operator) && row.timeUnitId) entry.time_unit_id = Number(row.timeUnitId);
       // A value row restored from an existing rule carries the backend's own condition_id
       // (see the edit-mode routing effect in BusinessRuleFormModal.jsx) — sending it back
@@ -101,9 +101,9 @@ const buildWhenFieldsWatchList = (formState) => formState.whenFields.map((f) => 
   if (f.fieldType === 'task') entry.task_field_id = f.fieldId;
   else if (f.fieldType === 'custom') entry.custom_field_id = f.fieldId;
   else if (f.fieldType === 'regular') entry.regular_field_id = f.fieldId;
-  // SO item codes / Checklist items: no operator or value means "any change".
-  if (f.operatorKey && f.value) {
-    entry.operator = f.operatorKey;
+  // No operator or value means "any change"; the checklist field can carry items without an operator.
+  if (f.value) {
+    if (f.operatorKey) entry.operator = f.operatorKey;
     entry.input_value = f.value;
   }
   entry.connector = normalizeConnector(f.joinWord);
