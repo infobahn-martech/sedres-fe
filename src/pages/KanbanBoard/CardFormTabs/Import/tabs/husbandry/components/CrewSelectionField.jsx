@@ -8,6 +8,7 @@ import useCrewReducer from "@/store/CrewReducer";
 import { notify } from "@/components/Toaster";
 import { FormGroup, FormField } from "./Husbandry.components";
 import { getApiMessage } from "./apiMessage";
+import { matchSavedCrew } from "./crewPayloadIds";
 import CrewListUploadBox from "./CrewListUploadBox";
 import CrewEntryGrid from "./CrewEntryGrid";
 import { CREW_ENTRY_COLUMNS, createEmptyCrewRows } from "./Husbandry.constants";
@@ -37,7 +38,7 @@ const linkButtonStyle = {
  * In uploadMode (service opened straight from the service overview) it shows a crew list upload instead: the file is
  * imported via crew/import_crew_ai_no_movement (call_id + files[]) and the newly imported crew are selected automatically.
  */
-const CrewSelectionField = ({ callId, selected, onChange, accent = "purple", onGoToCrew, uploadMode = false, error = "" }) => {
+const CrewSelectionField = ({ callId, selected, onChange, accent = "purple", onGoToCrew, uploadMode = false, error = "", savedCrew }) => {
   const importCrewFileNoMovement = useCrewReducer((state) => state.importCrewFileNoMovement);
   const saveCrewData = useCrewReducer((state) => state.saveCrewData);
   const deleteCrew = useCrewReducer((state) => state.deleteCrew);
@@ -80,6 +81,16 @@ const CrewSelectionField = ({ callId, selected, onChange, accent = "purple", onG
       cancelled = true;
     };
   }, [callId]);
+
+  // Re-select a saved request's crew once the roster is in. Not keyed on onChange, so user edits are kept.
+  useEffect(() => {
+    const values = matchSavedCrew(savedCrew, crewOptions);
+    if (!values) return;
+    // Crew without a crew_change_id must still be saved as crew_id.
+    const manual = crewOptions.filter((o) => values.includes(o.value)).every((o) => o.crew_change_id == null);
+    onChange(values, manual ? { source: "manual", crewIds: values } : undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [savedCrew, crewOptions]);
 
   // Runs a save action (file import or manual save), then selects the crew it added;
   // if it only touched crew already on the call (no new ids), selects the whole roster.
@@ -267,6 +278,8 @@ CrewSelectionField.propTypes = {
   accent: PropTypes.oneOf(["blue", "teal", "purple", "amber", "rose", "slate", "green", "pink"]),
   onGoToCrew: PropTypes.func,
   uploadMode: PropTypes.bool,
+  /** Crew of an already saved request, each with a crew_id. */
+  savedCrew: PropTypes.array,
   /** Inline validation message (e.g. crew required). */
   error: PropTypes.string,
 };

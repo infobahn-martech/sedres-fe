@@ -34,3 +34,10 @@ export const buildCrewPayloadList = (selected, manualCrewIds) => {
   const { ids, itemKey } = resolveCrewPayloadIds(selected, manualCrewIds);
   return ids.map((id) => ({ [itemKey]: id }));
 };
+
+/** Option values for a saved request's crew, matched on crew_id (its crew_change_id can be null); null unless all match. */
+export const matchSavedCrew = (savedCrew, options) => {
+  const savedIds = new Set((savedCrew ?? []).map((c) => String(c?.crew_id ?? "")).filter(Boolean));
+  const values = options.filter((o) => savedIds.has(String(o.crew_id))).map((o) => o.value);
+  return values.length > 0 && values.length === savedCrew.length ? values : null;
+};

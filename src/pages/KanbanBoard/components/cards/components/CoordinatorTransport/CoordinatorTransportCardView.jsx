@@ -52,6 +52,7 @@ const EMPTY_TRANSPORT_FORM = {
   selectedCrew: [],
   // crew_ids reported by CrewSelectionField for manually entered crew (see crewPayloadIds.js).
   selectedCrewManualCrewIds: null,
+  savedCrew: [],
   providerType: "inhouse",
   vehicleTypeId: "",
   inhouseDriverId: "",
@@ -458,9 +459,10 @@ const CoordinatorTransportCardView = ({ cardData, cardColor }) => {
     const { date: pickupDate, time: pickupTime } = splitApiDateTimeParts(
       hasPickupDateTime ? detail.pickup_datetime : ""
     );
-    const crewIds = Array.isArray(detail.crew)
-      ? detail.crew.map((c) => String(c?.crew_change_id ?? c?.id ?? "")).filter(Boolean)
-      : [];
+    // Manually entered crew have no crew_change_id; the options and the save payload use crew_id for them.
+    const crew = Array.isArray(detail.crew) ? detail.crew : [];
+    const crewIds = crew.map((c) => String(c?.crew_change_id ?? c?.crew_id ?? c?.id ?? "")).filter(Boolean);
+    const isManualCrew = crew.every((c) => c?.crew_change_id == null && c?.crew_id != null);
     const attachmentRows = Array.isArray(detail.attachments) ? detail.attachments : [];
 
     setTransportForm((previous) => ({
@@ -473,8 +475,10 @@ const CoordinatorTransportCardView = ({ cardData, cardColor }) => {
       toType: detail.to_location || previous.toType,
       toLocation: detail.to_location_det || previous.toLocation,
       remarks: detail.remarks || previous.remarks,
+      savedCrew: crew,
       selectedCrew: crewIds.length > 0 ? crewIds : previous.selectedCrew,
-      selectedCrewManualCrewIds: crewIds.length > 0 ? null : previous.selectedCrewManualCrewIds,
+      selectedCrewManualCrewIds:
+        crewIds.length > 0 ? (isManualCrew ? crewIds : null) : previous.selectedCrewManualCrewIds,
       vehicleTypeId: detail.vehicle_id != null ? String(detail.vehicle_id) : previous.vehicleTypeId,
       inhouseDriverId: detail.driver_id != null ? String(detail.driver_id) : previous.inhouseDriverId,
       invoiceBranch: detail.invoice_branch || previous.invoiceBranch,
@@ -974,6 +978,7 @@ const CoordinatorTransportCardView = ({ cardData, cardColor }) => {
                 <CrewSelectionField
                   callId={callId}
                   selected={transportForm.selectedCrew}
+                  savedCrew={transportForm.savedCrew}
                   onChange={(ids, meta) =>
                     setTransportForm((previous) => ({
                       ...previous,
