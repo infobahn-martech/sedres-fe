@@ -3120,6 +3120,31 @@ const SalesOrderList = ({
       className={`cardform-left-full sales-order-content-wrapper${embedded ? " is-embedded" : ""}`}
       style={{ "--card-color": cardColor }}
     >
+      {isAtRejectedByDa && (soDaReturned || missingReasons.length > 0) && (
+        <div className="so-summary-section">
+          {soDaReturned && (
+            <div className="alert alert-danger py-2 mb-2 small" role="alert">
+              <strong>Rejected from DA: {soDaReturned.reason}</strong>
+              <div className="small">
+                {[soDaReturned.returned_by, soDaReturned.returned_date, soDaReturned.from_column]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </div>
+            </div>
+          )}
+          {missingReasons.length > 0 && (
+            <div className="alert alert-warning py-2 mb-2 small" role="alert">
+              <strong>Details missing</strong>
+              <ul className="mb-0">
+                {missingReasons.map((reason, index) => (
+                  <li key={index}>{typeof reason === "string" ? reason : reason?.reason ?? reason?.message}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      )}
+
       <div className="sales-order-list-header">
         {!embedded && (
         <div className="sales-order-list-header-left">
@@ -4041,31 +4066,6 @@ const SalesOrderList = ({
           />
         </div>
       </div>
-
-      {isAtRejectedByDa && (soDaReturned || missingReasons.length > 0) && (
-        <div className="so-summary-section">
-          {soDaReturned && (
-            <div className="alert alert-danger py-2 mb-2" role="alert">
-              <strong>Rejected from DA: {soDaReturned.reason}</strong>
-              <div className="small">
-                {[soDaReturned.returned_by, soDaReturned.returned_date, soDaReturned.from_column]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </div>
-            </div>
-          )}
-          {missingReasons.length > 0 && (
-            <div className="alert alert-warning py-2 mb-2" role="alert">
-              <strong>Details missing</strong>
-              <ul className="mb-0">
-                {missingReasons.map((reason, index) => (
-                  <li key={index}>{typeof reason === "string" ? reason : reason?.reason ?? reason?.message}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </div>
-      )}
 
       {/* DA Assignment — its own section, above the Accounting Summary; shown on the "Sent to DA", L&T "Approval Received" and "Rejected by DA" columns */}
       {(isAtSentToDaColumn || isAtLntApprovalReceived || isAtRejectedByDa) && (

@@ -4,6 +4,7 @@ import { KANBAN_DND_DISABLED } from "@/shared/constants/kanbanConfig";
 import PropTypes from "prop-types";
 import useExportApprovalStatusStore from "@/store/exportApprovalStatusStore";
 import useSignatureCheckStore from "@/store/signatureCheckStore";
+import useDaReturnedStore from "@/store/daReturnedStore";
 import useSccReviewStore from "@/store/sccReviewStore";
 import useKanbanCardViewStore from "@/store/kanbanCardViewStore";
 import "@/design/scss/pages/kanban-board/signatureCheck.scss";
@@ -57,6 +58,7 @@ import {
   isUploadedToPortalColumnTitle,
   isLntReadyToSubmit,
   isBgpReadyToSubmit,
+  isRejectedByDaColumnTitle,
 } from "../../../../utils/columnTitles";
 
 const SRT_RECEIVED_COLUMN_PATTERN = /^srt rec(?:ie|ei)ved$/i;
@@ -511,6 +513,36 @@ ApiCardChecklistRejectedBadge.propTypes = {
   card: PropTypes.shape({
     id: PropTypes.string,
     checklistDocRejected: PropTypes.arrayOf(PropTypes.object),
+  }).isRequired,
+  setSelectedCard: PropTypes.func.isRequired,
+};
+
+/** Warning strip on a "Rejected by DA" card: why it was rejected. Clicking it opens the card. */
+function ApiCardDaRejectedBadge({ card, setSelectedCard }) {
+  const reason = useDaReturnedStore((state) => state.reasonByCallId[String(card.callId)]);
+  if (!card.isRejectedByDa || !reason) return null;
+
+  return (
+    <button
+      type="button"
+      className="card-api-checklist-rejected"
+      onClick={(e) => {
+        e.stopPropagation();
+        setSelectedCard(card);
+      }}
+      aria-label={`Rejected by DA: ${reason}`}
+      title={reason}
+    >
+      <FiAlertTriangle size={12} aria-hidden />
+      <span className="card-api-checklist-rejected-text">Rejected · {reason}</span>
+    </button>
+  );
+}
+
+ApiCardDaRejectedBadge.propTypes = {
+  card: PropTypes.shape({
+    callId: PropTypes.string,
+    isRejectedByDa: PropTypes.bool,
   }).isRequired,
   setSelectedCard: PropTypes.func.isRequired,
 };
@@ -1094,6 +1126,7 @@ function ApiKanbanCardFull({
 
       <ApiCardChecklistRejectedBadge card={card} setSelectedCard={setSelectedCard} />
       <ApiCardDocsReuploadedBadge card={card} setSelectedCard={setSelectedCard} />
+      <ApiCardDaRejectedBadge card={card} setSelectedCard={setSelectedCard} />
 
       <ApiCardCountIconsRow card={card} cardsById={cardsById} setSelectedCard={setSelectedCard} transportOnly={transportOnlyIcons} />
 
@@ -1203,8 +1236,14 @@ function CardItem({
   const hasChecklistRejected = isApiCard && hasRejectedChecklistDocs(card);
   /* Re-uploaded task documents pulse the same way (operator-board style) until reviewed. */
   const hasDocsReuploaded = isApiCard && hasReuploadedTaskDocs(card);
+  /* "Rejected by DA" cards show the reason and pulse too. */
+  const isRejectedByDa = isApiCard && isRejectedByDaColumnTitle(columnTitle);
+  const loadDaReturnedReason = useDaReturnedStore((state) => state.loadDaReturnedReason);
+  useEffect(() => {
+    if (isRejectedByDa && card.callId) loadDaReturnedReason(card.callId);
+  }, [isRejectedByDa, card.callId, loadDaReturnedReason]);
   const checklistRejectedClass =
-    hasChecklistRejected || hasDocsReuploaded ? "kanban-card--checklist-rejected" : "";
+    hasChecklistRejected || hasDocsReuploaded || isRejectedByDa ? "kanban-card--checklist-rejected" : "";
   const canSelectForAction =
     (isDaBoardCard ||
       isLamprellUaePoReceivedColumn(workflowTitle, columnTitle) ||
@@ -1375,7 +1414,7 @@ function CardItem({
               <ApiKanbanCardShrunk card={card} setSelectedCard={setSelectedCard} />
             ) : (
               <ApiKanbanCardFull
-                card={card}
+                card={{ ...card, isRejectedByDa }}
                 setSelectedCard={setSelectedCard}
                 cardsById={cardsById}
                 transportOnlyIcons={isTransportCoordinatorWorkflow}
