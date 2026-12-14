@@ -1,16 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import PropTypes from "prop-types";
-import html2canvas from "html2canvas";
-import jsPDF from "jspdf";
 import { FiPrinter } from "react-icons/fi";
-import { notify } from "@/components/Toaster";
 import groService from "@/services/groService";
 import translateService from "@/services/translateService";
 import GroTranslationModeBar from "./GroTranslationModeBar";
 import { TRANSLATION_MODES, translationDirections, useGroTranslationMode } from "./groTranslationMode";
 import { GroFieldTableSkeletonRows, GroLetterPreviewSkeleton } from "./GroCardViewSkeleton";
 import { crewChangeRowFields } from "./crewChangePassUtils";
-import CgPassArabicPreview, { CG_PASS_FALLBACK_TITLE } from "./CgPassArabicPreview";
+import CgPassArabicPreview from "./CgPassArabicPreview";
 
 const TRANSLATE_DEBOUNCE_MS = 500;
 
@@ -31,15 +28,21 @@ const cellKey = (rowKey, column) => `${rowKey}:${column}`;
 /**
  * Form tab of the CG Pass task card, laid out like Vessel Inward Registration: the crew roster
  * as an editable table with English / Arabic translation (left) and the port's "CG Pass"
- * Arabic letter, filled live (right). Edits are local to the form; Print downloads a PDF.
+ * Arabic letter, filled live (right). Edits are local to the form; Print sends the letter HTML to the backend to generate the PDF.
  */
-export default function CgPassFormView({ navigation = null, portId, passCrew, loading = false }) {
+export default function CgPassFormView({
+  navigation = null,
+  portId,
+  passCrew,
+  loading = false,
+  onPrint,
+  isPrinting = false,
+}) {
   const [templateData, setTemplateData] = useState(null);
   const [templateLoading, setTemplateLoading] = useState(Boolean(portId));
   // Only the cells the user changed ({ [cellKey]: value }), so re-binds of pass_crew keep edits.
   const [englishEdits, setEnglishEdits] = useState({});
   const [arabicValues, setArabicValues] = useState({});
-  const [isPrinting, setIsPrinting] = useState(false);
   const previewRef = useRef(null);
 
   const [translationMode, setTranslationMode] = useGroTranslationMode(
@@ -198,24 +201,9 @@ export default function CgPassFormView({ navigation = null, portId, passCrew, lo
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rows, englishEdits, arabicValues]);
 
-  const handlePrint = async () => {
+  const handlePrint = () => {
     if (isPrinting || !previewRef.current) return;
-    setIsPrinting(true);
-    try {
-      const canvas = await html2canvas(previewRef.current, { scale: 2, useCORS: true });
-      const pdf = new jsPDF({
-        orientation: canvas.width > canvas.height ? "landscape" : "portrait",
-        unit: "px",
-        format: [canvas.width, canvas.height],
-      });
-      pdf.addImage(canvas.toDataURL("image/png"), "PNG", 0, 0, canvas.width, canvas.height);
-      const title = templateData?.template_name || CG_PASS_FALLBACK_TITLE;
-      pdf.save(`${title.replace(/\s+/g, "_")}.pdf`);
-    } catch {
-      notify("Failed to generate the CG Pass PDF.", "error");
-    } finally {
-      setIsPrinting(false);
-    }
+    onPrint(previewRef.current.outerHTML);
   };
 
   const isLoading = loading || templateLoading;
@@ -293,7 +281,7 @@ export default function CgPassFormView({ navigation = null, portId, passCrew, lo
               <button
                 type="button"
                 className="gro-crew-imm-print-btn"
-                title="Download the CG Pass letter as PDF"
+                title="Generate the CG Pass letter PDF"
                 onClick={handlePrint}
                 disabled={isPrinting || isLoading || rows.length === 0}
                 aria-busy={isPrinting}
@@ -335,4 +323,6 @@ CgPassFormView.propTypes = {
   portId: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
   passCrew: PropTypes.array,
   loading: PropTypes.bool,
+  onPrint: PropTypes.func.isRequired,
+  isPrinting: PropTypes.bool,
 };

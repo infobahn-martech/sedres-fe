@@ -47,6 +47,7 @@ import GroTaskCommentsPanel from "./GroTaskCommentsPanel";
 import CrewChangePassPanel from "./CrewChangePassPanel";
 import PassCrewPanel from "./PassCrewPanel";
 import CgPassFormView from "./CgPassFormView";
+import useCgPassPdfReducer from "@/store/CgPassPdfReducer";
 import VesselInwardRegistrationView from "./VesselInwardRegistrationView";
 import CrewImmigrationFormView from "./CrewImmigrationFormView";
 import { findGeneratedBatch } from "./crewImmigrationTemplate";
@@ -1829,6 +1830,28 @@ const GROCardView = forwardRef(function GROCardView(
     }
   }, [isGeneratingVesselPdf, callId, cardId, taskId, userRoleId, applyCallDetailResponse, refreshTaskDetails]);
 
+  const { generateCgPassPdf, isGenerating: isGeneratingCgPassPdf } = useCgPassPdfReducer((s) => s);
+
+  const handlePrintCgPass = useCallback(
+    (html) => {
+      if (callId == null || callId === "" || cardId == null || cardId === "" || !taskId) {
+        notify("Call, card or task id is missing.", "error");
+        return;
+      }
+      generateCgPassPdf({
+        payload: {
+          call_id: Number(callId),
+          card_id: Number(cardId),
+          role_id: Number(userRoleId),
+          task_id: Number(taskId),
+          html,
+        },
+        cb: () => refreshGroDocuments?.(),
+      });
+    },
+    [callId, cardId, taskId, userRoleId, generateCgPassPdf, refreshGroDocuments]
+  );
+
   const handlePrintCrewImmigrationBatch = useCallback(
     async ({ batchName, entryHtml, returnHtml }) => {
       if (isGeneratingCrewImmigrationPdf) return;
@@ -2523,7 +2546,14 @@ const GROCardView = forwardRef(function GROCardView(
             onUploaded={refreshTaskDetails}
           />
         ) : hidePassTabs && activeTab === GRO_ACTIVE_TABS.cgPassForm ? (
-          <CgPassFormView navigation={taskNav} portId={groPortId} passCrew={passCrew} loading={isGroLoading} />
+          <CgPassFormView
+            navigation={taskNav}
+            portId={groPortId}
+            passCrew={passCrew}
+            loading={isGroLoading}
+            onPrint={handlePrintCgPass}
+            isPrinting={isGeneratingCgPassPdf}
+          />
         ) : hidePassTabs && activeTab === GRO_ACTIVE_TABS.cgPass ? (
           <PassCrewPanel
             variant="cg"
