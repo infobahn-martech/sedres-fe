@@ -21,6 +21,7 @@ import DatePickerField from "../../../shared/components/DatePickerField";
 import PremiumSelect from "@/components/form/PremiumSelect";
 import useAlertReducer from "@/store/AlertReducer";
 import useSignatureCheckStore from "@/store/signatureCheckStore";
+import useMwpPaymentEmailStore from "@/store/mwpPaymentEmailStore";
 import useAuthReducer from "@/store/AuthReducer";
 import userService from "@/services/userService";
 import { useDaLocalSoApproval, useDaLocalVerifiedItems } from "@/store/daStore";
@@ -375,15 +376,6 @@ SalesOrderPagination.propTypes = {
 };
 
 // so_type values for sales_order/get_so_items_by_call (role_id 1 / 2 only).
-
-// Stable reference: the email modal resets its fields whenever preLoadedDocuments changes.
-const NO_DOCUMENTS = [];
-
-const escapeHtml = (value) =>
-  String(value ?? "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
 
 const SalesOrderList = ({
   card,
@@ -1107,8 +1099,12 @@ const SalesOrderList = ({
   // onAdvanceDaStage's normal click path, same as every other status; this just triggers the
   // real email send and refetches the timeline so any server-side change shows up.
   const [showSoApprovalEmailModal, setShowSoApprovalEmailModal] = useState(false);
-  const [showPoEmailModal, setShowPoEmailModal] = useState(false);
-  const [selectedPoEmail, setSelectedPoEmail] = useState(null);
+  const mwpEmail = useMwpPaymentEmailStore((state) => state.mwpEmail);
+  const isMwpEmailLoading = useMwpPaymentEmailStore((state) => state.isMwpEmailLoading);
+  const openMwpEmail = useMwpPaymentEmailStore((state) => state.openMwpEmail);
+  const closeMwpEmail = useMwpPaymentEmailStore((state) => state.closeMwpEmail);
+  const sendMwpEmail = useMwpPaymentEmailStore((state) => state.sendMwpEmail);
+  const isMwpEmailSending = useMwpPaymentEmailStore((state) => state.isMwpEmailSending);
   const [isSendingSoApprovalEmail, setIsSendingSoApprovalEmail] = useState(false);
 
   // The label the modal's Subject should echo. Deliberately captured explicitly per open call
@@ -2803,16 +2799,19 @@ const SalesOrderList = ({
     }
   };
 
-  const handleOpenPoEmail = (poNo) => {
-    const rows = salesOrderList
-      .filter((o) => o.poNo === poNo)
-      .map((o) => `<tr><td>${escapeHtml(o.itemNo)}</td><td>${escapeHtml(o.itemDescription)}</td><td>${o.qty}</td><td>${formatCurrencySAR(o.unitPrice)}</td><td>${formatCurrencySAR(o.totalAmount)}</td></tr>`)
-      .join("");
-    setSelectedPoEmail({
-      subject: `Purchase Order ${poNo}`,
-      body: `<p>Please find the details of purchase order ${escapeHtml(poNo)} below.</p><table><tbody><tr><td>Item Code</td><td>Description</td><td>Qty</td><td>Unit Price</td><td>Total Amount</td></tr>${rows}</tbody></table>`,
-    });
-    setShowPoEmailModal(true);
+  const handleOpenMwpEmail = async () => {
+    const { ok, message } = await openMwpEmail(callId);
+    if (!ok) useAlertReducer.getState().error(message);
+  };
+
+  const handleSendMwpEmail = async (emailData) => {
+    const { ok, message } = await sendMwpEmail(emailData);
+    if (!ok) {
+      useAlertReducer.getState().error(message);
+      return;
+    }
+    useAlertReducer.getState().success(message || "Email sent successfully");
+    if (refreshSalesOrder) refreshSalesOrder({ silent: true });
   };
 
   // Helper function to render table header with tooltip if label > 10 chars (DAModule only)
@@ -2994,9 +2993,10 @@ const SalesOrderList = ({
             <button
               type="button"
               className="btn btn-link p-0 ms-2 align-middle"
-              title="Email PO"
-              aria-label={`Email PO ${order.poNo}`}
-              onClick={() => handleOpenPoEmail(order.poNo)}
+              title="MWP payment email"
+              aria-label={`MWP payment email for PO ${order.poNo}`}
+              onClick={handleOpenMwpEmail}
+              disabled={isMwpEmailLoading}
             >
               <FiMail />
             </button>
@@ -4459,15 +4459,20 @@ const SalesOrderList = ({
         />
       )}
 
-      {/* PO email preview, built from the line items. No send endpoint yet. */}
-      {showPoEmailModal && (
+      {/* MWP payment email: sales_order/mwp_payment_email, sent with sales_order/send_mwp_payment_email. */}
+      {mwpEmail?.callId === callId && mwpEmail && (
         <SoApprovalEmailModal
-          show={showPoEmailModal}
-          onClose={() => setShowPoEmailModal(false)}
-          previewOnly
-          defaultSubject={selectedPoEmail?.subject}
-          defaultBody={selectedPoEmail?.body}
-          preLoadedDocuments={NO_DOCUMENTS}
+          show
+          onClose={closeMwpEmail}
+          isMwpPayment
+          onCreate={handleSendMwpEmail}
+          isSubmitting={isMwpEmailSending}
+          defaultFrom={mwpEmail.from}
+          defaultTo={mwpEmail.to}
+          defaultCc={mwpEmail.cc}
+          defaultSubject={mwpEmail.subject}
+          defaultBody={mwpEmail.body}
+          preLoadedDocuments={mwpEmail.attachments}
           callId={callId}
         />
       )}

@@ -26,7 +26,7 @@ import "@/design/scss/pages/kanban-board/seApprovalUploadModal.scss";
 // defaultBody is that draft's `body` — HTML (text + Sedres signature + logo), loaded into the
 // editor the same way as the report email templates; nothing is filled in on our side when it's empty.
 // defaultSubject is that draft's `subject` — the backend owns the subject wording too.
-const SoApprovalEmailModal = ({ show, onClose, onCreate, isSubmitting = false, stageLabel = "SO Approval", isSrtFlow = false, defaultTo = "", defaultCc = "", defaultSubject = "", defaultBody = "", preLoadedDocuments = [], callId = null, previewOnly = false }) => {
+const SoApprovalEmailModal = ({ show, onClose, onCreate, isSubmitting = false, stageLabel = "SO Approval", isSrtFlow = false, defaultFrom = "", defaultTo = "", defaultCc = "", defaultSubject = "", defaultBody = "", preLoadedDocuments = [], callId = null, isMwpPayment = false }) => {
   const [fromValue, setFromValue] = useState("operations@shipping.com");
   const [toValue, setToValue] = useState("");
   const [ccValue, setCcValue] = useState("");
@@ -58,6 +58,7 @@ const SoApprovalEmailModal = ({ show, onClose, onCreate, isSubmitting = false, s
 
   useEffect(() => {
     if (show) {
+      if (defaultFrom) setFromValue(defaultFrom);
       setSubjectValue(defaultSubject);
       setToValue(defaultTo);
       setCcValue(defaultCc);
@@ -70,7 +71,7 @@ const SoApprovalEmailModal = ({ show, onClose, onCreate, isSubmitting = false, s
       // Pre-load the stage document (sales order) from api/da/da_action_email_draft
       setAttachments(preLoadedDocuments || []);
     }
-  }, [show, defaultTo, defaultCc, defaultSubject, defaultBody, preLoadedDocuments]);
+  }, [show, defaultFrom, defaultTo, defaultCc, defaultSubject, defaultBody, preLoadedDocuments]);
 
   const handleFilesSelected = (fileList) => {
     const files = Array.from(fileList || []).filter((file) => file);
@@ -138,9 +139,9 @@ const SoApprovalEmailModal = ({ show, onClose, onCreate, isSubmitting = false, s
         <FiMail />
       </span>
       <div className="se-approval-header__text">
-        <h5 className="se-approval-header__title">{previewOnly ? "PO Email Preview" : isSrtFlow ? "New SRT Request Email" : `New ${stageLabel} Email`}</h5>
+        <h5 className="se-approval-header__title">{isMwpPayment ? "MWP Payment Email" : isSrtFlow ? "New SRT Request Email" : `New ${stageLabel} Email`}</h5>
         <p className="se-approval-header__subtitle">
-          {previewOnly ? "Purchase order details" : isSrtFlow ? "Send the SRT request to the client" : "Send the sales order to the client for approval"}
+          {isMwpPayment ? "Send the MWP payment request" : isSrtFlow ? "Send the SRT request to the client" : "Send the sales order to the client for approval"}
         </p>
       </div>
       <button
@@ -323,14 +324,12 @@ const SoApprovalEmailModal = ({ show, onClose, onCreate, isSubmitting = false, s
   const renderFooter = () => (
     <div className="modal-footer se-approval-footer">
       <button type="button" className="se-approval-footer__cancel" onClick={onClose} disabled={isSubmitting}>
-        {previewOnly ? "Close" : "Cancel"}
+        Cancel
       </button>
-      {!previewOnly && (
-        <button type="button" className="se-approval-footer__upload" onClick={handleCreate} disabled={isSubmitting}>
-          <FiSend />
-          {isSubmitting ? "Sending..." : isSrtFlow ? "Send SRT Request" : `Send for ${stageLabel}`}
-        </button>
-      )}
+      <button type="button" className="se-approval-footer__upload" onClick={handleCreate} disabled={isSubmitting}>
+        <FiSend />
+        {isSubmitting ? "Sending..." : isMwpPayment ? "Send Email" : isSrtFlow ? "Send SRT Request" : `Send for ${stageLabel}`}
+      </button>
     </div>
   );
 
@@ -362,13 +361,14 @@ SoApprovalEmailModal.propTypes = {
   isSubmitting: PropTypes.bool,
   stageLabel: PropTypes.string,
   isSrtFlow: PropTypes.bool,
+  defaultFrom: PropTypes.string,
   defaultTo: PropTypes.string,
   defaultCc: PropTypes.string,
   defaultSubject: PropTypes.string,
   defaultBody: PropTypes.string,
   preLoadedDocuments: PropTypes.arrayOf(PropTypes.object),
   callId: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
-  previewOnly: PropTypes.bool,
+  isMwpPayment: PropTypes.bool,
 };
 
 export default SoApprovalEmailModal;
