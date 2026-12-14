@@ -571,23 +571,23 @@
 @keyframes checklist-rejected-pulse {
   0%,
   100% {
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08), 0 0 0 0 rgba(234, 88, 12, 0);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08), 0 0 0 0 rgba(var(--reject-rgb, 234, 88, 12), 0);
   }
 
   50% {
-    box-shadow: 0 2px 14px rgba(234, 88, 12, 0.55), 0 0 0 4px rgba(234, 88, 12, 0.35);
+    box-shadow: 0 2px 14px rgba(var(--reject-rgb, 234, 88, 12), 0.55), 0 0 0 4px rgba(var(--reject-rgb, 234, 88, 12), 0.35);
   }
 }
 
 .kanban-card.kanban-card--checklist-rejected,
 .kanban-card.kanban-card--minimal.kanban-card--checklist-rejected:not(.priority-blink) {
-  border-color: #ea580c;
+  border-color: var(--reject-color, #ea580c);
   animation: checklist-rejected-pulse 1.6s ease-in-out infinite;
 }
 
 /* Shared card hover recolours the border; keep the warning colour. */
 .kanban-card.kanban-card--checklist-rejected:hover {
-  border-color: #ea580c;
+  border-color: var(--reject-color, #ea580c);
 }
 
 /* Priority blink wins when both apply. */
@@ -652,6 +652,24 @@
   color: #fdba74;
 }
 
+/* "Rejected by DA": red, to tell it apart from the orange document warnings. */
+.kanban-card.kanban-card--da-rejected {
+  --reject-color: #dc2626;
+  --reject-rgb: 220, 38, 38;
+}
+
+.card-api-checklist-rejected.card-api-checklist-rejected--da {
+  border-color: #fca5a5;
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+[data-theme="dark"] .card-api-checklist-rejected.card-api-checklist-rejected--da {
+  border-color: rgba(220, 38, 38, 0.55);
+  background: rgba(220, 38, 38, 0.15);
+  color: #fca5a5;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .kanban-card.kanban-card--checklist-rejected,
   .card-api-checklist-rejected svg {
@@ -659,7 +677,7 @@
   }
 
   .kanban-card.kanban-card--checklist-rejected {
-    box-shadow: 0 0 0 2px rgba(234, 88, 12, 0.45);
+    box-shadow: 0 0 0 2px rgba(var(--reject-rgb, 234, 88, 12), 0.45);
   }
 }
 

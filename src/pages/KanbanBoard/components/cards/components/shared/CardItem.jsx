@@ -525,7 +525,7 @@ function ApiCardDaRejectedBadge({ card, setSelectedCard }) {
   return (
     <button
       type="button"
-      className="card-api-checklist-rejected"
+      className="card-api-checklist-rejected card-api-checklist-rejected--da"
       onClick={(e) => {
         e.stopPropagation();
         setSelectedCard(card);
@@ -1243,7 +1243,9 @@ function CardItem({
     if (isRejectedByDa && card.callId) loadDaReturnedReason(card.callId);
   }, [isRejectedByDa, card.callId, loadDaReturnedReason]);
   const checklistRejectedClass =
-    hasChecklistRejected || hasDocsReuploaded || isRejectedByDa ? "kanban-card--checklist-rejected" : "";
+    hasChecklistRejected || hasDocsReuploaded || isRejectedByDa
+      ? `kanban-card--checklist-rejected ${isRejectedByDa ? "kanban-card--da-rejected" : ""}`
+      : "";
   const canSelectForAction =
     (isDaBoardCard ||
       isLamprellUaePoReceivedColumn(workflowTitle, columnTitle) ||
