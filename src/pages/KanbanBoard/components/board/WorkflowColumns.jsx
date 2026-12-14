@@ -951,6 +951,13 @@ export default function WorkflowColumns({
                     .find((cards) => cards.length > 0) ?? []
                 : [];
 
+              /* Only Backlog's ticks: other columns keep cards ticked too. The batch icon shows only with a tick. */
+              const batchCards = isLaneBatchBacklog
+                ? laneBatchCards
+                : hasBatchAction(boardId, workflow, displayColumn, firstColumn)
+                ? group.colKeys.flatMap(getColumnCards).filter((card) => selectedActionCardIds?.includes(card.id))
+                : [];
+
               return (
                 <div
                   key={group.key}
@@ -982,16 +989,10 @@ export default function WorkflowColumns({
                     onActionClick={
                       hasInvoiceButton
                         ? () => invoiceActionHandlers[invoiceButton]?.(invoiceButtonCards)
-                        : isLaneBatchBacklog || hasBatchAction(boardId, workflow, displayColumn, firstColumn)
+                        : batchCards.length > 0
                         ? () =>
                             onColumnBatchAction({
-                              /* Only Backlog's ticks: other columns keep cards ticked too. */
-                              cardIds: (isLaneBatchBacklog
-                                ? laneBatchCards
-                                : group.colKeys
-                                    .flatMap(getColumnCards)
-                                    .filter((card) => selectedActionCardIds?.includes(card.id))
-                              ).map((card) => card.id),
+                              cardIds: batchCards.map((card) => card.id),
                               nextColumnKey:
                                 workflow.columnOrder[
                                   workflow.columnOrder.indexOf(group.colKeys[0]) + 1
