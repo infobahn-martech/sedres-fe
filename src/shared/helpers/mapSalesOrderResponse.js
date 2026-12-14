@@ -144,6 +144,7 @@ export function mapSalesOrderResponse(apiData) {
     woId: item.work_order?.wo_id != null ? String(item.work_order.wo_id) : null,
     poNo: item.purchase_order?.po_number || item.po_number || "",
     grnNo: item.grn?.grn_number || item.grn_number || "",
+    emailSend: Number(item.email_send) === 1,
     remarks: item.remarks != null ? String(item.remarks) : "",
     poId: (() => {
       const raw =

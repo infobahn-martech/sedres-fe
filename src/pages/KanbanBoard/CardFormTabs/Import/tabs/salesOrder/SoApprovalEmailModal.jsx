@@ -26,7 +26,7 @@ import "@/design/scss/pages/kanban-board/seApprovalUploadModal.scss";
 // defaultBody is that draft's `body` — HTML (text + Sedres signature + logo), loaded into the
 // editor the same way as the report email templates; nothing is filled in on our side when it's empty.
 // defaultSubject is that draft's `subject` — the backend owns the subject wording too.
-const SoApprovalEmailModal = ({ show, onClose, onCreate, isSubmitting = false, stageLabel = "SO Approval", isSrtFlow = false, defaultTo = "", defaultCc = "", defaultSubject = "", defaultBody = "", preLoadedDocuments = [], callId = null }) => {
+const SoApprovalEmailModal = ({ show, onClose, onCreate, isSubmitting = false, stageLabel = "SO Approval", isSrtFlow = false, defaultTo = "", defaultCc = "", defaultSubject = "", defaultBody = "", preLoadedDocuments = [], callId = null, previewOnly = false }) => {
   const [fromValue, setFromValue] = useState("operations@shipping.com");
   const [toValue, setToValue] = useState("");
   const [ccValue, setCcValue] = useState("");
@@ -138,9 +138,9 @@ const SoApprovalEmailModal = ({ show, onClose, onCreate, isSubmitting = false, s
         <FiMail />
       </span>
       <div className="se-approval-header__text">
-        <h5 className="se-approval-header__title">{isSrtFlow ? "New SRT Request Email" : `New ${stageLabel} Email`}</h5>
+        <h5 className="se-approval-header__title">{previewOnly ? "PO Email Preview" : isSrtFlow ? "New SRT Request Email" : `New ${stageLabel} Email`}</h5>
         <p className="se-approval-header__subtitle">
-          {isSrtFlow ? "Send the SRT request to the client" : "Send the sales order to the client for approval"}
+          {previewOnly ? "Purchase order details" : isSrtFlow ? "Send the SRT request to the client" : "Send the sales order to the client for approval"}
         </p>
       </div>
       <button
@@ -323,12 +323,14 @@ const SoApprovalEmailModal = ({ show, onClose, onCreate, isSubmitting = false, s
   const renderFooter = () => (
     <div className="modal-footer se-approval-footer">
       <button type="button" className="se-approval-footer__cancel" onClick={onClose} disabled={isSubmitting}>
-        Cancel
+        {previewOnly ? "Close" : "Cancel"}
       </button>
-      <button type="button" className="se-approval-footer__upload" onClick={handleCreate} disabled={isSubmitting}>
-        <FiSend />
-        {isSubmitting ? "Sending..." : isSrtFlow ? "Send SRT Request" : `Send for ${stageLabel}`}
-      </button>
+      {!previewOnly && (
+        <button type="button" className="se-approval-footer__upload" onClick={handleCreate} disabled={isSubmitting}>
+          <FiSend />
+          {isSubmitting ? "Sending..." : isSrtFlow ? "Send SRT Request" : `Send for ${stageLabel}`}
+        </button>
+      )}
     </div>
   );
 
@@ -366,6 +368,7 @@ SoApprovalEmailModal.propTypes = {
   defaultBody: PropTypes.string,
   preLoadedDocuments: PropTypes.arrayOf(PropTypes.object),
   callId: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+  previewOnly: PropTypes.bool,
 };
 
 export default SoApprovalEmailModal;

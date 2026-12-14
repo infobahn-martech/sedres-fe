@@ -2026,14 +2026,16 @@ const GROCardView = forwardRef(function GROCardView(
               }
             : null;
   // The task tab only appears once every document is verified (hidden, not disabled, before).
-  const showTaskTab = taskTab != null && isAllGroDocumentsVerified;
+  // Zawil / CG Pass (leading tabs) may have no documents at all: the crew list must still show.
+  const isTaskTabUnlocked = isAllGroDocumentsVerified || (Boolean(taskTab?.leading) && documents.length === 0);
+  const showTaskTab = taskTab != null && isTaskTabUnlocked;
   const taskTabs = taskTab ? [taskTab, ...(taskTab.extraTabs ?? [])] : [];
   // If the task tabs disappear while open (e.g. a document was rejected), fall back to Documents.
   const taskTabKeys = taskTabs.map((tab) => tab.key).join("|");
   useEffect(() => {
-    if (isGroLoading || !taskTabKeys || isAllGroDocumentsVerified) return;
+    if (isGroLoading || !taskTabKeys || isTaskTabUnlocked) return;
     if (taskTabKeys.split("|").includes(activeTab)) selectDocumentsTab();
-  }, [isGroLoading, taskTabKeys, isAllGroDocumentsVerified, activeTab, selectDocumentsTab]);
+  }, [isGroLoading, taskTabKeys, isTaskTabUnlocked, activeTab, selectDocumentsTab]);
 
   // A leading task tab opens by default once per card (after load); later manual switches stick.
   const isTaskTabLeading = Boolean(taskTab?.leading);
