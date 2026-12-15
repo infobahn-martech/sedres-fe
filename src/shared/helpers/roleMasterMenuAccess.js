@@ -12,7 +12,7 @@ import { ROUTE_PATHS } from '../../router/paths';
  *   Port Manager 1, Port Operator 2,       | Every menu (except the role-only menus below)
  *   Super Admin 7, CEO 23                  |
  *   Transport Coordinator 19               | Dashboard; Transport Management (all submenus);
- *                                          | Settings > My Accounts, Logout
+ *                                          | Invoice Management; Settings > My Accounts, Logout
  *   Inhouse Driver 15                      | Dashboard, Trip Management, Settings
  *   Transport Company 16                   | Dashboard, Order/Invoice Management, Settings
  *   Every other role                       | None
@@ -34,6 +34,7 @@ export const ROLE_MASTER_MENUS = {
   [ROLES.TRANSPORT_COORDINATOR]: {
     Dashboard: true,
     'Transport Management': true,
+    'Invoice Management': true,
     Settings: ['My Accounts', 'Logout'],
   },
   [ROLES.INHOUSE_DRIVER]: {
