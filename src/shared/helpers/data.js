@@ -363,6 +363,12 @@ export function mapBoardWorkflowFromApi(workflow) {
                 ? String(card.sales_order_no).trim()
                 : "",
             referenceNo: resolveCardReferenceNo(card),
+            salesOrderNos: safeArray(card.sales_order_nos)
+              .filter((so) => so?.sales_order_no != null && String(so.sales_order_no).trim() !== "")
+              .map((so) => ({
+                no: String(so.sales_order_no).trim(),
+                color: normalizeHexColor(so.color_code, ""),
+              })),
             fullInvoice: resolveCardFullInvoice(card),
             card_type_id:
               card.card_type_id != null && String(card.card_type_id).trim() !== ""
