@@ -10,8 +10,8 @@ import { SO_TYPE_OPTIONS } from "@/pages/KanbanBoard/utils/soItemsVerification";
 // Inline body of a new (unsaved) sales order panel — same "Order Details" layout as an existing
 // sales order. Fields come from sales_order/get_new_sales_order_fields/{call_id} (template-driven:
 // type, options, required/disabled per field); Save calls sales_order/create_sales_order.
-// Disabled (system) fields are shown read-only and not sent. Line items are optional — more can be
-// added later with "+ Add Item" on the saved order.
+// Every field is editable, including the prefilled (disabled) system ones. Line items are optional —
+// more can be added later with "+ Add Item" on the saved order.
 
 const EMPTY_ITEM = { tariffId: "", quantity: "1", unitPrice: "", remarks: "" };
 const SO_TYPE_SELECT_OPTIONS = SO_TYPE_OPTIONS.map((type) => ({ value: type, label: type }));
@@ -187,7 +187,12 @@ function NewSalesOrderPanel({ callId, portId, canSelectSoType, defaultSoType, on
       entity_id: meta.entity_id,
       ...(soType ? { so_type: soType } : {}),
       custom_fields: meta.fields
-        .filter((field) => !field.is_disabled && !isEmptyValue(values[field.custom_field_id]))
+        // Prefilled (is_disabled) fields are sent only when the user changed them.
+        .filter(
+          (field) =>
+            !isEmptyValue(values[field.custom_field_id]) &&
+            (!field.is_disabled || values[field.custom_field_id] !== initialValueFor(field))
+        )
         .map((field) => {
           const value = values[field.custom_field_id];
           return { custom_field_id: field.custom_field_id, value: typeof value === "string" ? value.trim() : value };
@@ -221,10 +226,9 @@ function NewSalesOrderPanel({ callId, portId, canSelectSoType, defaultSoType, on
   const renderFieldControl = (field) => {
     const id = field.custom_field_id;
     const value = values[id];
-    const isReadOnly = Boolean(field.is_disabled);
-    const disabled = isReadOnly || isSubmitting;
+    const disabled = isSubmitting;
     const hasError = Boolean(errors[`field-${id}`]);
-    const inputClass = `so-header-input${isReadOnly ? " so-header-input-readonly" : ""}`;
+    const inputClass = "so-header-input";
     const options = Array.isArray(field.options) ? field.options : [];
 
     switch (field.field_type) {
@@ -273,10 +277,9 @@ function NewSalesOrderPanel({ callId, portId, canSelectSoType, defaultSoType, on
             type={type}
             className={inputClass}
             value={value ?? ""}
-            placeholder={isReadOnly ? "" : field.placeholder || `Enter ${field.field_label}...`}
+            placeholder={field.placeholder || `Enter ${field.field_label}...`}
             onChange={(e) => setFieldValue(id, e.target.value)}
-            readOnly={isReadOnly}
-            disabled={isSubmitting && !isReadOnly}
+            disabled={disabled}
           />
         );
       }
