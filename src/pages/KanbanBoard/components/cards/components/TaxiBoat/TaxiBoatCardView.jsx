@@ -1160,7 +1160,6 @@ function CrewListBatchwisePanel({
                       <th>Rank</th>
                       <th>Nationality</th>
                       <th>Passport No.</th>
-                      <th>Seaman Book No.</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1171,7 +1170,6 @@ function CrewListBatchwisePanel({
                         <td>{row.rank}</td>
                         <td>{row.nationality}</td>
                         <td>{row.passportNo}</td>
-                        <td>{row.seamanBookNo}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -2325,7 +2323,6 @@ function TaxiBoatCardView({ card, userRoleId = null }) {
                       <th>Rank</th>
                       <th>Nationality</th>
                       <th>Passport No.</th>
-                      <th>Seaman Book No.</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -2336,7 +2333,6 @@ function TaxiBoatCardView({ card, userRoleId = null }) {
                         <td>{row.rank}</td>
                         <td>{row.nationality}</td>
                         <td>{row.passportNo}</td>
-                        <td>{row.seamanBookNo}</td>
                       </tr>
                     ))}
                   </tbody>
