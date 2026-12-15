@@ -1617,7 +1617,7 @@ function TaxiBoatCardView({ card, userRoleId = null }) {
   const vendorId = card?.vendor_id ?? card?.raw?.vendor_id
     ?? (isTaxiBoatOperator ? loggedInUserId : null);
   const bookingId = card?.booking_id ?? card?.raw?.booking_id ?? card?.raw?.launch_hire_booking_id
-    ?? card?.raw?.crew_immigration_booking_id ?? card?.callId ?? card?.id ?? null;
+    ?? card?.raw?.crew_immigration_booking_id ?? card?.raw?.request_id ?? card?.callId ?? card?.id ?? null;
 
   const [locationEdit, setLocationEdit] = useState(() => card?.location ?? "");
 
