@@ -48,6 +48,7 @@ import { downloadRemoteFile } from "@/shared/utils/utils";
 import { ROLES } from "@/shared/constants/roles";
 import {
   isApprovalReceivedColumnTitle,
+  isApprovalRequestedColumnTitle,
   isLamprellUaePoReceivedColumn,
   isLamprellAlgihazPoReceivedColumn,
   isLamprellAlgihazArInvoiceIssuedColumn,
@@ -1226,7 +1227,8 @@ function CardItem({
   const signatureDocumentName = isUploadedToPortalColumnTitle(columnTitle) || isLntReadyToSubmit(workflowTitle, columnTitle) || isBgpReadyToSubmit(workflowTitle, columnTitle)
     ? "dispatch proof"
     : SRT_RECEIVED_COLUMN_PATTERN.test(String(columnTitle ?? "").trim()) ||
-        (isSubseaSwimlane({ title: laneTitle }) && isApprovalReceivedColumnTitle(columnTitle))
+        (isSubseaSwimlane({ title: laneTitle }) &&
+          (isApprovalReceivedColumnTitle(columnTitle) || isApprovalRequestedColumnTitle(columnTitle)))
       ? "SRT"
       : "SCC";
   const signatureTooltip = isSignatureMissing

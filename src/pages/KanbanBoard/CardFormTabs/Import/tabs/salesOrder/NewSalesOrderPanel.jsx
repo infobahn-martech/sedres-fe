@@ -4,14 +4,15 @@ import { FiLayers, FiPlus, FiTrash2 } from "react-icons/fi";
 import DatePickerField from "../../../shared/components/DatePickerField";
 import PremiumSelect from "@/components/form/PremiumSelect";
 import salesOrderService from "@/services/salesOrderService";
+import billingEntityService from "@/services/billingEntityService";
 import useAlertReducer from "@/store/AlertReducer";
 import { SO_TYPE_OPTIONS } from "@/pages/KanbanBoard/utils/soItemsVerification";
 
 // Inline body of a new (unsaved) sales order panel — same "Order Details" layout as an existing
 // sales order. Fields come from sales_order/get_new_sales_order_fields/{call_id} (template-driven:
 // type, options, required/disabled per field); Save calls sales_order/create_sales_order.
-// Disabled (system) fields are shown read-only and not sent. Line items are optional — more can be
-// added later with "+ Add Item" on the saved order.
+// Every field is editable, including the prefilled (disabled) system ones. Line items are optional —
+// more can be added later with "+ Add Item" on the saved order.
 
 const EMPTY_ITEM = { tariffId: "", quantity: "1", unitPrice: "", remarks: "" };
 const SO_TYPE_SELECT_OPTIONS = SO_TYPE_OPTIONS.map((type) => ({ value: type, label: type }));
@@ -34,6 +35,23 @@ const sortFields = (fields) =>
       (Number(a.col_no) || 0) - (Number(b.col_no) || 0)
   );
 
+const isCustomerNameField = (field) => field.field_key === "customer_name" || /^customer name$/i.test(field.field_label || "");
+const isCustomerCodeField = (field) => field.field_key === "customer_code" || /^customer code$/i.test(field.field_label || "");
+
+// billingentity/entity_detail/{entity_id}: the customer codes of the entity — its own customer_code plus the
+// customer_code of every row in any list the response carries. shortcut: response shape unconfirmed, adjust once seen.
+const extractCustomerCodes = (row) => {
+  const codes = new Set();
+  const add = (value) => {
+    if (value != null && String(value).trim() !== "") codes.add(String(value).trim());
+  };
+  add(row?.customer_code);
+  Object.values(row || {}).forEach((value) => {
+    if (Array.isArray(value)) value.forEach((item) => add(item?.customer_code));
+  });
+  return [...codes];
+};
+
 const getErrorMessage = (err, fallback) =>
   err?.response?.data?.message || err?.response?.data?.error || err?.message || fallback;
 
@@ -50,6 +68,41 @@ function NewSalesOrderPanel({ callId, portId, canSelectSoType, defaultSoType, on
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submittingRef = useRef(false);
   const cancelLoadRef = useRef(null);
+  // Customer Name picks a billing entity (billingentity/all_entity); Customer Code lists that entity's codes.
+  const [entities, setEntities] = useState([]);
+  const [selectedEntityId, setSelectedEntityId] = useState("");
+  const [codeOptions, setCodeOptions] = useState([]);
+  const [isLoadingCodes, setIsLoadingCodes] = useState(false);
+  const codesRequestRef = useRef(0);
+
+  // Resolves to the customer codes of the entity; a newer request makes an older one resolve to null.
+  const loadCustomerCodes = useCallback((entityId) => {
+    const requestId = ++codesRequestRef.current;
+    setCodeOptions([]);
+    if (!entityId) {
+      setIsLoadingCodes(false);
+      return Promise.resolve(null);
+    }
+    setIsLoadingCodes(true);
+    return billingEntityService
+      .getEntityDetailById(entityId)
+      .then((response) => {
+        if (requestId !== codesRequestRef.current) return null;
+        const raw = response?.data?.data;
+        const codes = extractCustomerCodes(Array.isArray(raw) ? raw[0] : raw);
+        setCodeOptions(codes);
+        return codes;
+      })
+      .catch(() => {
+        if (requestId === codesRequestRef.current) {
+          useAlertReducer.getState().error("Failed to load the customer codes.");
+        }
+        return null;
+      })
+      .finally(() => {
+        if (requestId === codesRequestRef.current) setIsLoadingCodes(false);
+      });
+  }, []);
 
   const loadFields = useCallback(() => {
     cancelLoadRef.current?.();
@@ -72,6 +125,9 @@ function NewSalesOrderPanel({ callId, portId, canSelectSoType, defaultSoType, on
         setMeta({ ...data, fields: sortFields(fields) });
         setValues(Object.fromEntries(fields.map((f) => [f.custom_field_id, initialValueFor(f)])));
         setSoType(data.so_type || (canSelectSoType ? defaultSoType || "" : ""));
+        const entityId = data.entity_id != null ? String(data.entity_id) : "";
+        setSelectedEntityId(entityId);
+        loadCustomerCodes(entityId);
       })
       .catch((err) => {
         if (!cancelled) setLoadError(getErrorMessage(err, "Unable to load sales order fields."));
@@ -79,7 +135,7 @@ function NewSalesOrderPanel({ callId, portId, canSelectSoType, defaultSoType, on
       .finally(() => {
         if (!cancelled) setIsLoading(false);
       });
-  }, [callId, canSelectSoType, defaultSoType]);
+  }, [callId, canSelectSoType, defaultSoType, loadCustomerCodes]);
 
   // Loaded once when the panel is added (the panel is removed on Cancel / after Save).
   useEffect(() => {
@@ -87,6 +143,30 @@ function NewSalesOrderPanel({ callId, portId, canSelectSoType, defaultSoType, on
     return () => cancelLoadRef.current?.();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    billingEntityService
+      .getAllEntity()
+      .then((response) => {
+        const list = response?.data?.data ?? response?.data;
+        if (!cancelled) setEntities(Array.isArray(list) ? list : []);
+      })
+      .catch(() => {
+        if (!cancelled) useAlertReducer.getState().error("Failed to load the customers.");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const entitySelectOptions = useMemo(
+    () =>
+      entities
+        .filter((entity) => entity?.entity_id != null)
+        .map((entity) => ({ value: String(entity.entity_id), label: entity.billing_entity || String(entity.entity_id) })),
+    [entities]
+  );
 
   // Item codes for the call's port — loaded only once the user adds a line item.
   const needsItemCodes = items.length > 0 && Boolean(portId);
@@ -132,6 +212,21 @@ function NewSalesOrderPanel({ callId, portId, canSelectSoType, defaultSoType, on
   const setFieldValue = (fieldId, value) => {
     setValues((prev) => ({ ...prev, [fieldId]: value }));
     clearError(`field-${fieldId}`);
+  };
+
+  // Picking a customer fills Customer Name, clears Customer Code and lists that customer's codes
+  // (a single code is picked for the user).
+  const handleEntityChange = async (entityId) => {
+    const entity = entities.find((item) => String(item.entity_id) === String(entityId));
+    setSelectedEntityId(String(entityId));
+    (meta?.fields || []).forEach((field) => {
+      if (isCustomerNameField(field)) setFieldValue(field.custom_field_id, entity?.billing_entity ?? "");
+      if (isCustomerCodeField(field)) setFieldValue(field.custom_field_id, "");
+    });
+    const codes = await loadCustomerCodes(entityId);
+    if (codes?.length === 1) {
+      (meta?.fields || []).filter(isCustomerCodeField).forEach((field) => setFieldValue(field.custom_field_id, codes[0]));
+    }
   };
 
   const toggleCheckboxOption = (fieldId, optionValue) => {
@@ -184,10 +279,18 @@ function NewSalesOrderPanel({ callId, portId, canSelectSoType, defaultSoType, on
 
     const payload = {
       call_id: Number(callId) || callId,
-      entity_id: meta.entity_id,
+      entity_id: Number(selectedEntityId) || meta.entity_id,
       ...(soType ? { so_type: soType } : {}),
       custom_fields: meta.fields
-        .filter((field) => !field.is_disabled && !isEmptyValue(values[field.custom_field_id]))
+        // Prefilled (is_disabled) fields are sent only when the user changed them. The customer name / code
+        // follow entity_id, so they are not sent.
+        .filter(
+          (field) =>
+            !isCustomerNameField(field) &&
+            !isCustomerCodeField(field) &&
+            !isEmptyValue(values[field.custom_field_id]) &&
+            (!field.is_disabled || values[field.custom_field_id] !== initialValueFor(field))
+        )
         .map((field) => {
           const value = values[field.custom_field_id];
           return { custom_field_id: field.custom_field_id, value: typeof value === "string" ? value.trim() : value };
@@ -221,11 +324,44 @@ function NewSalesOrderPanel({ callId, portId, canSelectSoType, defaultSoType, on
   const renderFieldControl = (field) => {
     const id = field.custom_field_id;
     const value = values[id];
-    const isReadOnly = Boolean(field.is_disabled);
-    const disabled = isReadOnly || isSubmitting;
+    const disabled = isSubmitting;
     const hasError = Boolean(errors[`field-${id}`]);
-    const inputClass = `so-header-input${isReadOnly ? " so-header-input-readonly" : ""}`;
+    const inputClass = "so-header-input";
     const options = Array.isArray(field.options) ? field.options : [];
+
+    if (isCustomerNameField(field)) {
+      return (
+        <PremiumSelect
+          className="so-header-premium-select"
+          value={selectedEntityId}
+          onChange={(e) => handleEntityChange(e.target.value)}
+          options={entitySelectOptions}
+          placeholder={entities.length ? "Select customer..." : "Loading customers..."}
+          searchPlaceholder="Search customer..."
+          disabled={disabled}
+          hasError={hasError}
+        />
+      );
+    }
+    if (isCustomerCodeField(field)) {
+      // A code already on the field (the call's own) stays selectable even if the list does not carry it.
+      const codeSelectOptions = [...new Set([...(value ? [String(value)] : []), ...codeOptions])].map((code) => ({
+        value: code,
+        label: code,
+      }));
+      return (
+        <PremiumSelect
+          className="so-header-premium-select"
+          value={value ?? ""}
+          onChange={(e) => setFieldValue(id, e.target.value)}
+          options={codeSelectOptions}
+          placeholder={isLoadingCodes ? "Loading customer codes..." : "Select customer code..."}
+          searchPlaceholder="Search customer code..."
+          disabled={disabled || isLoadingCodes}
+          hasError={hasError}
+        />
+      );
+    }
 
     switch (field.field_type) {
       case "select":
@@ -273,10 +409,9 @@ function NewSalesOrderPanel({ callId, portId, canSelectSoType, defaultSoType, on
             type={type}
             className={inputClass}
             value={value ?? ""}
-            placeholder={isReadOnly ? "" : field.placeholder || `Enter ${field.field_label}...`}
+            placeholder={field.placeholder || `Enter ${field.field_label}...`}
             onChange={(e) => setFieldValue(id, e.target.value)}
-            readOnly={isReadOnly}
-            disabled={isSubmitting && !isReadOnly}
+            disabled={disabled}
           />
         );
       }

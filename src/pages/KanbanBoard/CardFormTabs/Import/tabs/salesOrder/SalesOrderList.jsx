@@ -799,11 +799,18 @@ const SalesOrderList = ({
     SRT_RECEIVED_COLUMN_PATTERN.test(stepLabels[currentStep - 1] || "");
   // Operator board: a Subsea 7 swimlane card on "Approval Requested" sends the SRT request from there. The card
   // stays on the column with the Awaiting approval sticker until the client's Approved / Rejected is recorded.
-  const isOperatorSrtApprovalFlow =
+  // The request can also be sent straight from "Sailed", where the line items are verified the same way.
+  const isAtSubseaSailedColumn =
     isSubseaSwimlane({ title: card?.swimlaneTitle }) &&
     Array.isArray(stepLabels) &&
     currentStep != null &&
-    isApprovalRequestedColumnTitle(stepLabels[currentStep - 1]);
+    isSailedColumnTitle(stepLabels[currentStep - 1]);
+  const isOperatorSrtApprovalFlow =
+    isAtSubseaSailedColumn ||
+    (isSubseaSwimlane({ title: card?.swimlaneTitle }) &&
+      Array.isArray(stepLabels) &&
+      currentStep != null &&
+      isApprovalRequestedColumnTitle(stepLabels[currentStep - 1]));
   // Operator board: a Subsea 7 swimlane card on "Approval Received" takes the signed SO, the signed SRT and the
   // optional approval email. A card whose SRT had no signature stays here (get_full_board signature_status
   // "missing") and takes only the SRT again.
@@ -812,14 +819,20 @@ const SalesOrderList = ({
     Array.isArray(stepLabels) &&
     currentStep != null &&
     isApprovalReceivedColumnTitle(stepLabels[currentStep - 1]);
-  const isSrtResubmit = isOperatorSrtReceivedFlow && card?.signature_status === "missing";
+  const isSrtResubmit =
+    (isOperatorSrtReceivedFlow || isOperatorSrtApprovalFlow) && card?.signature_status === "missing";
   const isSrtFlow =
     soActionState?.srt_flow === true ||
     isAtAwaitingSrtColumn ||
     isAtSrtReceivedColumn ||
     isOperatorSrtApprovalFlow ||
     isOperatorSrtReceivedFlow;
-  const srtActiveUploadFields = isSrtResubmit ? srtUploadFields.slice(0, 1) : srtUploadFields;
+  // Operator board: the signed SO is optional; only the signed SRT is required.
+  const srtActiveUploadFields = isSrtResubmit
+    ? srtUploadFields.slice(0, 1)
+    : isOperatorSrtApprovalFlow
+    ? srtUploadFields.map((field) => (field.name === "proof" ? { ...field, required: false } : field))
+    : srtUploadFields;
   // The Operator board is not a DA board (isDaContext is false there), so the Subsea 7 Approval Requested and
   // Approval Received flows open the header button and its modals on their own, for any user, like their Action column.
   const isOperatorSrtFlow = isOperatorSrtApprovalFlow || isOperatorSrtReceivedFlow;
@@ -842,13 +855,14 @@ const SalesOrderList = ({
   // "Rejected by DA": the card lacks details needed before the DA board, or the DA sent it back.
   const isAtRejectedByDa =
     Array.isArray(stepLabels) && currentStep != null && isRejectedByDaColumnTitle(stepLabels[currentStep - 1]);
-  // Operator board L&T "Approval Received": the DA team is assigned here too; the backend then moves the card on
-  // to the DA board (a card with details missing is not moved).
-  const isAtLntApprovalReceived =
-    isLntSwimlane({ title: card?.swimlaneTitle }) &&
-    Array.isArray(stepLabels) &&
-    currentStep != null &&
-    isApprovalReceivedColumnTitle(stepLabels[currentStep - 1]);
+  // Operator board L&T and Subsea 7 "Approval Received": the DA team is assigned here too; the backend then moves
+  // the card on to the DA board (a card with details missing goes to "Rejected by DA"). An unsigned SRT card waits.
+  const isAtDaAssignApprovalReceived =
+    (isLntSwimlane({ title: card?.swimlaneTitle }) &&
+      Array.isArray(stepLabels) &&
+      currentStep != null &&
+      isApprovalReceivedColumnTitle(stepLabels[currentStep - 1])) ||
+    (isOperatorSrtReceivedFlow && !isSrtResubmit);
   const isSrtApprovalContext = isDaVerifyContext || isOperatorApprovalFlow;
   // Operator board: a card of those swimlanes on "Approval Received" takes the signed SO the client sent and,
   // optionally, the client's approval email (da/da_upload_so_approval_proof); the backend then moves the
@@ -894,7 +908,8 @@ const SalesOrderList = ({
   // purely to avoid a flash while the column move is still in flight. "awaiting_approval" is
   // trusted as persisted — that's the state worth surviving a card reopen.
   const effectiveSoButtonState =
-    isCardAtSoApprovalColumn && soActionState?.button_state === "approved" && !didApproveSoInSession
+    // Subsea 7 operator cards stay on "Approval Requested" once approved (to upload the SRT), so it is trusted.
+    isCardAtSoApprovalColumn && !isOperatorSrtApprovalFlow && soActionState?.button_state === "approved" && !didApproveSoInSession
       ? "send"
       : soActionState?.button_state;
   // The Sales Order tab's own "Action" column (Verify + Delete, further below) needs a
@@ -1033,10 +1048,12 @@ const SalesOrderList = ({
     currentStep != null &&
     SEND_FOR_PO_APPROVAL_COLUMN_PATTERN.test(stepLabels[currentStep - 1] || "");
   // "Approval Requested" shows the usual Action column (verify tick + delete bin) to every user.
-  const canUseActionColumn = canViewActionColumn || isAtApprovalRequestedColumn || isAtLntSailedColumn;
+  const canUseActionColumn =
+    canViewActionColumn || isAtApprovalRequestedColumn || isAtLntSailedColumn || isAtSubseaSailedColumn;
   const showActionColumn =
     isAtApprovalRequestedColumn ||
     isAtLntSailedColumn ||
+    isAtSubseaSailedColumn ||
     (canViewActionColumn &&
     (isLamprellUaeWorkflowCard
       ? isAtSendForPoApprovalColumn
@@ -1398,6 +1415,8 @@ const SalesOrderList = ({
         if (!isOperatorSrtApprovalFlow && !isAtSrtReceivedColumn && srtReceivedLabel) {
           onAdvanceDaStage?.({ label: srtReceivedLabel, skipStatusUpdate: true });
         }
+        // Sent from "Sailed": the backend moves the card to "Approval Requested"; closing reloads the board.
+        if (isAtSubseaSailedColumn) onCloseCard?.();
       } else {
         // Optimistic — the action_state refetch triggered by onDaStatusRefresh below confirms it;
         // this just avoids a flash back to "Send For SO approval" while that refetch is in flight.
@@ -1500,8 +1519,14 @@ const SalesOrderList = ({
       // the card's current column), not straight to a hardcoded "AR invoice issued" match —
       // that used to skip over "SO/PO Approval Received" entirely, jumping the card 2 steps
       // ahead in one Approve click.
-      // Operator Subsea 7: the backend moves the card itself; closing refetches the board to show it.
-      if (isOperatorSrtApprovalFlow || isOperatorSoApprovalFlow) {
+      // Operator Subsea 7: the card stays open so the SRT can be uploaded, unless the backend moved it.
+      if (isOperatorSrtApprovalFlow) {
+        const movedTo = data.card_positions?.[0]?.column_name;
+        if (movedTo && !isApprovalRequestedColumnTitle(movedTo)) onCloseCard?.();
+        return;
+      }
+      // Other operator swimlanes: the backend moves the card itself; closing refetches the board to show it.
+      if (isOperatorSoApprovalFlow) {
         onCloseCard?.();
         return;
       }
@@ -1540,6 +1565,11 @@ const SalesOrderList = ({
       isCardAtSoApprovalColumn && soActionState?.button_state === "awaiting_approval";
     const wasAwaitingSoPrColumn = isAtAwaitingSoPrColumn;
     const data = await recordDaClientDecision(0);
+    // Operator Subsea 7: the backend moves the rejected card back to "Sailed"; closing reloads the board.
+    if (data && isOperatorSrtApprovalFlow) {
+      onCloseCard?.();
+      return;
+    }
     if (data && wasSoApprovalPendingAtColumn4) {
       // Optimistic — fetchSoActionState() inside recordDaClientDecision above will confirm/
       // correct this shortly.
@@ -1872,8 +1902,8 @@ const SalesOrderList = ({
       });
       // Reload get_so_items_by_call so the page reflects the saved da_team.
       if (refreshSalesOrder) await refreshSalesOrder({ silent: true });
-      // L&T "Approval Received": with both assigned the backend moves the card to the DA board, so close it.
-      if (isAtLntApprovalReceived && supervisorIds.filter(Boolean).length && coordinatorIds.length) onCloseCard?.();
+      // "Approval Received" (L&T, Subsea 7): with both assigned the backend moves the card to the DA board, so close it.
+      if (isAtDaAssignApprovalReceived && supervisorIds.filter(Boolean).length && coordinatorIds.length) onCloseCard?.();
     } catch (err) {
       handleChange(formKey)({ target: { value: previous } });
       const msg =
@@ -3241,6 +3271,8 @@ const SalesOrderList = ({
             // plain "Approved" label (Approve moves the card here from column 4, see
             // handleApproveDaClientDecision) instead of nothing at all.
             !isAtOpsCompletedColumn &&
+            // Subsea 7 operator "Approval Received": the SRT is already in, only the DA team is assigned there.
+            !isOperatorSrtReceivedFlow &&
             !isAtSoApprovalDecisionColumn &&
             !isAtSccReceivedColumn &&
             !isAtSoSentForSccColumn &&
@@ -3306,7 +3338,8 @@ const SalesOrderList = ({
                       <FiX /> Rejected
                     </button>
                   </div>
-                ) : (isAtSrtReceivedColumn || isOperatorSrtReceivedFlow) && hasVerifiedAllItems ? (
+                ) : (isAtSrtReceivedColumn && hasVerifiedAllItems) ||
+                  (isOperatorSrtApprovalFlow && (effectiveSoButtonState === "approved" || isSrtResubmit)) ? (
                   <button
                     type="button"
                     className="sales-order-da-status-button"
@@ -3314,7 +3347,7 @@ const SalesOrderList = ({
                     onClick={() => setShowApprovedSoUploadModal(true)}
                   >
                     <FiUpload />
-                    Upload SRT
+                    {isOperatorSrtFlow ? "Upload SRT / Documents" : "Upload SRT"}
                   </button>
                 ) : !isAtSrtReceivedColumn && effectiveSoButtonState === "send" && hasVerifiedAllItems ? (
                   <button
@@ -3435,7 +3468,7 @@ const SalesOrderList = ({
           )}
 
           {/* DA board only: an open operations card can already report can_move_back once the DA team is saved. */}
-          {canMoveBackToOperations && !isAtLntApprovalReceived && !readOnly && (
+          {canMoveBackToOperations && !isAtDaAssignApprovalReceived && !readOnly && (
             <button
               type="button"
               className="sales-order-da-status-button"
@@ -4102,7 +4135,7 @@ const SalesOrderList = ({
       </div>
 
       {/* DA Assignment — its own section, above the Accounting Summary; shown on the "Sent to DA", L&T "Approval Received" and "Rejected by DA" columns */}
-      {(isAtSentToDaColumn || isAtLntApprovalReceived || isAtRejectedByDa) && (
+      {(isAtSentToDaColumn || isAtDaAssignApprovalReceived || isAtRejectedByDa) && (
       <div className="so-summary-section so-da-assignment-section">
         <h3 className="so-summary-section-title">DA Assignment</h3>
         <div className="so-da-assignment-card">
