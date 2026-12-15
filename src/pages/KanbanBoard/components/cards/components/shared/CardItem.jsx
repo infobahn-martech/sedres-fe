@@ -729,39 +729,65 @@ ApiCardTaskDocs.propTypes = {
 /** Reference number row (invoice no → PO no → sales order no) shown above the KPI summary row, with a click-to-copy icon
     and, on DA board cards whose final invoice is ready, a download icon. */
 function ApiCardSalesOrderRow({ card, showInvoiceDownload = false }) {
-  const [copied, setCopied] = useState(false);
+  const [copiedNo, setCopiedNo] = useState("");
   const referenceNo = hasText(card.referenceNo) ? card.referenceNo : card.salesOrderNo;
   if (!hasText(referenceNo)) return null;
   const invoiceUrl = showInvoiceDownload ? card.fullInvoice?.url : "";
+  // Invoice/PO numbers take priority; only list every sales order when the reference is a sales order itself.
+  const salesOrderNos = card.salesOrderNos || [];
+  const showSoList = salesOrderNos.some((so) => so.no === referenceNo);
 
   const handleInvoiceDownload = (e) => {
     e.stopPropagation();
     downloadRemoteFile({ url: invoiceUrl, name: card.fullInvoice?.name });
   };
 
-  const handleCopy = (e) => {
+  const handleCopy = (e, text) => {
     e.stopPropagation();
-    navigator.clipboard.writeText(referenceNo).then(() => {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
+    navigator.clipboard.writeText(text).then(() => {
+      setCopiedNo(text);
+      setTimeout(() => setCopiedNo(""), 1500);
     });
   };
 
+  const renderCopy = (text) => (
+    <span
+      className="card-api-sales-order-copy"
+      data-tooltip-id={`sales-order-copy-${card.id}`}
+      data-tooltip-content={copiedNo === text ? "Copied!" : "Copy"}
+      onClick={(e) => handleCopy(e, text)}
+      role="button"
+      aria-label="Copy reference number"
+    >
+      {copiedNo === text ? <FiCheck size={12} /> : <FiCopy size={12} />}
+    </span>
+  );
+
   return (
     <div className="card-api-sales-order-row">
-      <span className="card-api-sales-order-label" title={referenceNo}>
-        {referenceNo}
-      </span>
-      <span
-        className="card-api-sales-order-copy"
-        data-tooltip-id={`sales-order-copy-${card.id}`}
-        data-tooltip-content={copied ? "Copied!" : "Copy"}
-        onClick={handleCopy}
-        role="button"
-        aria-label="Copy reference number"
-      >
-        {copied ? <FiCheck size={12} /> : <FiCopy size={12} />}
-      </span>
+      {showSoList ? (
+        <span className="card-api-sales-order-list">
+          {salesOrderNos.map((so) => (
+            <span key={so.no} className="card-api-sales-order-item">
+              <span
+                className="card-api-sales-order-label card-api-sales-order-chip"
+                title={so.no}
+                {...(so.color && { style: { "--so-color": so.color } })}
+              >
+                {so.no}
+              </span>
+              {renderCopy(so.no)}
+            </span>
+          ))}
+        </span>
+      ) : (
+        <>
+          <span className="card-api-sales-order-label" title={referenceNo}>
+            {referenceNo}
+          </span>
+          {renderCopy(referenceNo)}
+        </>
+      )}
       <Tooltip id={`sales-order-copy-${card.id}`} place="top" className="card-name-tooltip" />
       {hasText(invoiceUrl) && (
         <>
@@ -787,6 +813,7 @@ ApiCardSalesOrderRow.propTypes = {
     id: PropTypes.string,
     salesOrderNo: PropTypes.string,
     referenceNo: PropTypes.string,
+    salesOrderNos: PropTypes.arrayOf(PropTypes.shape({ no: PropTypes.string, color: PropTypes.string })),
     fullInvoice: PropTypes.shape({ url: PropTypes.string, name: PropTypes.string }),
   }).isRequired,
   showInvoiceDownload: PropTypes.bool,
