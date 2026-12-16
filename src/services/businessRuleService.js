@@ -6,6 +6,9 @@ const getTriggerTypes = ({ params } = {}) =>
 const getFields = ({ params } = {}) =>
   Gateway.get('/business_rule/get_fields', { params });
 
+const getRuleUsers = ({ params } = {}) =>
+  Gateway.get('/business_rule/get_rule_users', { params });
+
 const getTimeUnits = ({ params } = {}) =>
   Gateway.get('/business_rule/get_time_units', { params });
 
@@ -106,7 +109,7 @@ const getCreateSubtaskSettings = (createSubtaskId) =>
   Gateway.get(`/business_rule/get_create_subtask_settings/${createSubtaskId}`);
 
 export default {
-  getTriggerTypes, getFields, getTimeUnits, getCustomFields, getRegularFields, getThenActionFields, getBusinessRules, getBusinessRuleById, getExecutionLogs, exportExecutionLogs, getBusinessRuleHistory, toggleBusinessRuleStatus, createBusinessRule, updateBusinessRule, deleteBusinessRule, duplicateBusinessRule, getTriggerConfig,
+  getTriggerTypes, getFields, getRuleUsers, getTimeUnits, getCustomFields, getRegularFields, getThenActionFields, getBusinessRules, getBusinessRuleById, getExecutionLogs, exportExecutionLogs, getBusinessRuleHistory, toggleBusinessRuleStatus, createBusinessRule, updateBusinessRule, deleteBusinessRule, duplicateBusinessRule, getTriggerConfig,
   getBusinessRuleStats, getLinkCardPossibleActions, getLinkCardPossibleActionOperators, getFieldDetails, getMasterOptions,
   getNotificationSettings, saveNotificationSettings, updateNotificationSettings, deleteNotificationSettings, updateWebServiceSettings, deleteWebServiceSettings, saveWebServiceSettings, getWebServiceSettings, testWebServiceSettings,
   saveCreateSubtaskSettings, updateCreateSubtaskSettings, deleteCreateSubtaskSettings, getCreateSubtaskSettings,

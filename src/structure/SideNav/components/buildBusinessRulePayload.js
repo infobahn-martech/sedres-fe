@@ -515,7 +515,7 @@ const buildSharedUsers = (sharePermissions) =>
     .filter(([, perm]) => perm?.viewer || perm?.editor)
     .map(([userId, perm]) => ({ user_id: Number(userId) || userId, permission_type: perm.editor ? 'edit' : 'view' }));
 
-// Top-level field set (rule_name/description/trigger_type_id/owner_user_id/tags/
+// Top-level field set (rule_name/description/trigger_type_id/owner_user_id/
 // disallow_rule_action_trigger/conditions/then_actions/shared_users) confirmed against a
 // real update_business_rule response (branch b35, 2026-07-25) — same shape as the earlier
 // create_business_rule example, so this shared builder is now independently confirmed
@@ -529,8 +529,6 @@ const buildBusinessRulePayload = (formState, ctx) => {
     description: formState.description,
     trigger_type_id: formState.triggerRuleId,
     owner_user_id: formState.ownerUserId ?? ctx.loggedInUserId,
-    tags: formState.tags.join(', '),
-    ...(formState.executionOrder ? { execution_order: Number(formState.executionOrder) } : {}),
     disallow_rule_action_trigger: formState.disallowTriggerChain ? 1 : 0,
     when_fields: buildWhenFields(formState, ctx),
     conditions: buildConditions(formState, nextCtx),

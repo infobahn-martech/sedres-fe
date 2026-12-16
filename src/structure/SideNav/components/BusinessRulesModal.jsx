@@ -7,7 +7,6 @@ import BusinessRuleFormModal from './BusinessRuleFormModal';
 import { TRIGGER_CODE_TO_ICON } from './businessRulesData';
 import useBusinessRuleReducer from '../../../store/BusinessRuleReducer';
 import DeleteConfirmationModal from '../../../components/DeleteConfirmationModal';
-import { resolveKanbanBoardPath } from '../../../shared/helpers/kanbanBoardLink';
 import '../../../design/scss/business-rules-modal.scss';
 import '../../../design/scss/structure/side-nav/BlockersListModal.scss';
 
@@ -215,9 +214,8 @@ const BusinessRulesModal = ({ show, onClose, boardName, pickerOnly = false }) =>
   };
 
   const handleBoardNameClick = (board) => {
-    const label = typeof board === 'object' ? board?.name : board;
     const boardId = typeof board === 'object' ? (board?.board_id ?? board?.id ?? board?.boardId) : null;
-    const path = resolveKanbanBoardPath(label, boardId);
+    const path = boardId ? `/kanban-board/${boardId}` : null;
     if (!path) return;
     window.open(path, '_blank', 'noopener,noreferrer');
   };
@@ -317,7 +315,6 @@ const BusinessRulesModal = ({ show, onClose, boardName, pickerOnly = false }) =>
                       <th style={{ width: 157 }}>Owner</th>
                       <th style={{ width: 200 }}>Board name</th>
                       <th style={{ width: 168 }}>Execution order</th>
-                      <th style={{ width: 100 }}>Tags</th>
                       <th style={{ width: 179 }}>Shared with</th>
                       <th style={{ width: 100 }}>Status</th>
                       <th style={{ width: 140 }}>Type</th>
@@ -326,15 +323,14 @@ const BusinessRulesModal = ({ show, onClose, boardName, pickerOnly = false }) =>
                   </thead>
                   <tbody>
                     {isLoadingBusinessRules ? (
-                      <tr className="br-table-state-row"><td colSpan={11} className="br-table-state">Loading...</td></tr>
+                      <tr className="br-table-state-row"><td colSpan={10} className="br-table-state">Loading...</td></tr>
                     ) : businessRules.length === 0 ? (
-                      <tr className="br-table-state-row"><td colSpan={11} className="br-table-state">No business rules found</td></tr>
+                      <tr className="br-table-state-row"><td colSpan={10} className="br-table-state">No business rules found</td></tr>
                     ) : (
                       businessRules.map((rule) => {
                         const ruleId = rule?.business_rule_id ?? rule?.id;
                         const name = rule?.name ?? rule?.rule_name ?? '-';
                         const execOrder = rule?.execution_order ?? '-';
-                        const tags = rule?.tags || '-';
                         const sharedWith = Array.isArray(rule?.shared_with) && rule.shared_with.length > 0
                           ? rule.shared_with.map((s) => (typeof s === 'object' ? s?.name : s)).join(', ')
                           : '-';
@@ -385,7 +381,7 @@ const BusinessRulesModal = ({ show, onClose, boardName, pickerOnly = false }) =>
                                   const label = typeof b === 'object' ? b?.name : b;
                                   const boardId = typeof b === 'object'
                                     ? (b?.board_id ?? b?.id ?? b?.boardId) : null;
-                                  const clickable = resolveKanbanBoardPath(label, boardId) != null;
+                                  const clickable = Boolean(boardId);
                                   return (
                                     <span key={i}>
                                       {clickable ? (
@@ -407,7 +403,6 @@ const BusinessRulesModal = ({ show, onClose, boardName, pickerOnly = false }) =>
                               }
                             </td>
                             <td>{execOrder}</td>
-                            <td title={tags}>{tags}</td>
                             <td title={sharedWith}>{sharedWith}</td>
                             <td>
                               <span className={isMissingReference ? 'text-danger' : ''}>
