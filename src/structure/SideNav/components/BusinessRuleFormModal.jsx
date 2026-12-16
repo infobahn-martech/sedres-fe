@@ -5376,6 +5376,7 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
     setIsWhenDeadlineEditing(false);
     setShowWhenFieldPicker(false);
     setCreateActions([]);
+    setCreateCardActions([]);
     setShowCreateActionPicker(false);
     setLinkActions([]);
     setShowLinkActionPicker(false);
