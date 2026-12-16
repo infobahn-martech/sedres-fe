@@ -101,7 +101,8 @@ const OrderHistoryContent = ({ formValues, cardColor }) => {
     }
   };
 
-  const renderStage = (stage, idx, stages) => {
+  const renderCard = (stage, tag) => {
+    const Tag = tag;
     const StageIcon = stage.icon;
     const fields = [
       { label: "Document no.", value: stage.documentNo },
@@ -110,8 +111,7 @@ const OrderHistoryContent = ({ formValues, cardColor }) => {
       ...(stage.showQuantity ? [{ label: "Quantity", value: stage.quantity }] : []),
     ];
     return (
-      <Fragment key={stage.key}>
-        <li className={`oh-stage${stage.done ? " is-done" : " is-pending"}`}>
+        <Tag className={`oh-stage${stage.done ? " is-done" : " is-pending"}`}>
           <div className="oh-stage__head">
             <span className="oh-stage__icon" aria-hidden="true">
               {stage.done ? <FiCheck size={14} /> : <StageIcon size={14} />}
@@ -135,16 +135,20 @@ const OrderHistoryContent = ({ formValues, cardColor }) => {
           ) : (
             <p className="oh-stage__empty">Not created yet</p>
           )}
-        </li>
-        {idx < stages.length - 1 && (
-          <li
-            className={`oh-stage-connector${stages[idx + 1].done ? " is-done" : ""}`}
-            aria-hidden="true"
-          />
-        )}
-      </Fragment>
+        </Tag>
     );
   };
+
+  const renderConnector = (done) => (
+    <li className={`oh-stage-connector${done ? " is-done" : ""}`} aria-hidden="true" />
+  );
+
+  const renderStage = (stage, idx, stages) => (
+    <Fragment key={stage.key}>
+      {renderCard(stage, "li")}
+      {idx < stages.length - 1 && renderConnector(stages[idx + 1].done)}
+    </Fragment>
+  );
 
   const renderChain = (order) => {
     const id = order.inbound_id;
@@ -209,7 +213,25 @@ const OrderHistoryContent = ({ formValues, cardColor }) => {
       })),
     ];
 
-    return <ol className="oh-chain">{stages.map(renderStage)}</ol>;
+    if (dispatchNotes.length < 2) return <ol className="oh-chain">{stages.map(renderStage)}</ol>;
+
+    // Several dispatch notes branch off the one landing note instead of chaining to each other.
+    const trunk = stages.slice(0, 2);
+    return (
+      <ol className="oh-chain oh-chain--branched">
+        {trunk.map(renderStage)}
+        {renderConnector(true)}
+        <li className="oh-branches">
+          <ul>
+            {stages.slice(2).map((stage) => (
+              <li className="oh-branch" key={stage.key}>
+                {renderCard(stage, "div")}
+              </li>
+            ))}
+          </ul>
+        </li>
+      </ol>
+    );
   };
 
   return (
