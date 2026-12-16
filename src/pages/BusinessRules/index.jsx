@@ -3,7 +3,6 @@ import useBusinessRuleReducer from '../../store/BusinessRuleReducer';
 import BusinessRulesModal from '../../structure/SideNav/components/BusinessRulesModal';
 import BusinessRuleFormModal from '../../structure/SideNav/components/BusinessRuleFormModal';
 import DeleteConfirmationModal from '../../components/DeleteConfirmationModal';
-import { resolveKanbanBoardPath } from '../../shared/helpers/kanbanBoardLink';
 import './business-rules-page.scss';
 
 const FILTER_OPTIONS = [
@@ -40,7 +39,7 @@ const BoardNameCell = ({ boards }) => {
       {items.map((b, i) => {
         const label = typeof b === 'object' ? b?.name : b;
         const boardId = typeof b === 'object' ? (b?.board_id ?? b?.id ?? b?.boardId) : null;
-        const path = resolveKanbanBoardPath(label, boardId);
+        const path = boardId ? `/kanban-board/${boardId}` : null;
         return (
           <span key={i}>
             {path ? (
@@ -200,7 +199,6 @@ const BusinessRules = () => {
                 <th>OWNER</th>
                 <th>BOARD NAME</th>
                 <th>EXECUTION ORDER</th>
-                <th>TAGS</th>
                 <th>SHARED WITH</th>
                 <th>STATUS</th>
                 <th>TYPE</th>
@@ -210,18 +208,17 @@ const BusinessRules = () => {
             <tbody>
               {isLoadingBusinessRules ? (
                 <tr>
-                  <td colSpan={11} className="br-loading">Loading...</td>
+                  <td colSpan={10} className="br-loading">Loading...</td>
                 </tr>
               ) : businessRules.length === 0 ? (
                 <tr>
-                  <td colSpan={11} className="br-empty">No business rules found</td>
+                  <td colSpan={10} className="br-empty">No business rules found</td>
                 </tr>
               ) : (
                 businessRules.map((rule) => {
                   const ruleId = rule?.business_rule_id ?? rule?.id;
                   const name = rule?.name ?? rule?.rule_name ?? '-';
                   const execOrder = rule?.execution_order ?? '-';
-                  const tags = rule?.tags || '-';
                   const sharedWith = Array.isArray(rule?.shared_with) && rule.shared_with.length > 0
                     ? rule.shared_with.map((s) => (typeof s === 'object' ? s?.name : s)).join(', ')
                     : '-';
@@ -263,7 +260,6 @@ const BusinessRules = () => {
                       <td><OwnerCell owner={rule?.owner} /></td>
                       <td><BoardNameCell boards={rule?.board_name} /></td>
                       <td>{execOrder}</td>
-                      <td>{tags}</td>
                       <td>{sharedWith}</td>
                       <td>
                         <span className={isMissingReference ? 'text-danger' : ''}>

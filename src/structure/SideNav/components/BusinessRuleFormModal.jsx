@@ -411,10 +411,10 @@ const PROPERTY_DOT_COLORS = [...PRIMARY_PRESET_COLORS, ...SECONDARY_PRESET_COLOR
 const getFieldLabel = (field) =>
   field.field_label ?? field.unit_label ?? field.field_name ?? field.custom_field_name ?? field.unit_name ?? '';
 
-// Hover text of a custom-field pill: the tasks of a task card field, else its templates.
+// Hover text of a custom-field pill: its help text, or the tasks of a task card field.
 const getFieldHint = (field) => (field.hint ? field.hint : isTaskField(field)
   ? `Task card field: ${(field.tasks ?? []).map((t) => t.task_name).join(', ')}`
-  : field.templates?.map((t) => t.template_name).join(', ') ?? field.template_name);
+  : undefined);
 
 const isWhenValueField = (f) => f.fieldType === 'regular' && WHEN_VALUE_FIELD_KEYS.includes(f.fieldKey);
 
@@ -645,6 +645,7 @@ function CardPropertyMatchModal({ show, onClose, onSelect, existingFieldLabels, 
   const {
     regularFields, isLoadingRegularFields, getRegularFields, boardWorkflowsByBoard,
     timeUnits, isLoadingTimeUnits, getTimeUnits, subqueryFields, getSubqueryFields, isLoadingSubqueryFields,
+    taskFields, getTaskFields,
   } = useBusinessRuleReducer((s) => s);
 
   const { customFields, isLoadingCustomFields } = useCustomFieldsByTrigger({
@@ -663,11 +664,11 @@ function CardPropertyMatchModal({ show, onClose, onSelect, existingFieldLabels, 
     ? regularFieldsOverride.filter((f) => getFieldLabel(f).toLowerCase().includes(debouncedSearch.toLowerCase()))
     : allRegularFields;
   const displayTimeUnits = timeUnits;
-  // Task card fields come from get_fields (not sent while a template filter is picked).
-  const listedCustomFields = listFields('custom_fields');
   const displayCustomFields = [
-    ...(list ? listedCustomFields.filter((f) => !isTaskField(f)) : customFields),
-    ...(allowTaskFields && !selectedTemplateId ? listedCustomFields.filter(isTaskField) : []),
+    ...(list ? listFields('custom_fields').filter((f) => !isTaskField(f)) : customFields),
+    ...(allowTaskFields ? taskFields.filter((category) => category.category_key === 'custom_fields')
+      .flatMap((category) => category.fields ?? [])
+      .filter((f) => isTaskField(f) && getFieldLabel(f).toLowerCase().includes(debouncedSearch.toLowerCase())) : []),
   ];
 
   const isFieldUsed = (field) =>
@@ -700,10 +701,15 @@ function CardPropertyMatchModal({ show, onClose, onSelect, existingFieldLabels, 
   }, [show, debouncedSearch, triggerTypeId]);
 
   useEffect(() => {
-    if (!show || (!list && !allowTaskFields)) return;
+    if (!show || !list) return;
     // Same board / template as the custom-field list it narrows, or the two never overlap.
     getSubqueryFields({ params: { trigger_type_id: triggerTypeId, list: list || undefined, board_ids: selectedBoardId || defaultBoardId || undefined, template_id: selectedTemplateId || undefined } });
-  }, [show, list, allowTaskFields, triggerTypeId, defaultBoardId, selectedBoardId, selectedTemplateId]);
+  }, [show, list, triggerTypeId, defaultBoardId, selectedBoardId, selectedTemplateId]);
+
+  useEffect(() => {
+    if (!show || !allowTaskFields) return;
+    getTaskFields({ params: { trigger_type_id: triggerTypeId, list: list || undefined, board_ids: selectedBoardId || defaultBoardId || undefined } });
+  }, [show, list, allowTaskFields, triggerTypeId, defaultBoardId, selectedBoardId]);
 
   useEffect(() => {
     if (!show || !showTimeUnit) return;
@@ -4738,18 +4744,17 @@ CreateSubtaskSettingsModal.propTypes = {
   users: PropTypes.array,
 };
 
-function ShareWithModal({ show, onClose, permissions, onSave }) {
+function ShareWithModal({ show, onClose, permissions, onSave, users }) {
+  const isLoadingRuleUsers = useBusinessRuleReducer((s) => s.isLoadingRuleUsers);
   const [filterText, setFilterText] = useState('');
   const [draftPermissions, setDraftPermissions] = useState(permissions);
   const [isSharedFilterActive, setIsSharedFilterActive] = useState(false);
-  const { users, usersLoading, getUsers } = useCommonReducer((s) => s);
 
   useEffect(() => {
     if (!show) return;
     setFilterText('');
     setDraftPermissions(permissions);
     setIsSharedFilterActive(Object.values(permissions).some((p) => p.viewer || p.editor));
-    if (users.length === 0 && !usersLoading) getUsers({ params: { limit: 200 } });
   }, [show]);
 
   const handleToggleDraftPermission = (userId, type) => {
@@ -4850,7 +4855,7 @@ function ShareWithModal({ show, onClose, permissions, onSave }) {
               <span>Viewer</span>
               <span>Editor</span>
             </div>
-            {usersLoading ? (
+            {isLoadingRuleUsers ? (
               <div className="br-property-picker-empty">Loading...</div>
             ) : filteredUsers.length === 0 ? (
               <div className="br-property-picker-empty">No users found</div>
@@ -4906,14 +4911,13 @@ ShareWithModal.propTypes = {
   onClose: PropTypes.func,
   permissions: PropTypes.object,
   onSave: PropTypes.func,
+  users: PropTypes.array.isRequired,
 };
 
 
 function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName, onClose, onSave, isSaving, isCopyMode, initialTab = 'details' }) {
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
-  const [tags, setTags] = useState([]);
-  const [executionOrder, setExecutionOrder] = useState('');
   const [owner, setOwner] = useState('');
   const [ownerUserId, setOwnerUserId] = useState(null);
   const [saveError, setSaveError] = useState('');
@@ -5126,7 +5130,7 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
     getExecutionLogs, executionLogs, isLoadingExecutionLogs, resetExecutionLogs,
     exportExecutionLogsFile, isLoadingExportExecutionLogs,
     getBusinessRuleHistory, businessRuleHistory, isLoadingBusinessRuleHistory, resetBusinessRuleHistory,
-    boardWorkflowsByBoard,
+    boardWorkflowsByBoard, ruleUsers, isLoadingRuleUsers, getRuleUsers,
   } = useBusinessRuleReducer((s) => s);
   const { users, usersLoading, getUsers } = useCommonReducer((s) => s);
   const { workspaces, listAllWorkspaces } = useWorkSpaceReducer((s) => s);
@@ -5359,8 +5363,7 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
     positionDefaultAppliedRef.current = false;
     setName(rule.name ?? '');
     setDescription(rule.description ?? '');
-    setTags([]);
-    setExecutionOrder('');
+    getRuleUsers();
     setOwner(loggedInUserName);
     setOwnerUserId(loggedInUserId);
     setIsOwnerPickerOpen(false);
@@ -5540,14 +5543,11 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
     const details = businessRuleDetails;
     setName(details.rule_name ?? '');
     setDescription(details.description ?? '');
-    setExecutionOrder(String(details.execution_order ?? ''));
-    const tagsText = Array.isArray(details.tags) ? details.tags.join(', ') : (details.tags ?? '');
-    setTags(tagsText.split(',').map((t) => t.trim()).filter(Boolean));
     setOwnerUserId(details.owner_user_id ?? null);
     const ownerMatch = [{ user_id: loggedInUserId, name: loggedInUserName }, ...users].find(
       (u) => String(u.user_id) === String(details.owner_user_id)
     );
-    setOwner(ownerMatch?.name ?? '');
+    setOwner(ownerMatch?.name ?? details.owner_name ?? details.owner?.name ?? (details.owner_user_id ? `User #${details.owner_user_id}` : ''));
     setDisallowTriggerChain(String(details.disallow_rule_action_trigger) === '1');
     const nextSharePermissions = {};
     (details.shared_users ?? []).forEach((su) => {
@@ -6477,8 +6477,6 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
       triggerRuleId: rule.id,
       name: name.trim(),
       description: description.trim(),
-      tags,
-      executionOrder,
       ownerUserId,
       sharePermissions,
       disallowTriggerChain,
@@ -6540,11 +6538,13 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
     onSave?.(payload);
   };
 
-  const otherOwnerUsers = users.filter((u) => String(u.user_id) !== String(loggedInUserId));
+  const otherOwnerUsers = ruleUsers.filter((u) => String(u.user_id) !== String(loggedInUserId));
+  // userProfile.role is an object, so prefer the user's list record (plain strings) for the tooltip.
+  const ownRecord = [...ruleUsers, ...users].find((u) => String(u.user_id) === String(loggedInUserId));
   const ownerUsers = [
     {
       user_id: loggedInUserId, name: loggedInUserName, username: userProfile?.username ?? null,
-      email: userProfile?.email ?? null, role: userProfile?.role ?? null, port: userProfile?.port ?? null, phone: userProfile?.phone ?? null,
+      email: userProfile?.email ?? null, role: ownRecord?.role ?? userProfile?.role?.role_name ?? null, port: ownRecord?.port ?? null, phone: ownRecord?.phone ?? userProfile?.phone ?? null,
     },
     ...otherOwnerUsers.map((u) => ({
       user_id: u.user_id, name: u.name, username: u.username, email: u.email, role: u.role, port: u.port, phone: u.phone,
@@ -6552,7 +6552,7 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
   ];
   const ownerFilterQuery = ownerFilterText.trim().toLowerCase();
   const filteredOwnerUsers = ownerFilterQuery
-    ? ownerUsers.filter((u) => u.name.toLowerCase().includes(ownerFilterQuery))
+    ? ownerUsers.filter((u) => (u.name ?? '').toLowerCase().includes(ownerFilterQuery))
     : ownerUsers;
 
   const handlePickOwner = (user) => {
@@ -6566,7 +6566,17 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
     setSharePermissions(nextPermissions);
   };
 
-  const sharedUsers = users.filter((u) => {
+  // People already on the rule who are not in the allowed list still show, so they can be seen and removed.
+  const missingSharedUsers = Object.keys(sharePermissions)
+    .filter((id) => !ruleUsers.some((u) => String(u.user_id) === id))
+    .map((id) => {
+      const saved = (businessRuleDetails?.shared_users ?? []).find((su) => String(su?.user_id ?? su?.id) === id);
+      const known = users.find((u) => String(u.user_id) === id);
+      return { ...known, user_id: id, name: saved?.name ?? saved?.user_name ?? known?.name ?? `User #${id}` };
+    });
+  const shareUsers = [...ruleUsers, ...missingSharedUsers];
+
+  const sharedUsers = shareUsers.filter((u) => {
     const perm = sharePermissions[u.user_id];
     return perm && (perm.viewer || perm.editor);
   });
@@ -6913,7 +6923,7 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
 
   const updateOwnerFilterQuery = updateOwnerFilterText.trim().toLowerCase();
   const filteredUpdateOwners = updateOwnerFilterQuery
-    ? users.filter((u) => u.name.toLowerCase().includes(updateOwnerFilterQuery))
+    ? users.filter((u) => (u.name ?? '').toLowerCase().includes(updateOwnerFilterQuery))
     : users;
 
   const updatePriorityFilterQuery = updatePriorityFilterText.trim().toLowerCase();
@@ -7518,19 +7528,6 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
               />
             </div>
 
-            <div className="business-rule-form-field">
-              <label htmlFor="br-form-execution-order" className="business-rule-form-label business-rule-form-label--hint">Execution order</label>
-              <input
-                id="br-form-execution-order"
-                type="number"
-                min="1"
-                step="1"
-                className="business-rule-form-input"
-                value={executionOrder}
-                onChange={(e) => setExecutionOrder(e.target.value.replace(/\D/g, ''))}
-              />
-            </div>
-
             <div className="business-rule-form-secondary-grid">
               <div className="business-rule-form-field br-owner-picker-wrap">
                 <label htmlFor="br-form-owner" className="business-rule-form-label business-rule-form-label--hint">Owner</label>
@@ -7563,7 +7560,7 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
                       />
                     </div>
                     <div className="br-owner-picker-list">
-                      {usersLoading ? (
+                      {isLoadingRuleUsers ? (
                         <div className="br-property-picker-empty">Loading...</div>
                       ) : filteredOwnerUsers.length === 0 ? (
                         <div className="br-property-picker-empty">No matches</div>
@@ -8584,7 +8581,7 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
                               const isRowOpen = openUpdateUserRowId === rowKey;
                               const userFilterQuery = updateUserFilterText.trim().toLowerCase();
                               const filteredUpdateUsers = userFilterQuery
-                                ? users.filter((u) => u.name.toLowerCase().includes(userFilterQuery))
+                                ? users.filter((u) => (u.name ?? '').toLowerCase().includes(userFilterQuery))
                                 : users;
                               return (
                                 <div key={row.id} className="br-link-card-value-row">
@@ -10272,6 +10269,7 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
       onClose={() => setShowShareModal(false)}
       permissions={sharePermissions}
       onSave={handleSaveSharePermissions}
+      users={shareUsers}
     />
 
     <DeleteConfirmationModal

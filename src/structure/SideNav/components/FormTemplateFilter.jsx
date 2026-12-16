@@ -1,10 +1,7 @@
 import { useEffect, useMemo } from 'react';
 import PropTypes from 'prop-types';
-import { FiTrash2 } from 'react-icons/fi';
 import useFormTemplateReducer from '../../../store/FormTemplateReducer';
 import SearchableSelect from '../../../components/form/SearchableSelect';
-
-const ALL_TEMPLATES_LABEL = 'All templates';
 
 // "Show fields from template" dropdown shown above every custom-field list. Custom fields are
 // copied per form template, so the same field name repeats until one template is picked; the
@@ -26,9 +23,9 @@ function FormTemplateFilter({ show, value, onChange }) {
     [allTemplates]
   );
 
-  // With a single template there is nothing to choose, so it is picked automatically.
+  // There is no "all templates" choice, so the first template is picked by default.
   useEffect(() => {
-    if (show && options.length === 1 && value === '') onChange(options[0].value);
+    if (show && options.length > 0 && value === '') onChange(options[0].value);
   }, [show, options, value]);
 
   return (
@@ -39,20 +36,11 @@ function FormTemplateFilter({ show, value, onChange }) {
           <SearchableSelect
             value={value}
             onChange={(e) => onChange(e.target.value)}
-            options={[{ value: '', label: ALL_TEMPLATES_LABEL }, ...options]}
-            placeholder={ALL_TEMPLATES_LABEL}
+            options={options}
             menuPortalTarget={document.body}
             menuPlacement="auto"
           />
         </div>
-        <button
-          type="button"
-          className="br-property-board-clear-btn"
-          onClick={() => onChange('')}
-          aria-label="Reset template filter"
-        >
-          <FiTrash2 size={14} />
-        </button>
       </div>
     </div>
   );

@@ -61,6 +61,32 @@ const useBusinessRuleReducer = create((set, get) => ({
         }
     },
 
+    // Task card fields for WHEN / AND. Fetched without template_id: the back end omits them when one is sent.
+    taskFields: [],
+
+    getTaskFields: async ({ params } = {}) => {
+        try {
+            const { data } = await businessRuleService.getFields({ params });
+            set({ taskFields: data?.data ?? [] });
+        } catch {
+            set({ taskFields: [] });
+        }
+    },
+
+    // Users allowed as rule owner / share target.
+    ruleUsers: [],
+    isLoadingRuleUsers: false,
+
+    getRuleUsers: async () => {
+        try {
+            set({ isLoadingRuleUsers: true });
+            const { data } = await businessRuleService.getRuleUsers();
+            set({ ruleUsers: data?.data ?? [], isLoadingRuleUsers: false });
+        } catch {
+            set({ ruleUsers: [], isLoadingRuleUsers: false });
+        }
+    },
+
     isLoadingTimeUnits: false,
     timeUnits: [],
 
