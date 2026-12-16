@@ -173,7 +173,7 @@ const OrderHistoryContent = ({ formValues, cardColor }) => {
     }
 
     const landingNote = chain?.landing_note;
-    const dispatchNote = chain?.dispatch_note;
+    const dispatchNotes = chain?.dispatch_notes?.length ? chain.dispatch_notes : [chain?.dispatch_note];
     const stages = [
       {
         key: "inbound",
@@ -195,8 +195,8 @@ const OrderHistoryContent = ({ formValues, cardColor }) => {
         showQuantity: true,
         quantity: landingNote?.quantity,
       },
-      {
-        key: "dispatch",
+      ...dispatchNotes.map((dispatchNote, i) => ({
+        key: `dispatch-${dispatchNote?.id ?? i}`,
         label: "Dispatch note",
         icon: FiTruck,
         done: !!dispatchNote,
@@ -206,7 +206,7 @@ const OrderHistoryContent = ({ formValues, cardColor }) => {
         party: dispatchNote?.delivered_to,
         showQuantity: true,
         quantity: dispatchNote?.quantity,
-      },
+      })),
     ];
 
     return <ol className="oh-chain">{stages.map(renderStage)}</ol>;
