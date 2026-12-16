@@ -344,3 +344,77 @@
     background: var(--cf-accent);
   }
 }
+
+// Order History tab: several dispatch notes branching off one landing note.
+.order-history-card .oh-chain--branched {
+  align-items: center;
+
+  .oh-branches {
+    flex: 1;
+    min-width: 224px;
+
+    ul {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+  }
+
+  .oh-branch {
+    position: relative;
+    padding-left: 24px;
+
+    // horizontal stub into the card
+    &::before,
+    &::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      background: var(--accent, #0d9488);
+    }
+
+    &::before {
+      top: calc(50% - 1px);
+      width: 24px;
+      height: 2px;
+    }
+
+    // vertical trunk, bridging half the gap on each side
+    &::after {
+      top: -6px;
+      bottom: -6px;
+      width: 2px;
+    }
+
+    &:first-child::after {
+      top: calc(50% - 1px);
+    }
+
+    &:last-child::after {
+      bottom: calc(50% - 1px);
+    }
+  }
+
+  @media (max-width: 767px) {
+    align-items: stretch;
+
+    .oh-branches {
+      flex: none;
+    }
+
+    .oh-branch {
+      margin-left: 26px;
+
+      &:first-child {
+        margin-top: 12px;
+      }
+
+      &:first-child::after {
+        top: -12px;
+      }
+    }
+  }
+}
