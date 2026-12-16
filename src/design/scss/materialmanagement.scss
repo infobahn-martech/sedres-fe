@@ -3585,6 +3585,7 @@ body .material-management-modal .upload-main-text {
     margin: 0;
     padding: 0;
     list-style: none;
+    overflow-x: auto;
 
     &--loading {
       gap: 24px;
@@ -3597,7 +3598,7 @@ body .material-management-modal .upload-main-text {
 
   .oh-stage {
     flex: 1;
-    min-width: 0;
+    min-width: 200px;
     padding: 12px 14px;
     border: 1px solid var(--border-primary);
     border-radius: 10px;
@@ -3683,9 +3684,7 @@ body .material-management-modal .upload-main-text {
       margin: 0;
       font-size: 12.5px;
       color: var(--text-primary);
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+      overflow-wrap: anywhere;
     }
   }
 
