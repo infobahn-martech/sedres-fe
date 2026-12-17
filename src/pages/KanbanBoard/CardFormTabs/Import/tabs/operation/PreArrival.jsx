@@ -37,7 +37,8 @@ import {
   OperationEmailPreviewPanel,
   OperationFileUpload,
   OperationFormCard,
-  OperationSaveSection,
+  OperationSaveStatus,
+  useAutoSave,
   persistAdditionalTimeObjects,
   useApplyStageTimeObjectValues,
   validateAdditionalTimeObjects,
@@ -398,10 +399,10 @@ function PreArrival({
   canPreviewEmail = true,
   canSendReport = true,
   onSaveSuccess,
+  changeKey,
 }) {
   const saveCallTimeObjectAction = useArrivalReducer((s) => s.saveCallTimeObject);
   const deleteCallTimeObjectAction = useArrivalReducer((s) => s.deleteCallTimeObject);
-  const [isSavingPreArrival, setIsSavingPreArrival] = useState(false);
   const [isSendingReport, setIsSendingReport] = useState(false);
   const [isLoadingCoordinateTypes, setIsLoadingCoordinateTypes] = useState(false);
   const [isLoadingCoordinates, setIsLoadingCoordinates] = useState(false);
@@ -961,7 +962,6 @@ function PreArrival({
     );
 
     try {
-      setIsSavingPreArrival(true);
       await preArrivalService.savePreArrival(fd);
       try {
         await persistAdditionalTimeObjects({
@@ -986,16 +986,15 @@ function PreArrival({
           "warning"
         );
       }
-      notify("Pre Arrival saved successfully.", "success");
       onSaveSuccess?.();
       return true;
     } catch (error) {
       notify(error?.response?.data?.message || "Failed to save Pre Arrival.", "error");
       return false;
-    } finally {
-      setIsSavingPreArrival(false);
     }
   };
+
+  const saveStatus = useAutoSave(changeKey, () => (isViewOnly ? true : savePreArrivalData()));
 
   const handleCommitAdditionalTimeObject = async (row, index) => {
     if (!callId) return;
@@ -1165,6 +1164,7 @@ function PreArrival({
     <div className="cardform-left-full" style={{ "--card-color": cardColor }}>
       <div className="operation-content-header">
         <h3 className="operation-content-title">Pre-Arrival Information</h3>
+        <OperationSaveStatus isViewOnly={isViewOnly} status={saveStatus} />
       </div>
       <FormSection icon={GroupSettingsIcon} title="">
         <div className="operation-tab-layout">
@@ -1321,7 +1321,6 @@ function PreArrival({
               )}
             </div>
           </div>
-          <OperationSaveSection isViewOnly={isViewOnly} onSave={savePreArrivalData} isSaving={isSavingPreArrival} />
         </div>
       </FormSection>
     </div>
@@ -1351,6 +1350,7 @@ PreArrival.propTypes = {
   canPreviewEmail: PropTypes.bool,
   canSendReport: PropTypes.bool,
   onSaveSuccess: PropTypes.func,
+  changeKey: PropTypes.number,
 };
 
 export default PreArrival;

@@ -30,7 +30,8 @@ import {
   OperationEmailPreviewPanel,
   OperationFileUpload,
   OperationFormCard,
-  OperationSaveSection,
+  OperationSaveStatus,
+  useAutoSave,
   persistAdditionalTimeObjects,
   refreshAdditionalTimeObjectsByCall,
   useApplyStageTimeObjectValues,
@@ -62,6 +63,7 @@ function Departure({
   canPreviewEmail = true,
   canSendReport = true,
   onSaveSuccess,
+  changeKey,
 }) {
   const saveCallTimeObjectAction = useArrivalReducer((s) => s.saveCallTimeObject);
   const getTimeObjectsByCallAction = useArrivalReducer((s) => s.getTimeObjectsByCall);
@@ -357,7 +359,6 @@ function Departure({
       if (detail) {
         applyDepartureGetDetailToForm({ responseBody: detail, eventFields, handleChange });
       }
-      notify("Departure saved successfully.", "success");
       onSaveSuccess?.();
       return true;
     } catch (error) {
@@ -443,6 +444,8 @@ function Departure({
     handleChange("departureAdditionalTimeObjects")({ target: { value: next } });
   };
 
+  const saveStatus = useAutoSave(changeKey, () => (isViewOnly ? true : saveDepartureData()));
+
   const handleSaveAndSendReport = async (source = "send") => {
     if (departureAction) return;
     setDepartureAction(source);
@@ -471,6 +474,7 @@ function Departure({
     <div className="cardform-left-full" style={{ "--card-color": cardColor }}>
       <div className="operation-content-header">
         <h3 className="operation-content-title">Departure Information</h3>
+        <OperationSaveStatus isViewOnly={isViewOnly} status={saveStatus} />
       </div>
       <FormSection icon={GroupSettingsIcon} title="">
         <div className="operation-tab-layout">
@@ -580,7 +584,6 @@ function Departure({
               )}
             </div>
           </div>
-          <OperationSaveSection isViewOnly={isViewOnly} onSave={() => handleSaveAndSendReport("save")} isSaving={departureAction === "save"} />
         </div>
       </FormSection>
     </div>
@@ -607,6 +610,7 @@ Departure.propTypes = {
   canPreviewEmail: PropTypes.bool,
   canSendReport: PropTypes.bool,
   onSaveSuccess: PropTypes.func,
+  changeKey: PropTypes.number,
 };
 
 export default Departure;

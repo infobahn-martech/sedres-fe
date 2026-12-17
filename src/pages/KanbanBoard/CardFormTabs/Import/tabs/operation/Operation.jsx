@@ -141,7 +141,7 @@ const DEFAULT_OPERATION_TAB_DEFINITIONS = [
   { id: OPERATION_TABS.CHECK_LIST, label: "Check List" },
 ];
 
-// Sub-tabs with a tab-level Save button; Crew Immigration persists each action immediately.
+// Sub-tabs that save tab-level edits; Crew Immigration persists each action immediately.
 const UNSAVED_CHANGES_TRACKED_TABS = [
   OPERATION_TABS.PRE_ARRIVAL,
   OPERATION_TABS.ARRIVAL,
@@ -579,6 +579,8 @@ function Operation({ card, formValues, handleChange, ownerInitial, isDAModule = 
 
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [pendingTab, setPendingTab] = useState(null);
+  // Counts user edits; the legacy stage forms auto save when it moves.
+  const [editCount, setEditCount] = useState(0);
   const isUserGestureRef = useRef(false);
   const isTrackedTab = !isViewOnly && UNSAVED_CHANGES_TRACKED_TABS.includes(activeOperationTab);
 
@@ -596,7 +598,10 @@ function Operation({ card, formValues, handleChange, ownerInitial, isDAModule = 
   const activeReportsOwnDirtyState =
     activeOperationTab === OPERATION_TABS.CHECK_LIST || isTemplateStageTab(activeOperationTab);
   const markDirtyFromInput = useCallback(() => {
-    if (isTrackedTab && !activeReportsOwnDirtyState) setHasUnsavedChanges(true);
+    if (isTrackedTab && !activeReportsOwnDirtyState) {
+      setHasUnsavedChanges(true);
+      setEditCount((count) => count + 1);
+    }
   }, [isTrackedTab, activeReportsOwnDirtyState]);
 
   const handleChecklistDirtyChange = useCallback(
@@ -608,7 +613,10 @@ function Operation({ card, formValues, handleChange, ownerInitial, isDAModule = 
 
   const trackedHandleChange = useCallback(
     (name) => (event) => {
-      if (isUserGestureRef.current) setHasUnsavedChanges(true);
+      if (isUserGestureRef.current) {
+        setHasUnsavedChanges(true);
+        setEditCount((count) => count + 1);
+      }
       handleChange(name)(event);
     },
     [handleChange]
@@ -651,7 +659,6 @@ function Operation({ card, formValues, handleChange, ownerInitial, isDAModule = 
         canAddTimeObject={canAddTimeObject}
         canDeleteTimeObject={canDeleteTimeObject}
         onDirtyChange={handleStageDirtyChange}
-        onSaveSuccess={handleSaveSuccess}
       />
     );
   };
@@ -709,6 +716,7 @@ function Operation({ card, formValues, handleChange, ownerInitial, isDAModule = 
           className="operation-right"
           onClickCapture={markUserGesture}
           onKeyDownCapture={markUserGesture}
+          onDropCapture={markUserGesture}
           onChangeCapture={markDirtyFromInput}
           onInputCapture={markDirtyFromInput}
         >
@@ -775,6 +783,7 @@ function Operation({ card, formValues, handleChange, ownerInitial, isDAModule = 
               canPreviewEmail={canPreviewPreArrivalEmail}
               canSendReport={canSendPreArrivalReport}
               onSaveSuccess={handleSaveSuccess}
+              changeKey={editCount}
             />
           )}
           {activeOperationTab === OPERATION_TABS.ARRIVAL && legacyStagesEnabled && eventFieldsReady && !tabOpenFetching && (
@@ -800,6 +809,7 @@ function Operation({ card, formValues, handleChange, ownerInitial, isDAModule = 
               canPreviewEmail={canPreviewArrivalEmail}
               canSendReport={canSendArrivalReport}
               onSaveSuccess={handleSaveSuccess}
+              changeKey={editCount}
             />
           )}
           {activeOperationTab === OPERATION_TABS.DEPARTURE && legacyStagesEnabled && eventFieldsReady && !tabOpenFetching && (
@@ -823,6 +833,7 @@ function Operation({ card, formValues, handleChange, ownerInitial, isDAModule = 
               canPreviewEmail={canPreviewDepartureEmail}
               canSendReport={canSendDepartureReport}
               onSaveSuccess={handleSaveSuccess}
+              changeKey={editCount}
             />
           )}
           {activeOperationTab === OPERATION_TABS.CHECK_LIST && (

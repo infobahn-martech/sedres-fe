@@ -35,7 +35,6 @@ import {
   buildSendReportRequestBody,
   commitAdditionalTimeObject,
   extractUploadedAttachments,
-  mapAttachmentsForSave,
   mapCallTimeObjectsToAdditionalRows,
   FormField,
   FormInput,
@@ -44,8 +43,10 @@ import {
   FormTextarea,
   OperationEmailPreviewPanel,
   OperationFileUpload,
+  mapAttachmentsForSave,
   OperationFormCard,
-  OperationSaveSection,
+  OperationSaveStatus,
+  useAutoSave,
 } from "./components/OperationCommon";
 import { OPERATION_STAGE_IDS } from "./operationConstants";
 import { extractReportTemplateFields } from "./operationReportTemplate";
@@ -268,7 +269,6 @@ function TemplateStageForm({
   canAddTimeObject = true,
   canDeleteTimeObject = true,
   onDirtyChange,
-  onSaveSuccess,
 }) {
   // A SABER / Weather Forecast change re-requests get_call_detail with those values; its response
   // ({ detail, stage }) then drives this stage's fields, values and email template until the shared
@@ -329,8 +329,7 @@ function TemplateStageForm({
   // Only fields the user changed live here, so a background refresh never overwrites them.
   const [edits, setEdits] = useState({});
   const [newFiles, setNewFiles] = useState({});
-  const [errors, setErrors] = useState({});
-  const [submitting, setSubmitting] = useState(null); // "save" | "report" | null
+  const [submitting, setSubmitting] = useState(null); // "report" | null
   const submittingRef = useRef(false);
   // Changing the SABER select opens the sales order line items modal
   // (sales_order/get_so_items_by_call/{call_id}?so_type=Marine).
@@ -357,6 +356,9 @@ function TemplateStageForm({
     return mergeReportTemplate(defaults, extractReportTemplateFields(detailEmailTemplate));
   });
   const reportTouchedRef = useRef(false);
+  // Counts the user's composer edits so they auto save too.
+  const [reportEdits, setReportEdits] = useState(0);
+  const savedReportEditsRef = useRef(0);
   const [reportTemplateVersion, setReportTemplateVersion] = useState(0);
   // Arrival only: "arrival" | "daily". The arrival draft is kept aside while Daily is shown.
   const hasReportTypeSwitch = stageKey === "arrival";
@@ -384,14 +386,6 @@ function TemplateStageForm({
     onDirtyChange?.(isDirty);
   }, [isDirty, onDirtyChange]);
   useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
-
-  const clearError = (fieldId) =>
-    setErrors((prev) => {
-      if (!prev[fieldId]) return prev;
-      const next = { ...prev };
-      delete next[fieldId];
-      return next;
-    });
 
   // field_key → field for the email-template trigger fields present on this stage.
   const triggerFields = useMemo(() => {
@@ -583,7 +577,6 @@ function TemplateStageForm({
       });
     }
     setEdits((prev) => ({ ...prev, [fieldId]: value }));
-    clearError(fieldId);
     if (weatherForecastField && String(fieldId) === String(weatherForecastField.field_id)) {
       setRecheckedTimeObjectIds(new Set());
       if (isBadWeatherValue(value)) {
@@ -606,7 +599,6 @@ function TemplateStageForm({
       else delete next[fieldId];
       return next;
     });
-    clearError(fieldId);
   };
 
   // ---- Report composer prefill (existing report template endpoints) ----
@@ -780,8 +772,10 @@ function TemplateStageForm({
     }
   };
 
-  const handleReportDraftChange = (name, value) => {
+  const handleReportDraftChange = (name, value, source) => {
     reportTouchedRef.current = true;
+    // "api" is Quill normalising a loaded template, not a user edit.
+    if (source !== "api") setReportEdits((count) => count + 1);
     setReportDraft((prev) => ({ ...prev, [name]: value }));
   };
 
@@ -872,29 +866,29 @@ function TemplateStageForm({
     return nextErrors;
   };
 
-  const submit = async ({ withReport }) => {
-    if (submittingRef.current || isViewOnly) return;
+  // Auto save: stage fields, files and the composer's report draft (save_stage requires it).
+  // Emails are sent only by the preview's Send button (sendReport).
+  const saveStage = async () => {
     const resolvedCallId = String(callId ?? "").trim();
+    const hasChanges =
+      Object.keys(edits).length > 0 ||
+      Object.keys(newFiles).length > 0 ||
+      reportEdits !== savedReportEditsRef.current;
+    if (isViewOnly || !hasChanges) return true;
     if (!resolvedCallId) {
       notify("Call ID is required to save this stage.", "error");
-      return;
+      return false;
     }
     if (stage?.tabId === undefined || stage?.tabId === null || String(stage.tabId).trim() === "") {
       notify("This stage has no template tab id, so it can't be saved.", "error");
-      return;
+      return false;
     }
-
-    const nextErrors = validate();
-    setErrors(nextErrors);
-    const missingLabels = visibleFields.filter((field) => nextErrors[field.field_id]).map((field) => field.field_label);
-    if (missingLabels.length) {
-      notify(`Please fill the required fields: ${missingLabels.join(", ")}.`, "error");
-      return;
-    }
-    if (withReport && !String(reportDraft.to || "").trim()) {
-      notify("Add a recipient in the email preview before sending the report.", "error");
-      return;
-    }
+    if (Object.keys(validate()).length) return false;
+    const sentEdits = edits;
+    const sentFiles = newFiles;
+    // Keeps anything changed while this save was in flight.
+    const dropSent = (current, sent) =>
+      Object.fromEntries(Object.entries(current).filter(([key, value]) => sent[key] !== value));
 
     const fieldsPayload = {};
     // Additional time objects aren't template fields: edited ones are saved through
@@ -932,9 +926,6 @@ function TemplateStageForm({
       const uploadKey = String(field.upload_key ?? "").trim() || `field_${fieldId}`;
       formData.append(uploadKey, file);
     });
-    // The composer's report goes with every save_stage call (Save and Send) once it has a recipient,
-    // e.g. report = {"from_email":"info@x.com","to_email":"agent@x.com","cc_emails":"ops@x.com",
-    //               "subject":"Departure - MV ALNEHEM","body":"<p>...</p>"}.
     const report = {
       from_email: String(reportDraft.from || "").trim(),
       to_email: String(reportDraft.to || "").trim(),
@@ -948,8 +939,6 @@ function TemplateStageForm({
       formData.append("report", JSON.stringify(report));
     }
 
-    submittingRef.current = true;
-    setSubmitting(withReport ? "report" : "save");
     try {
       const response = await callFileService.saveStage(formData);
       const body = response?.data;
@@ -964,26 +953,25 @@ function TemplateStageForm({
           saveCallTimeObject: saveCallTimeObjectAction,
         });
       }
-      if (!aliveRef.current) return;
       // Rebind saved values / attachment URLs from a fresh call detail before clearing edits.
       await refetchCallDetail?.();
-      if (!aliveRef.current) return;
-      setEdits({});
-      setNewFiles({});
-      setErrors({});
+      setEdits((current) => dropSent(current, sentEdits));
+      setNewFiles((current) => dropSent(current, sentFiles));
+      savedReportEditsRef.current = reportEdits;
       setReportTemplateVersion((version) => version + 1);
-      notify(withReport ? "Saved and report sent." : "Saved successfully.", "success");
-      onSaveSuccess?.();
+      return true;
     } catch (error) {
-      // Entered values and selected files stay in place so the user can retry.
-      if (aliveRef.current) {
-        notify(getApiErrorMessage(error, withReport ? "Failed to save and send the report." : "Failed to save."), "error");
-      }
-    } finally {
-      submittingRef.current = false;
-      if (aliveRef.current) setSubmitting(null);
+      // Entered values and selected files stay in place; the next change retries.
+      notify(getApiErrorMessage(error, "Failed to save."), "error");
+      return false;
     }
   };
+
+  // A new object whenever any of the three changes.
+  const changeKey = useMemo(() => ({ edits, newFiles, reportEdits }), [edits, newFiles, reportEdits]);
+  const saveStatus = useAutoSave(changeKey, saveStage);
+  const errors = isDirty ? validate() : {};
+  const missingRequired = Object.values(errors);
 
   // Email preview "Send": posts the composer to arrival/send_report (no stage save).
   const sendReport = async () => {
@@ -1254,6 +1242,11 @@ function TemplateStageForm({
     <div className="cardform-left-full" style={{ "--card-color": cardColor }}>
       <div className="operation-content-header">
         <h3 className="operation-content-title">{stage?.label} Information</h3>
+        <OperationSaveStatus
+          isViewOnly={isViewOnly}
+          status={saveStatus}
+          message={missingRequired.length ? `Not saved yet. ${missingRequired.join(" ")}` : ""}
+        />
       </div>
       <FormSection icon={GroupSettingsIcon} title="">
         <div className="operation-tab-layout">
@@ -1353,11 +1346,6 @@ function TemplateStageForm({
               )}
             </div>
           </div>
-          <OperationSaveSection
-            isViewOnly={isViewOnly}
-            onSave={() => submit({ withReport: false })}
-            isSaving={submitting === "save"}
-          />
         </div>
       </FormSection>
       {lineItemsCallId && <DefaultLineItemsModal callId={lineItemsCallId} soType="Marine" onDone={handleLineItemsDone} readOnly />}
@@ -1384,7 +1372,6 @@ TemplateStageForm.propTypes = {
   canAddTimeObject: PropTypes.bool,
   canDeleteTimeObject: PropTypes.bool,
   onDirtyChange: PropTypes.func,
-  onSaveSuccess: PropTypes.func,
 };
 
 export default TemplateStageForm;
