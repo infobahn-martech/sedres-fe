@@ -24,7 +24,8 @@ import {
   OperationEmailPreviewPanel,
   OperationFileUpload,
   OperationFormCard,
-  OperationSaveSection,
+  OperationSaveStatus,
+  useAutoSave,
   persistAdditionalTimeObjects,
   useApplyStageTimeObjectValues,
   validateAdditionalTimeObjects,
@@ -71,6 +72,7 @@ function Arrival({
   canPreviewEmail = true,
   canSendReport = true,
   onSaveSuccess,
+  changeKey,
 }) {
   const resolveFormId = (...values) => {
     for (const value of values) {
@@ -173,7 +175,6 @@ function Arrival({
   const sendArrivalReportAction = useArrivalReducer((s) => s.sendArrivalReport);
   const saveCallTimeObjectAction = useArrivalReducer((s) => s.saveCallTimeObject);
   const deleteCallTimeObjectAction = useArrivalReducer((s) => s.deleteCallTimeObject);
-  const isSavingArrival = useArrivalReducer((s) => s.isSavingArrival);
   const isSendingArrivalReport = useArrivalReducer((s) => s.isSendingArrivalReport);
   const emailPreviewFromDetailRef = useRef(false);
 
@@ -212,11 +213,11 @@ function Arrival({
   const showInwardClearanceTimestamp = formValues?.inwardClearanceStatus === "Received";
   const showMwpCancellationLetterUpload = String(exportApprovalStatus ?? "") === "1";
 
-  const validateArrivalBeforeSave = () => {
+  // Returns why Arrival can't be saved yet, or "" when it can.
+  const getArrivalSaveError = () => {
     const resolvedCallId = resolveFormId(callId, formValues?.call_id, formValues?.callId);
     if (!resolvedCallId) {
-      notify("Call ID is required to save Arrival.", "error");
-      return false;
+      return "Call ID is required to save Arrival.";
     }
 
     for (const field of combinedArrivalTimeFields) {
@@ -226,16 +227,14 @@ function Arrival({
       const dateValue = String(formValues?.[`${keyPrefix}Date`] || "").trim();
       const timeValue = String(formValues?.[`${keyPrefix}Time`] || "").trim();
       if (!dateValue || !timeValue) {
-        notify(`${field.event_name || "Required date/time field"} is required.`, "error");
-        return false;
+        return `${field.event_name || "Required date/time field"} is required.`;
       }
     }
 
     if (showCustomInspectionRemarks) {
       const remarks = String(formValues?.customsRemarks || "").trim();
       if (!remarks) {
-        notify("Custom Inspection Remarks is required when status is On Hold or Failed.", "error");
-        return false;
+        return "Custom Inspection Remarks is required when status is On Hold or Failed.";
       }
     }
 
@@ -243,21 +242,16 @@ function Arrival({
       const date = String(formValues?.inwardClearanceReceivedDate || "").trim();
       const time = String(formValues?.inwardClearanceReceivedTime || "").trim();
       if (!date || !time) {
-        notify(
-          "Inward Clearance Received is required when Inward Clearance is Received.",
-          "error"
-        );
-        return false;
+        return "Inward Clearance Received is required when Inward Clearance is Received.";
       }
     }
 
     const additionalValidation = validateAdditionalTimeObjects(formValues.arrivalAdditionalTimeObjects);
     if (!additionalValidation.valid) {
-      notify(additionalValidation.message, "error");
-      return false;
+      return additionalValidation.message;
     }
 
-    return true;
+    return "";
   };
 
   const handleReportDraftChange = (field, value) => {
@@ -400,7 +394,7 @@ function Arrival({
   };
 
   const saveArrivalData = async () => {
-    if (!validateArrivalBeforeSave()) return false;
+    if (getArrivalSaveError()) return false;
 
     const resolvedCallId = resolveFormId(callId, formValues?.call_id, formValues?.callId);
     const editableArrivalTimeFields = combinedArrivalTimeFields.filter((field) =>
@@ -462,7 +456,6 @@ function Arrival({
           handleChange,
         });
       }
-      notify("Arrival saved successfully.", "success");
       onSaveSuccess?.();
       return true;
     } catch (error) {
@@ -533,9 +526,8 @@ function Arrival({
     }
   };
 
-  const handleSaveOnly = async () => {
-    await saveArrivalData();
-  };
+  const saveStatus = useAutoSave(changeKey, () => (isViewOnly ? true : saveArrivalData()));
+  const arrivalSaveError = saveStatus === "error" ? getArrivalSaveError() : "";
 
   const handleCommitAdditionalTimeObject = async (row, index) => {
     const resolvedCallId = resolveFormId(callId, formValues?.call_id, formValues?.callId);
@@ -608,6 +600,7 @@ function Arrival({
     <div className="cardform-left-full" style={{ "--card-color": cardColor }}>
       <div className="operation-content-header">
         <h3 className="operation-content-title">Arrival Information</h3>
+        <OperationSaveStatus isViewOnly={isViewOnly} status={saveStatus} message={arrivalSaveError} />
       </div>
       <FormSection icon={GroupSettingsIcon} title="">
         <div className="operation-tab-layout">
@@ -766,7 +759,6 @@ function Arrival({
               )}
             </div>
           </div>
-          <OperationSaveSection isViewOnly={isViewOnly} onSave={handleSaveOnly} isSaving={isSavingArrival} />
         </div>
       </FormSection>
     </div>
@@ -794,6 +786,7 @@ Arrival.propTypes = {
   canPreviewEmail: PropTypes.bool,
   canSendReport: PropTypes.bool,
   onSaveSuccess: PropTypes.func,
+  changeKey: PropTypes.number,
 };
 
 export default Arrival;

@@ -7,7 +7,7 @@ import { parseApiDateTimeParts } from "../preArrivalDetailApply";
 import DateTimePickerField from "@/pages/KanbanBoard/CardFormTabs/shared/components/DateTimePickerField";
 import { isEventFieldRequired } from "../operationConstants";
 import SearchableSelect, { deriveSearchPlaceholder } from "@/components/form/SearchableSelect";
-import { FiEye, } from "react-icons/fi";
+import { FiCheckCircle, FiEye } from "react-icons/fi";
 import callFileService from "@/services/callFileService";
 import { notify } from "@/components/Toaster";
 
@@ -1260,7 +1260,7 @@ export const OperationEmailPreviewPanel = ({
             <ReactQuill
               theme="snow"
               value={ensureHtmlForQuill(message)}
-              onChange={(html) => onChange?.("message", html ?? "")}
+              onChange={(html, _delta, source) => onChange?.("message", html ?? "", source)}
               modules={OPERATION_EMAIL_MESSAGE_QUILL_MODULES}
               formats={OPERATION_EMAIL_MESSAGE_QUILL_FORMATS}
               placeholder="Type email content here..."
@@ -1359,21 +1359,72 @@ OperationFileUpload.propTypes = {
   prompt: PropTypes.string,
 };
 
-export const OperationSaveSection = ({ isViewOnly = false, onSave, isSaving = false, className = "" }) => {
-  if (isViewOnly) return null;
+const AUTO_SAVE_DELAY_MS = 1500;
+const AUTO_SAVE_LABELS = { saving: "Saving...", saved: "All changes saved", error: "Auto save failed" };
+
+/**
+ * Debounced auto save: runs `save` once `changeKey` stops changing (the mount value is ignored),
+ * never overlaps two saves, and flushes a pending one on unmount. `save` resolves false when
+ * nothing could be saved. Returns "" | "saving" | "saved" | "error".
+ */
+export const useAutoSave = (changeKey, save) => {
+  const [status, setStatus] = useState("");
+  const [retry, setRetry] = useState(0);
+  const saveRef = useRef(save);
+  saveRef.current = save;
+  const initialKeyRef = useRef(changeKey);
+  const pendingRef = useRef(false);
+  const runningRef = useRef(false);
+  const queuedRef = useRef(false);
+
+  useEffect(() => {
+    if (changeKey === initialKeyRef.current) return undefined;
+    pendingRef.current = true;
+    const timer = setTimeout(async () => {
+      if (runningRef.current) {
+        queuedRef.current = true;
+        return;
+      }
+      pendingRef.current = false;
+      runningRef.current = true;
+      setStatus("saving");
+      try {
+        setStatus((await saveRef.current()) === false ? "error" : "saved");
+      } finally {
+        runningRef.current = false;
+        if (queuedRef.current) {
+          queuedRef.current = false;
+          setRetry((count) => count + 1);
+        }
+      }
+    }, AUTO_SAVE_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [changeKey, retry]);
+
+  useEffect(
+    () => () => {
+      if (pendingRef.current) saveRef.current();
+    },
+    []
+  );
+
+  return status;
+};
+
+export const OperationSaveStatus = ({ isViewOnly = false, status = "", message = "" }) => {
+  const text = message || AUTO_SAVE_LABELS[status];
+  if (isViewOnly || !text) return null;
 
   return (
-    <div className={`operation-sticky-actions ${className}`.trim()}>
-      <button type="button" className="form-save-button operation-save-button" onClick={onSave} disabled={isSaving}>
-        {isSaving ? "Saving..." : "Save"}
-      </button>
-    </div>
+    <span className={`small ms-auto text-end ${message || status === "error" ? "text-danger" : status === "saved" ? "text-success" : "text-muted"}`} role="status">
+      {!message && status === "saved" && <FiCheckCircle className="me-1" aria-hidden="true" />}
+      {text}
+    </span>
   );
 };
 
-OperationSaveSection.propTypes = {
+OperationSaveStatus.propTypes = {
   isViewOnly: PropTypes.bool,
-  onSave: PropTypes.func.isRequired,
-  isSaving: PropTypes.bool,
-  className: PropTypes.string,
+  status: PropTypes.string,
+  message: PropTypes.string,
 };
