@@ -364,6 +364,8 @@ const NewCustomFieldModal = ({ show, onClose, onSave, editingField }) => {
               placeholder="e.g. Agent Reference No"
               value={name}
               onChange={(e) => {
+                // Placeholder follows the field name until it is edited to something else.
+                if (placeholder === name) setPlaceholder(e.target.value);
                 setName(e.target.value);
                 clearError('name');
               }}
@@ -415,7 +417,7 @@ const NewCustomFieldModal = ({ show, onClose, onSave, editingField }) => {
               id="cf-placeholder"
               type="text"
               className="cf-input"
-              placeholder="e.g. AGT-2026-001"
+              placeholder="e.g. Agent Reference No"
               value={placeholder}
               onChange={(e) => setPlaceholder(e.target.value)}
             />
