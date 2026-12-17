@@ -13,7 +13,6 @@ const ACTION_MENU_GAP = 4;
 const ACTION_MENU_MIN_HEIGHT = 110;
 const ACTION_MENU_PORTAL_Z = 10700;
 const PER_PAGE = 10;
-const DEFAULT_ROW_COLOR = '#ffffff';
 
 const isFlagTrue = (v) => v === true || v === 1 || v === '1';
 
@@ -28,8 +27,7 @@ function computeActionMenuPlacement(rect) {
   };
 }
 
-const scopeLabel = (field) =>
-  [field.call_type, field.port, field.billing_entity].filter(Boolean).join(' Â· ') || 'All';
+const boardNames = (field) => (field.boards ?? []).map((b) => b.board_name).filter(Boolean).join(', ');
 
 const CustomFieldsModal = ({ show, onClose }) => {
   const customFields = useCustomFieldReducer((s) => s.customFields);
@@ -157,7 +155,7 @@ const CustomFieldsModal = ({ show, onClose }) => {
     if (!deleteTarget) return '';
     const count = Number(deleteTarget.template_count ?? 0);
     const usage = count > 0 ? ` It is used in ${count} template${count === 1 ? '' : 's'}.` : '';
-    return `Delete custom field â€œ${deleteTarget.field_label}â€?${usage} This cannot be undone.`;
+    return `Delete custom field “${deleteTarget.field_label}”?${usage} This cannot be undone.`;
   })();
 
   const isInitialLoad = isLoadingCustomFields && customFields == null;
@@ -218,20 +216,14 @@ const CustomFieldsModal = ({ show, onClose }) => {
               <table className="blockers-table">
                 <thead>
                   <tr>
-                    <th style={{ width: '80px' }}>
-                      <div className="blockers-th-content"><span>Color</span></div>
-                    </th>
                     <th>
                       <div className="blockers-th-content"><span>Field name</span></div>
                     </th>
                     <th>
-                      <div className="blockers-th-content"><span>Type</span></div>
+                      <div className="blockers-th-content"><span>Field type</span></div>
                     </th>
                     <th>
-                      <div className="blockers-th-content"><span>Scope</span></div>
-                    </th>
-                    <th style={{ width: '120px' }}>
-                      <div className="blockers-th-content"><span>Templates</span></div>
+                      <div className="blockers-th-content"><span>Assigned boards</span></div>
                     </th>
                     <th style={{ width: '40px' }}>
                       <span>Action</span>
@@ -241,13 +233,13 @@ const CustomFieldsModal = ({ show, onClose }) => {
                 <tbody>
                   {isInitialLoad ? (
                     <tr>
-                      <td colSpan="6" style={{ textAlign: 'center', padding: '40px', color: '#999' }}>
+                      <td colSpan="4" style={{ textAlign: 'center', padding: '40px', color: '#999' }}>
                         Loading custom fields...
                       </td>
                     </tr>
                   ) : pageFields.length === 0 ? (
                     <tr>
-                      <td colSpan="6" style={{ textAlign: 'center', padding: '40px', color: '#999' }}>
+                      <td colSpan="4" style={{ textAlign: 'center', padding: '40px', color: '#999' }}>
                         No custom fields found
                       </td>
                     </tr>
@@ -256,14 +248,7 @@ const CustomFieldsModal = ({ show, onClose }) => {
                       const isLocked = isFlagTrue(field.is_locked);
                       return (
                         <tr key={field.custom_field_id}>
-                          <td>
-                            <div
-                              className="tags-modal-tag-color-swatch"
-                              style={{ backgroundColor: field.color_code || DEFAULT_ROW_COLOR }}
-                              aria-hidden
-                            />
-                          </td>
-                          <td>
+                          <td className="text-start">
                             <span className="blockers-label-text">{field.field_label}</span>
                             {field.description && (
                               <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
@@ -275,16 +260,12 @@ const CustomFieldsModal = ({ show, onClose }) => {
                             <span className="blockers-board-badge">{field.type_label ?? field.type_key}</span>
                           </td>
                           <td>
-                            <span className="blockers-label-text">{scopeLabel(field)}</span>
-                          </td>
-                          <td>
-                            <span className="blockers-label-text">{Number(field.template_count ?? 0)}</span>
+                            <span className="blockers-label-text">{boardNames(field) || '-'}</span>
                           </td>
                           <td>
                             {isLocked ? (
                               <span
                                 className="blockers-kebab-btn"
-                                title="System field â€” can't be edited or deleted"
                                 aria-label="Locked"
                                 style={{ cursor: 'default', opacity: 0.6 }}
                               >

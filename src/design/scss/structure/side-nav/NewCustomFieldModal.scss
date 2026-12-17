@@ -64,10 +64,25 @@
       grid-template-columns: repeat(3, minmax(0, 1fr));
     }
 
+    // Two equal columns plus the colour swatch; Boards runs under the swatch.
+    &--fields {
+      grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+      align-items: start;
+
+      .cf-field--boards {
+        grid-column: 2 / -1;
+      }
+    }
+
     @media (max-width: 640px) {
       &--2,
-      &--3 {
+      &--3,
+      &--fields {
         grid-template-columns: 1fr;
+      }
+
+      &--fields .cf-field--boards {
+        grid-column: auto;
       }
     }
   }
