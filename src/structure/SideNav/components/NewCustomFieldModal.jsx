@@ -7,13 +7,7 @@ import SearchableSelect from '../../../components/form/SearchableSelect';
 import SedresColorPicker from '../../../components/SedresColorPicker/SedresColorPicker';
 import { normalizeHexColor } from '../../../components/SedresColorPicker/sedresColorPickerConstants';
 import useFormTemplateReducer from '../../../store/FormTemplateReducer';
-import usePortReducer from '../../../store/PortReducer';
-import useBillingEntityReducer from '../../../store/BillingEntityReducer';
-import {
-  mapBillingEntitiesToOptions,
-  mapCallTypesToOptions,
-  mapPortsToOptions,
-} from '../../../shared/helpers/callFileFormOptions';
+import useKanbanManagementReducer from '../../../store/KanbanManagementReducer';
 import '../../../design/scss/new-blocker-modal.scss';
 import '../../../design/scss/structure/side-nav/BlockersListModal.scss';
 import '../../../design/scss/structure/side-nav/NewCustomFieldModal.scss';
@@ -82,30 +76,22 @@ const NewCustomFieldModal = ({ show, onClose, onSave, editingField }) => {
   const masterLookups = useFormTemplateReducer((s) => s.masterLookups);
   const isLoadingMasterLookups = useFormTemplateReducer((s) => s.isLoadingMasterLookups);
   const getMasterLookups = useFormTemplateReducer((s) => s.getMasterLookups);
-  const callTypes = useFormTemplateReducer((s) => s.callTypes);
-  const isLoadingCallTypes = useFormTemplateReducer((s) => s.isLoadingCallTypes);
-  const getCallTypes = useFormTemplateReducer((s) => s.getCallTypes);
-  const ports = usePortReducer((s) => s.ports);
-  const isLoadingPorts = usePortReducer((s) => s.isLoading);
-  const getPorts = usePortReducer((s) => s.getPorts);
-  const billingEntities = useBillingEntityReducer((s) => s.billingEntities);
-  const isLoadingBillingEntities = useBillingEntityReducer((s) => s.isLoading);
-  const getBillingEntities = useBillingEntityReducer((s) => s.getBillingEntities);
+
+  const workspaces = useKanbanManagementReducer((s) => s.workspaceBoardOptions);
+  const isLoadingWorkspaces = useKanbanManagementReducer((s) => s.workspaceBoardsLoading);
+  const getWorkspaces = useKanbanManagementReducer((s) => s.fetchWorkspaceBoardPickerOptions);
 
   const [name, setName] = useState('');
   const [typeId, setTypeId] = useState('');
-  const [description, setDescription] = useState('');
-  const [placeholder, setPlaceholder] = useState('');
   const [optionSource, setOptionSource] = useState(OPTION_SOURCE_STATIC);
   const [options, setOptions] = useState([EMPTY_OPTION]);
   const [defaultValues, setDefaultValues] = useState([]);
   const [masterKey, setMasterKey] = useState('');
-  const [callTypeId, setCallTypeId] = useState('');
-  const [portId, setPortId] = useState('');
-  const [billingEntityId, setBillingEntityId] = useState('');
+  const [workspaceId, setWorkspaceId] = useState('');
+  const [boardIds, setBoardIds] = useState([]);
   const [selectedColor, setSelectedColor] = useState(DEFAULT_COLOR);
   const [isColorPickerOpen, setIsColorPickerOpen] = useState(false);
-  const [colorPickerPlacement, setColorPickerPlacement] = useState({ top: 0, left: 0 });
+  const [colorPickerPlacement, setColorPickerPlacement] = useState({ top: 0, right: 0 });
   const [errors, setErrors] = useState({});
   const [saveSubmitting, setSaveSubmitting] = useState(false);
 
@@ -139,18 +125,16 @@ const NewCustomFieldModal = ({ show, onClose, onSave, editingField }) => {
     if (show && fieldTypes == null && !isLoadingFieldTypes) getFieldTypes();
   }, [show, fieldTypes, isLoadingFieldTypes, getFieldTypes]);
 
-  const callTypeOptions = useMemo(() => mapCallTypesToOptions(callTypes), [callTypes]);
-  const portOptions = useMemo(() => mapPortsToOptions(Array.isArray(ports) ? ports : []), [ports]);
-  const billingEntityOptions = useMemo(() => mapBillingEntitiesToOptions(billingEntities), [billingEntities]);
 
-  // Optional scope lists — fetched once per session, same params as the template builder.
+  const workspaceOptions = (workspaces ?? []).map((w) => ({ value: String(w.workspace_id), label: w.workspace_name }));
+  const boardOptions = (workspaces?.find((w) => String(w.workspace_id) === workspaceId)?.boards ?? []).map((b) => ({
+    value: String(b.board_id),
+    label: b.board_name,
+  }));
+
   useEffect(() => {
-    if (!show) return;
-    if (callTypes == null && !isLoadingCallTypes) getCallTypes();
-    if (ports == null) getPorts({ params: { limit: 1000 } });
-    if (billingEntities == null) getBillingEntities({ params: { page: 1, limit: 1000 } });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [show]);
+    if (show) getWorkspaces();
+  }, [show, getWorkspaces]);
 
   useEffect(() => {
     if (show && isMaster && masterLookups == null && !isLoadingMasterLookups) getMasterLookups();
@@ -159,15 +143,12 @@ const NewCustomFieldModal = ({ show, onClose, onSave, editingField }) => {
   const resetDefaults = useCallback(() => {
     setName('');
     setTypeId('');
-    setDescription('');
-    setPlaceholder('');
     setOptionSource(OPTION_SOURCE_STATIC);
     setOptions([EMPTY_OPTION]);
     setDefaultValues([]);
     setMasterKey('');
-    setCallTypeId('');
-    setPortId('');
-    setBillingEntityId('');
+    setWorkspaceId('');
+    setBoardIds([]);
     setSelectedColor(DEFAULT_COLOR);
     setIsColorPickerOpen(false);
     setErrors({});
@@ -179,8 +160,6 @@ const NewCustomFieldModal = ({ show, onClose, onSave, editingField }) => {
     if (!show || !isEditMode) return;
     setName(editingField.field_label ?? '');
     setTypeId(toIdString(editingField.field_type_id));
-    setDescription(editingField.description ?? '');
-    setPlaceholder(editingField.placeholder ?? '');
     setOptionSource(editingField.option_source === OPTION_SOURCE_MASTER ? OPTION_SOURCE_MASTER : OPTION_SOURCE_STATIC);
     const savedOptions = [...(editingField.options ?? [])]
       .sort((a, b) => (a.display_order ?? 0) - (b.display_order ?? 0))
@@ -188,9 +167,8 @@ const NewCustomFieldModal = ({ show, onClose, onSave, editingField }) => {
     setOptions(savedOptions.length ? savedOptions : [EMPTY_OPTION]);
     setDefaultValues(parseDefaultValues(editingField.default_value));
     setMasterKey(editingField.master_key ?? '');
-    setCallTypeId(toIdString(editingField.call_type_id));
-    setPortId(toIdString(editingField.port_id));
-    setBillingEntityId(toIdString(editingField.billing_entity_id));
+    setWorkspaceId(toIdString(editingField.workspace_id));
+    setBoardIds((editingField.board_ids ?? editingField.boards?.map((b) => b.board_id) ?? []).map(String));
     setSelectedColor(normalizeHexColor(editingField.color_code || DEFAULT_COLOR));
   }, [show, isEditMode, editingField, resetDefaults]);
 
@@ -199,7 +177,7 @@ const NewCustomFieldModal = ({ show, onClose, onSave, editingField }) => {
   const openColorPicker = () => {
     if (colorTriggerRef.current) {
       const r = colorTriggerRef.current.getBoundingClientRect();
-      setColorPickerPlacement({ top: r.bottom + 8, left: r.left });
+      setColorPickerPlacement({ top: r.bottom + 8, right: window.innerWidth - r.right });
     }
     setIsColorPickerOpen(true);
   };
@@ -252,18 +230,12 @@ const NewCustomFieldModal = ({ show, onClose, onSave, editingField }) => {
   const filledOptions = options.filter((o) => o.label.trim());
 
   const buildPayload = () => {
-    // On update, cleared optional fields are sent as null so the saved value is removed;
-    // on create they're simply omitted.
-    const optional = (value) => (value ? value : isEditMode ? null : undefined);
     const payload = {
       field_label: name.trim(),
       field_type_id: Number(typeId),
       color_code: normalizeHexColor(selectedColor),
-      description: optional(description.trim()),
-      placeholder: optional(placeholder.trim()),
-      call_type_id: optional(callTypeId ? Number(callTypeId) : null),
-      port_id: optional(portId ? Number(portId) : null),
-      billing_entity_id: optional(billingEntityId ? Number(billingEntityId) : null),
+      workspace_id: Number(workspaceId),
+      board_ids: boardIds.map(Number),
     };
     if (isEditMode) payload.custom_field_id = Number(editingId);
     if (isMaster) {
@@ -279,7 +251,8 @@ const NewCustomFieldModal = ({ show, onClose, onSave, editingField }) => {
       const validValues = new Set(payload.options.map((o) => o.option_value));
       const defaults = defaultValues.filter((v) => validValues.has(v));
       const defaultValue = isMultiDefault ? (defaults.length ? JSON.stringify(defaults) : '') : defaults[0] ?? '';
-      payload.default_value = optional(defaultValue);
+      // null removes a saved default; with nothing saved or chosen the key is omitted.
+      payload.default_value = defaultValue || (editingField?.default_value ? null : undefined);
     }
     return Object.fromEntries(Object.entries(payload).filter(([, v]) => v !== undefined));
   };
@@ -288,6 +261,8 @@ const NewCustomFieldModal = ({ show, onClose, onSave, editingField }) => {
     const next = {
       name: !name.trim(),
       type: !typeId,
+      workspace: !workspaceId,
+      boards: boardIds.length === 0,
       options: isStaticOptions && filledOptions.length === 0,
       masterKey: isMaster && !masterKey,
     };
@@ -323,12 +298,6 @@ const NewCustomFieldModal = ({ show, onClose, onSave, editingField }) => {
   const optionChoices = filledOptions.map((o) => ({ value: optionValueOf(o), label: o.label.trim() }));
   const defaultValueOptions = isMultiDefault ? optionChoices : [{ value: '', label: 'None' }, ...optionChoices];
 
-  const scopeSelects = [
-    { id: 'cf-call-type', label: 'Call type', value: callTypeId, onChange: setCallTypeId, options: callTypeOptions, loading: isLoadingCallTypes },
-    { id: 'cf-port', label: 'Port', value: portId, onChange: setPortId, options: portOptions, loading: isLoadingPorts },
-    { id: 'cf-billing-entity', label: 'Billing entity', value: billingEntityId, onChange: setBillingEntityId, options: billingEntityOptions, loading: isLoadingBillingEntities },
-  ];
-
   return (
     <Modal
       show={show}
@@ -352,7 +321,7 @@ const NewCustomFieldModal = ({ show, onClose, onSave, editingField }) => {
         </button>
       </Modal.Header>
       <Modal.Body className="new-blocker-modal-body cf-body">
-        <div className="cf-grid cf-grid--name">
+        <div className="cf-grid cf-grid--fields">
           <div className="cf-field">
             <label className="cf-label" htmlFor="cf-name">
               Field name <span className="cf-required">*</span>
@@ -364,30 +333,12 @@ const NewCustomFieldModal = ({ show, onClose, onSave, editingField }) => {
               placeholder="e.g. Agent Reference No"
               value={name}
               onChange={(e) => {
-                // Placeholder follows the field name until it is edited to something else.
-                if (placeholder === name) setPlaceholder(e.target.value);
                 setName(e.target.value);
                 clearError('name');
               }}
             />
             {errors.name && <span className="cf-error">Field name is required</span>}
           </div>
-          <div className="cf-field cf-field--color">
-            <span className="cf-label">Color</span>
-            <button
-              ref={colorTriggerRef}
-              type="button"
-              className="cf-color-swatch"
-              style={{ backgroundColor: previewHex }}
-              onClick={() => (isColorPickerOpen ? closeColorPicker() : openColorPicker())}
-              aria-haspopup="dialog"
-              aria-expanded={isColorPickerOpen}
-              aria-label="Open color picker"
-            />
-          </div>
-        </div>
-
-        <div className="cf-grid cf-grid--2">
           <div className="cf-field">
             <span className="cf-label">
               Type <span className="cf-required">*</span>
@@ -411,45 +362,60 @@ const NewCustomFieldModal = ({ show, onClose, onSave, editingField }) => {
             />
             {errors.type && <span className="cf-error">Type is required</span>}
           </div>
-          <div className="cf-field">
-            <label className="cf-label" htmlFor="cf-placeholder">Placeholder</label>
-            <input
-              id="cf-placeholder"
-              type="text"
-              className="cf-input"
-              placeholder="e.g. Agent Reference No"
-              value={placeholder}
-              onChange={(e) => setPlaceholder(e.target.value)}
+          <div className="cf-field cf-field--color">
+            <span className="cf-label">Color</span>
+            <button
+              ref={colorTriggerRef}
+              type="button"
+              className="cf-color-swatch"
+              style={{ backgroundColor: previewHex }}
+              onClick={() => (isColorPickerOpen ? closeColorPicker() : openColorPicker())}
+              aria-haspopup="dialog"
+              aria-expanded={isColorPickerOpen}
+              aria-label="Open color picker"
             />
           </div>
           <div className="cf-field">
-            <label className="cf-label" htmlFor="cf-description">Description</label>
-            <input
-              id="cf-description"
-              type="text"
-              className="cf-input"
-              placeholder="Short help text shown with the field"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
+            <span className="cf-label">
+              Workspace <span className="cf-required">*</span>
+            </span>
+            <SearchableSelect
+              {...SELECT_PROPS}
+              value={workspaceId}
+              options={workspaceOptions}
+              placeholder={isLoadingWorkspaces ? 'Loading...' : 'Select workspace'}
+              disabled={isLoadingWorkspaces}
+              hasError={Boolean(errors.workspace)}
+              onChange={(e) => {
+                const next = String(e.target.value ?? '');
+                if (next !== workspaceId) {
+                  setWorkspaceId(next);
+                  setBoardIds([]);
+                }
+                clearError('workspace');
+              }}
             />
+            {errors.workspace && <span className="cf-error">Workspace is required</span>}
           </div>
-
-          {scopeSelects.map((scope) => {
-            const isLoading = scope.loading && scope.options.length === 0;
-            return (
-              <div key={scope.id} className="cf-field">
-                <span className="cf-label">{scope.label}</span>
-                <SearchableSelect
-                  {...SELECT_PROPS}
-                  value={scope.value}
-                  options={scope.options}
-                  placeholder={isLoading ? 'Loading...' : `Select ${scope.label.toLowerCase()}`}
-                  disabled={isLoading}
-                  onChange={(e) => scope.onChange(String(e.target.value ?? ''))}
-                />
-              </div>
-            );
-          })}
+          <div className="cf-field cf-field--boards">
+            <span className="cf-label">
+              Boards <span className="cf-required">*</span>
+            </span>
+            <SearchableSelect
+              {...SELECT_PROPS}
+              isMulti
+              value={boardIds}
+              options={boardOptions}
+              placeholder="Select boards"
+              disabled={!workspaceId || isLoadingWorkspaces}
+              hasError={Boolean(errors.boards)}
+              onChange={(e) => {
+                setBoardIds((e.target.value ?? []).map(String));
+                clearError('boards');
+              }}
+            />
+            {errors.boards && <span className="cf-error">Select at least one board</span>}
+          </div>
         </div>
 
         {hasOptions && (
@@ -582,7 +548,7 @@ const NewCustomFieldModal = ({ show, onClose, onSave, editingField }) => {
             style={{
               position: 'fixed',
               top: colorPickerPlacement.top,
-              left: colorPickerPlacement.left,
+              right: colorPickerPlacement.right,
               zIndex: COLOR_PICKER_PORTAL_Z,
             }}
           >
@@ -614,8 +580,6 @@ NewCustomFieldModal.propTypes = {
     custom_field_id: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
     field_label: PropTypes.string,
     field_type_id: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
-    description: PropTypes.string,
-    placeholder: PropTypes.string,
     option_source: PropTypes.string,
     options: PropTypes.arrayOf(
       PropTypes.shape({
@@ -626,9 +590,9 @@ NewCustomFieldModal.propTypes = {
     ),
     default_value: PropTypes.string,
     master_key: PropTypes.string,
-    call_type_id: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
-    port_id: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
-    billing_entity_id: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+    workspace_id: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+    board_ids: PropTypes.arrayOf(PropTypes.oneOfType([PropTypes.string, PropTypes.number])),
+    boards: PropTypes.arrayOf(PropTypes.shape({ board_id: PropTypes.oneOfType([PropTypes.string, PropTypes.number]) })),
     color_code: PropTypes.string,
   }),
 };
