@@ -831,6 +831,7 @@ function GeneralAdd({
         boardId: meta.boardId,
         templateId: selectedTemplateId,
         cardTitle: formValues?.cardTitle,
+        cardColor: formValues?.cardColor,
         cardTypeId: meta.cardTypeId,
         cardBlockerId: meta.cardBlockerId,
         cardStickerId: meta.cardStickerId,

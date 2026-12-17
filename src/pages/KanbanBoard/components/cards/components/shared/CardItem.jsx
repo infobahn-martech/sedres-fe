@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { Draggable } from "@hello-pangea/dnd";
 import { KANBAN_DND_DISABLED } from "@/shared/constants/kanbanConfig";
 import PropTypes from "prop-types";
@@ -26,12 +26,11 @@ import {
   FiChevronRight,
   FiChevronDown,
   FiClock,
-  FiCircle,
-  FiX,
   FiGitCommit,
   FiExternalLink,
   FiAlertTriangle,
   FiRefreshCw,
+  FiArrowRight,
 } from "react-icons/fi";
 import { resolveIconComponentStrict } from "@/structure/SideNav/components/DynamicIcon";
 import {
@@ -61,6 +60,8 @@ import {
   isBgpReadyToSubmit,
   isRejectedByDaColumnTitle,
 } from "../../../../utils/columnTitles";
+import useAllSoItemsVerified from "../../../../hooks/useAllSoItemsVerified";
+import useCardModalStore from "@/store/cardModalStore";
 
 const SRT_RECEIVED_COLUMN_PATTERN = /^srt rec(?:ie|ei)ved$/i;
 
@@ -347,6 +348,39 @@ ApiCardSubtaskBadge.propTypes = {
   }).isRequired,
 };
 
+/** Linked (child) cards from get_full_board `child_cards`, one clickable row each. */
+function ApiCardChildLinks({ card, cardsById, setSelectedCard }) {
+  const links = Array.isArray(card.childCards) ? card.childCards : [];
+  if (links.length === 0) return null;
+
+  return (
+    <div className="card-api-child-links" onClick={(e) => e.stopPropagation()}>
+      {links.map((link) => {
+        const tooltip = [link.typeName, link.title, link.columnName].filter(Boolean).join(" · ");
+        return (
+          <button
+            key={link.id}
+            type="button"
+            className="card-api-child-link"
+            title={tooltip}
+            // shortcut: opens only cards loaded on this board (child_cards has no board_id to deep-link with).
+            onClick={() => cardsById?.[link.id] && setSelectedCard(cardsById[link.id])}
+          >
+            <FiArrowRight size={12} color={link.typeColor || "currentColor"} aria-hidden />
+            <span className="card-api-child-link-title">{link.title}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+ApiCardChildLinks.propTypes = {
+  card: PropTypes.shape({ childCards: PropTypes.arrayOf(PropTypes.object) }).isRequired,
+  cardsById: PropTypes.object,
+  setSelectedCard: PropTypes.func.isRequired,
+};
+
 /** Child task card status, derived from its column (get_full_board task_cards carry no status key). */
 function getTaskCardStatus(task) {
   const col = String(task?.columnName || "").toLowerCase();
@@ -357,15 +391,14 @@ function getTaskCardStatus(task) {
 }
 
 const TASK_STATUS_META = {
-  done: { Icon: FiCheck, label: "Completed" },
-  active: { Icon: FiClock, label: "In progress" },
-  rejected: { Icon: FiX, label: "Rejected" },
-  pending: { Icon: FiCircle, label: "Pending" },
+  done: { label: "Completed" },
+  active: { label: "In progress" },
+  rejected: { label: "Rejected" },
+  pending: { label: "Pending" },
 };
 
 /**
- * Task flow for a parent card's `taskCards`: a left→right stepper of status dots joined by arrows
- * (each dot opens its task card), plus a toggle that expands a named list with status + open link.
+ * Task flow for a parent card's `taskCards`: a done/total header that expands a named list.
  * Opens in place when the task card is on this board; otherwise deep-links to its board.
  */
 function ApiCardTaskFlow({ card, cardsById, setSelectedCard }) {
@@ -375,7 +408,6 @@ function ApiCardTaskFlow({ card, cardsById, setSelectedCard }) {
   if (tasks.length === 0) return null;
 
   const doneCount = tasks.filter((t) => getTaskCardStatus(t) === "done").length;
-  const tooltipId = `task-flow-${card.id}`;
 
   const openTask = (e, task) => {
     e.stopPropagation();
@@ -400,24 +432,6 @@ function ApiCardTaskFlow({ card, cardsById, setSelectedCard }) {
         <span className="card-api-task-flow-count">
           {doneCount}/{tasks.length}
         </span>
-        {/* One chevron segment per task, always a single line: width is shared, so any task count fits. */}
-        <span className="card-api-task-flow-track">
-          {tasks.map((task, i) => {
-            const status = getTaskCardStatus(task);
-            const { label } = TASK_STATUS_META[status];
-            return (
-              <span
-                key={task.id}
-                className={`card-api-task-flow-seg card-api-task-flow-seg--${status}`}
-                data-tooltip-id={tooltipId}
-                data-tooltip-content={`${i + 1}. ${task.title} · ${task.columnName || label}`}
-                onClick={(e) => openTask(e, task)}
-                role="link"
-                aria-label={`Open ${task.title}`}
-              />
-            );
-          })}
-        </span>
         {expanded ? (
           <FiChevronDown size={12} className="card-api-task-flow-toggle" aria-hidden />
         ) : (
@@ -429,28 +443,22 @@ function ApiCardTaskFlow({ card, cardsById, setSelectedCard }) {
         <ol className="card-api-task-flow-list">
           {tasks.map((task) => {
             const status = getTaskCardStatus(task);
-            const { Icon, label } = TASK_STATUS_META[status];
+            const { label } = TASK_STATUS_META[status];
             return (
               <li
                 key={task.id}
                 className={`card-api-task-flow-item card-api-task-flow-item--${status}`}
                 onClick={(e) => openTask(e, task)}
-                title={`Open ${task.title}`}
+                title={`Open ${task.title} · ${task.columnName || label}`}
               >
-                <span className={`card-api-task-flow-step card-api-task-flow-step--${status}`} aria-hidden>
-                  <Icon size={9} strokeWidth={3} />
-                </span>
+                <span className={`card-api-task-flow-step card-api-task-flow-step--${status}`} aria-hidden />
                 <span className="card-api-task-flow-item-title">{task.title}</span>
-                <span className={`card-api-task-flow-pill card-api-task-flow-pill--${status}`}>
-                  {task.columnName || label}
-                </span>
                 <FiExternalLink size={11} className="card-api-task-flow-open" aria-hidden />
               </li>
             );
           })}
         </ol>
       )}
-      <Tooltip id={tooltipId} place="top" className="card-name-tooltip" />
     </div>
   );
 }
@@ -1140,9 +1148,10 @@ function ApiKanbanCardFull({
         {hasText(secondary) ? (
           <p className="card-api-secondary" title={secondary}>
             {hasText(card.billingEntityColor) ? (
-              <span
-                className="card-api-secondary-dot"
-                style={{ backgroundColor: card.billingEntityColor }}
+              <FiArrowRight
+                size={12}
+                color={card.billingEntityColor}
+                className="card-api-secondary-icon"
                 aria-hidden="true"
               />
             ) : null}
@@ -1157,6 +1166,8 @@ function ApiKanbanCardFull({
       <ApiCardDaRejectedBadge card={card} setSelectedCard={setSelectedCard} />
 
       <ApiCardCountIconsRow card={card} cardsById={cardsById} setSelectedCard={setSelectedCard} transportOnly={transportOnlyIcons} />
+
+      <ApiCardChildLinks card={card} cardsById={cardsById} setSelectedCard={setSelectedCard} />
 
       <ApiCardTaskFlow card={card} cardsById={cardsById} setSelectedCard={setSelectedCard} />
 
@@ -1284,6 +1295,15 @@ function CardItem({
       isLntApprovalRequestedCell(laneTitle, columnTitle)) &&
     typeof onToggleSelectForAction === "function" &&
     !isExportApprovalHeld;
+  /* L&T "Sailed": the checkbox shows only once every line item is verified. Re-read when the card modal closes,
+     which is where items get verified. */
+  const needsVerifiedItems = canSelectForAction && isLntSailedCell(laneTitle, columnTitle);
+  const isCardModalOpen = useCardModalStore((state) => state.isCardModalOpen);
+  const verifyCallIds = useMemo(() => (srtCallId ? [String(srtCallId)] : []), [srtCallId]);
+  const verifiedByCallId = useAllSoItemsVerified(verifyCallIds, needsVerifiedItems && !isCardModalOpen);
+  const isSelectBlocked =
+    needsVerifiedItems && !isSelectedForAction && verifiedByCallId[String(srtCallId)] !== true;
+  const selectLabel = isSelectedForAction ? "Deselect card" : "Select card";
   const isTransportCoordinatorWorkflow = String(workflowTitle || "").trim().toLowerCase().includes("transport coordinator");
   const cardColor = card.color || "#2A00FF";
   const invoiceAmount = card.invoiceAmount != null ? Number(card.invoiceAmount) : null;
@@ -1324,7 +1344,7 @@ function CardItem({
     (Array.isArray(ed) && ed.includes("waste")) ||
     (Array.isArray(ed) && ed.includes("launch"));
 
-  const selectToggle = canSelectForAction ? (
+  const selectToggle = canSelectForAction && !isSelectBlocked ? (
     <button
       type="button"
       className={`kanban-card-select-toggle ${isSelectedForAction ? "is-selected" : ""}`}
@@ -1342,15 +1362,15 @@ function CardItem({
       }}
       onClick={(e) => e.stopPropagation()}
       aria-pressed={isSelectedForAction}
-      aria-label={isSelectedForAction ? "Deselect card" : "Select card"}
-      title={isSelectedForAction ? "Deselect card" : "Select card"}
+      aria-label={selectLabel}
+      title={selectLabel}
     >
       <span className="kanban-card-select-toggle-box" aria-hidden="true" />
     </button>
   ) : null;
 
   const selectDragEnterHandler =
-    canSelectForAction && typeof onSelectDragEnter === "function"
+    canSelectForAction && !isSelectBlocked && typeof onSelectDragEnter === "function"
       ? () => onSelectDragEnter(card)
       : undefined;
 

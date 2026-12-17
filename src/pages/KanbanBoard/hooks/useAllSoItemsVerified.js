@@ -9,7 +9,7 @@ export default function useAllSoItemsVerified(callIds, enabled) {
 
   useEffect(() => {
     if (!enabled || !key) {
-      setVerifiedByCallId({});
+      setVerifiedByCallId((prev) => (Object.keys(prev).length ? {} : prev));
       return undefined;
     }
     let cancelled = false;

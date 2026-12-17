@@ -114,6 +114,21 @@ function mapTaskDocsFromApi(details) {
   return { total, uploaded, verified, pending, rejected, awaiting, reuploaded, label };
 }
 
+/** Flattens get_full_board's per-card `child_cards` (grouped by card type) into one list of linked cards. */
+function mapChildCardsFromApi(groups) {
+  return safeArray(groups).flatMap((group) =>
+    safeArray(group?.cards)
+      .filter((c) => c?.card_id != null)
+      .map((c) => ({
+        id: String(c.card_id),
+        title: String(c.title ?? "").trim() || `Card #${c.card_id}`,
+        columnName: String(c.column_name ?? "").trim(),
+        typeName: String(group.type_name ?? "").trim(),
+        typeColor: String(group.color_code ?? "").trim(),
+      }))
+  );
+}
+
 /**
  * Flattens get_full_board's per-card `task_cards` (grouped by card type) into one list of
  * child task cards, oldest first, so the card can render them as a left→right task flow.
@@ -480,6 +495,7 @@ export function mapBoardWorkflowFromApi(workflow) {
             taskDocs: mapTaskDocsFromApi(card.task_details),
             swimlaneTitle: swimlanes[laneKey]?.title,
             taskCards: mapTaskCardsFromApi(card.task_cards),
+            childCards: mapChildCardsFromApi(card.child_cards),
             raw: card,
             cardSource: "api",
             // Task Card modal (kanban_card/create_task_card) cards always live under the

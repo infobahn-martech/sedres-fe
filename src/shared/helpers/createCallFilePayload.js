@@ -381,6 +381,7 @@ export function buildCreateTemplateCallFileFormData(payload = {}) {
   fd.append("template_id", str(payload.templateId));
   fd.append("fields", JSON.stringify(fields));
   fd.append("card_title", str(payload.cardTitle));
+  fd.append("card_color", str(payload.cardColor));
   fd.append("card_type_id", str(payload.cardTypeId));
   fd.append("card_blocker_id", str(payload.cardBlockerId));
   fd.append("card_sticker_id", str(payload.cardStickerId));
