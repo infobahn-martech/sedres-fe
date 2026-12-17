@@ -9,7 +9,7 @@
 
   .cf-header-subtitle {
     margin: 0;
-    font-size: 13px;
+    font-size: 14px;
     color: rgba(255, 255, 255, 0.75);
     font-family: 'Manrope', sans-serif;
   }
@@ -17,8 +17,8 @@
   .cf-body {
     display: flex;
     flex-direction: column;
-    gap: 18px;
-    padding: 24px 28px;
+    gap: 14px;
+    padding: 18px 28px;
     background: var(--surface-primary);
   }
 
@@ -45,7 +45,7 @@
 
   .cf-grid {
     display: grid;
-    gap: 16px 20px;
+    gap: 12px 20px;
 
     &--name {
       grid-template-columns: minmax(0, 1fr) auto;
@@ -77,6 +77,7 @@
     flex-direction: column;
     gap: 6px;
     min-width: 0;
+    margin-bottom: 0; // CardForm.css adds 16px to every .cf-field
 
     &--half {
       max-width: calc(50% - 7px);
@@ -88,7 +89,8 @@
   }
 
   .cf-label {
-    font-size: 13px;
+    margin-bottom: 0; // CardForm.css adds 7px to <label> only
+    font-size: 14px;
     font-weight: 600;
     color: var(--text-primary);
     font-family: 'Manrope', sans-serif;
@@ -112,6 +114,7 @@
 
     &::placeholder {
       color: var(--text-muted);
+      font-size: 12px;
     }
 
     &:focus {
@@ -196,6 +199,7 @@
 
     .cf-multi-select-placeholder {
       color: var(--text-muted);
+      font-size: 12px;
     }
 
     .cf-searchable-select-input {
@@ -247,13 +251,13 @@
   }
 
   .cf-error {
-    font-size: 12px;
+    font-size: 14px;
     color: var(--color-danger);
     font-family: 'Manrope', sans-serif;
   }
 
   .cf-hint {
-    font-size: 12px;
+    font-size: 14px;
     color: var(--text-muted);
     font-family: 'Manrope', sans-serif;
   }
@@ -271,7 +275,7 @@
     background: transparent;
     padding: 6px 14px;
     border-radius: 6px;
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 600;
     color: var(--text-muted);
     cursor: pointer;
@@ -345,7 +349,7 @@
     border-radius: 8px;
     background: transparent;
     color: var(--color-primary);
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 600;
     cursor: pointer;
     font-family: 'Manrope', sans-serif;
@@ -420,7 +424,7 @@
 
   .cf-multi-select-no-results {
     padding: 10px 12px;
-    font-size: 13px;
+    font-size: 14px;
     color: var(--text-muted);
     font-family: 'Manrope', sans-serif;
   }
