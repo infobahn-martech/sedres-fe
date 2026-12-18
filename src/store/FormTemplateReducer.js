@@ -126,10 +126,10 @@ const useFormTemplateReducer = create((set) => ({
 
   // Port-scoped list for the card template picker. Returned to the caller (not cached in
   // allTemplates) so the sidebar's unfiltered list isn't replaced. Resolves to null on failure.
-  getTemplatesByPort: async (portId) => {
+  getTemplatesByPort: async (portId, boardId) => {
     try {
       set({ isLoadingAllTemplates: true });
-      const { data } = await formTemplateService.getAllTemplates(portId);
+      const { data } = await formTemplateService.getAllTemplates(portId, boardId);
       set({ isLoadingAllTemplates: false });
       return data?.data ?? [];
     } catch (error) {
