@@ -207,6 +207,7 @@ const useBusinessRuleReducer = create((set, get) => ({
                         timeUnits: data?.data?.time_units ?? [],
                         cardFields: data?.data?.card_fields ?? [],
                         copyFields: data?.data?.copy_fields ?? [],
+                        copyCustomFields: data?.data?.copy_custom_fields ?? [],
                         formTemplates: data?.data?.form_templates ?? [],
                     },
                 },
@@ -215,7 +216,7 @@ const useBusinessRuleReducer = create((set, get) => ({
             set((state) => ({
                 thenActionFieldsByType: {
                     ...state.thenActionFieldsByType,
-                    [key]: { isLoading: false, regularFields: [], customFields: [], timeUnits: [], cardFields: [], copyFields: [] },
+                    [key]: { isLoading: false, regularFields: [], customFields: [], timeUnits: [], cardFields: [], copyFields: [], copyCustomFields: [] },
                 },
             }));
         }

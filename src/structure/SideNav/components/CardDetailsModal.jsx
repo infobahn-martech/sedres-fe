@@ -69,14 +69,17 @@ function CardDetailsModal({ show, action, cardFields, titleCopied, copyFields = 
     if (position.boardId) getBoardWorkflows(position.boardId);
   }, [show, position.boardId]);
 
-  // Form (custom) fields are left out: a new card has no call form to hold them.
-  const allFields = cardFields.filter((f) => !isCustomGenericField(f));
+  const allFields = cardFields;
+  const detailsKeyOf = (field) => (isCustomGenericField(field) ? `custom-${field.custom_field_id}` : `regular-${field.regular_field_id}`);
 
   useEffect(() => {
     if (!show) return;
     allFields.forEach((field) => {
-      if (!OPTION_FIELD_TYPES.includes(field.field_type) || field.regular_field_id == null) return;
-      if (fieldDetailsByKey[`regular-${field.regular_field_id}`] === undefined) getFieldDetails('regular', field.regular_field_id);
+      if (!OPTION_FIELD_TYPES.includes(field.field_type)) return;
+      const isCustom = isCustomGenericField(field);
+      const id = isCustom ? field.custom_field_id : field.regular_field_id;
+      if (id == null) return;
+      if (fieldDetailsByKey[detailsKeyOf(field)] === undefined) getFieldDetails(isCustom ? 'custom' : 'regular', id);
     });
   }, [show, cardFields]);
 
@@ -123,7 +126,7 @@ function CardDetailsModal({ show, action, cardFields, titleCopied, copyFields = 
             {AVATAR_FIELDS.includes(field.field_label) && <div className="cf-owner-avatar">{OWNER_AVATAR_FALLBACK}</div>}
             <div className="br-generic-action">
               <BusinessRuleFieldValue
-                details={fieldDetailsByKey[`regular-${field.regular_field_id}`] ?? field}
+                details={fieldDetailsByKey[detailsKeyOf(field)] ?? field}
                 value={fields[key] ?? ''}
                 label={field.field_label}
                 onChange={(value) => setValue(key, value)}

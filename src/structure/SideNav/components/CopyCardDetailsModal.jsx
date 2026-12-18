@@ -54,14 +54,19 @@ CopySection.propTypes = {
 };
 
 // Step after "where to create": which fields of the originator card are copied to the new one.
-function CopyCardDetailsModal({ show, copyFields, copyKeys, onClose, onContinue }) {
+function CopyCardDetailsModal({ show, copyFields, copyKeys, copyCustomFields = [], copyCustomKeys = [], onClose, onContinue }) {
   const [regular, setRegular] = useState([]);
+  const [custom, setCustom] = useState([]);
 
   useEffect(() => {
-    if (show) setRegular(copyKeys);
+    if (!show) return;
+    setRegular(copyKeys);
+    setCustom(copyCustomKeys);
   }, [show]);
 
   const regularOptions = copyFields.map((f) => ({ key: f.field_key, label: f.field_label }));
+
+  const customOptions = copyCustomFields.map((f) => ({ key: String(f.custom_field_id), label: f.field_label }));
 
   return (
     <Modal
@@ -85,10 +90,13 @@ function CopyCardDetailsModal({ show, copyFields, copyKeys, onClose, onContinue 
           {regularOptions.length > 0 && (
             <CopySection title="Regular fields" options={regularOptions} selected={regular} onChange={setRegular} />
           )}
+          {customOptions.length > 0 && (
+            <CopySection title="Custom fields" options={customOptions} selected={custom} onChange={setCustom} />
+          )}
         </div>
 
         <footer className="card-property-match-modal-footer">
-          <button type="button" className="br-property-add-btn" onClick={() => onContinue(regular)}>
+          <button type="button" className="br-property-add-btn" onClick={() => onContinue(regular, custom)}>
             Continue
           </button>
         </footer>
@@ -101,6 +109,8 @@ CopyCardDetailsModal.propTypes = {
   show: PropTypes.bool.isRequired,
   copyFields: PropTypes.array.isRequired,
   copyKeys: PropTypes.array.isRequired,
+  copyCustomFields: PropTypes.array,
+  copyCustomKeys: PropTypes.array,
   onClose: PropTypes.func.isRequired,
   onContinue: PropTypes.func.isRequired,
 };
