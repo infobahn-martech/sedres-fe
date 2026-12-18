@@ -17,10 +17,13 @@ const getCallTypes = () => Gateway.get('/calltype');
 
 const getTemplateList = (params) => Gateway.get('/form_template/list', { params });
 
-// port_id is optional — when given, only templates configured for that port are returned.
-const getAllTemplates = (portId) => {
-  const hasPort = portId !== undefined && portId !== null && String(portId).trim() !== '';
-  return Gateway.get('/form_template/all_templates', hasPort ? { params: { port_id: portId } } : undefined);
+// board_id is mandatory for the card template picker; port_id is optional — when given,
+// only templates configured for that port are returned.
+const getAllTemplates = (portId, boardId) => {
+  const params = {};
+  if (portId !== undefined && portId !== null && String(portId).trim() !== '') params.port_id = portId;
+  if (boardId !== undefined && boardId !== null && String(boardId).trim() !== '') params.board_id = boardId;
+  return Gateway.get('/form_template/all_templates', Object.keys(params).length ? { params } : undefined);
 };
 
 const getTemplateById = (templateId) => Gateway.get(`/form_template/${templateId}`);

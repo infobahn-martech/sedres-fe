@@ -869,10 +869,10 @@ const TopBar = ({
   const templateFetchRef = useRef(0);
   const fetchTemplatesForPort = useCallback(async () => {
     const fetchId = ++templateFetchRef.current;
-    const list = await getTemplatesByPort(templatePortId);
+    const list = await getTemplatesByPort(templatePortId, resolvedBoardId);
     if (fetchId !== templateFetchRef.current || list === null) return;
     setAllTemplates(list);
-  }, [getTemplatesByPort, templatePortId]);
+  }, [getTemplatesByPort, templatePortId, resolvedBoardId]);
 
   const templateItems = useMemo(
     () =>
