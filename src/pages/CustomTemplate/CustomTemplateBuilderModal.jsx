@@ -2040,7 +2040,7 @@ function TemplateBuilderBody({ initialTemplate = null, onClose, onSaved }) {
                                     options={lookupFieldOptions}
                                     placeholder={!boardKey ? "Select boards first" : isLoadingCustomFieldLookup ? "Loading custom fields..." : "Select a custom field"}
                                     searchPlaceholder="Search custom fields..."
-                                    noResultsText={customFieldLookup?.length ? "All custom fields are already added" : "No custom fields found"}
+                                    noResultsText="No custom field found"
                                     disabled={!boardKey || isLoadingCustomFieldLookup || customFieldLookup === null}
                                     menuPortalTarget={document.body}
                                     menuPlacement="auto"
