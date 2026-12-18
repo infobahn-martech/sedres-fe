@@ -30,6 +30,7 @@ import LocationAutocomplete from "./LocationAutocomplete";
 import editIcon from "@/assets/images/edit.svg";
 import deleteIcon from "@/assets/images/delete.svg";
 import useDispatchNoteReducer from "@/store/DispatchNoteReducer";
+import useLandingNoteReducer from "@/store/LandingNoteReducer";
 import useAlertReducer from "@/store/AlertReducer";
 import CardTabListLoading from "@/components/CardTabListLoading";
 import logisticsWarehouseService from "@/services/logisticsWarehouseService";
@@ -468,6 +469,7 @@ const DispatchNoteContent = ({ formValues, cardColor }) => {
         if (callId) {
           getAllDispatchNotes({ call_id: callId, page: dispatchPage, limit: DISPATCH_LIMIT });
           getDispatchNotesTotal({ call_id: callId });
+          useLandingNoteReducer.getState().getLandingNotesTotal({ call_id: callId });
         }
       },
     });
@@ -494,6 +496,7 @@ const DispatchNoteContent = ({ formValues, cardColor }) => {
         if (callId) {
           getAllDispatchNotes({ call_id: callId, page: dispatchPage, limit: DISPATCH_LIMIT });
           getDispatchNotesTotal({ call_id: callId });
+          useLandingNoteReducer.getState().getLandingNotesTotal({ call_id: callId });
         }
       },
     });
