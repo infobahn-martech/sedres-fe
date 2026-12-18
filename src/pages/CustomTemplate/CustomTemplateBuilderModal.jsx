@@ -13,6 +13,7 @@ import { alignLayoutToOrder, buildFieldGrid, getReadingOrder, placeFieldsAfterLa
 import useFormTemplateReducer from "../../store/FormTemplateReducer";
 import useBillingEntityReducer from "../../store/BillingEntityReducer";
 import usePortReducer from "../../store/PortReducer";
+import useKanbanManagementReducer from "../../store/KanbanManagementReducer";
 import { mapBillingEntitiesToOptions, mapPortsToOptions } from "../../shared/helpers/callFileFormOptions";
 import "../../design/css/common/CardForm.css";
 import "../../design/scss/general.scss";
@@ -116,7 +117,11 @@ const mapTemplateField = (f) => {
 // initialTemplate may be this file's own shape (name/callTypeId/...) or the
 // raw form_template/{id} API detail response (template_name/call_type_id/...).
 const toIdString = (v) => (v === null || v === undefined ? "" : String(v));
+// Only templates of this workspace are tied to a call type, billing entity and port.
+const CALL_WORKSPACE_ID = "1";
 const getTemplateSeed = (template) => ({
+    workspaceId: toIdString(template?.workspace_id),
+    boardIds: (template?.board_ids ?? template?.boards?.map((b) => b.board_id) ?? []).map(String),
     name: template?.name ?? template?.template_name ?? "",
     callTypeId: toIdString(template?.callTypeId ?? template?.call_type_id),
     billingEntityId: toIdString(template?.billingEntityId ?? template?.billing_entity_id),
@@ -257,7 +262,7 @@ const syncSystemBindingFields = (fields, bindings, removedKeys = []) => {
     return alignLayoutToOrder(ordered);
 };
 
-// A custom_field/lookup entry as a builder field. The field is defined in the
+// A custom_field/by_boards entry as a builder field. The field is defined in the
 // custom field master, so a locked one (is_locked) keeps its label, type and
 // options source; the template still decides whether it's required.
 const mapLookupField = (lookup) => {
@@ -773,7 +778,7 @@ function InlineNameInput({ value, placeholder, className = "", onChange, onConfi
 // Right-hand panel shown before the template has any tabs to preview: a getting-
 // started guide (with a wireframe of the card and a progress checklist), or an
 // error / "no tabs" message once a call type has been tried.
-function PreviewPlaceholder({ hasCallType, hasName, bindingsError, onRetry }) {
+function PreviewPlaceholder({ needsCallType, hasBoards, hasCallType, hasName, bindingsError, onRetry }) {
     if (bindingsError) {
         return (
             <div className="ctm-preview-placeholder" role="alert">
@@ -798,7 +803,9 @@ function PreviewPlaceholder({ hasCallType, hasName, bindingsError, onRetry }) {
     }
 
     const steps = [
-        { label: "Choose a call type", hint: "Loads its default tabs and fields", done: hasCallType },
+        needsCallType
+            ? { label: "Choose a call type", hint: "Loads its default tabs and fields", done: hasCallType }
+            : { label: "Choose a workspace and boards", hint: "Where the template is used", done: hasBoards },
         { label: "Name your template", hint: "Shown as the card title", done: hasName },
         { label: "Customize tabs & fields", hint: "Add, rename, reorder and drag fields", done: false },
     ];
@@ -867,7 +874,7 @@ function TemplateBuilderBody({ initialTemplate = null, onClose, onSaved }) {
         getMasterLookups, masterLookups, isLoadingMasterLookups,
         getCallTypes, callTypes, isLoadingCallTypes: callTypesLoading,
         getSystemBindings,
-        getCustomFieldLookup, customFieldLookup, isLoadingCustomFieldLookup,
+        getCustomFieldsByBoards, customFieldLookup, isLoadingCustomFieldLookup,
         saveCardTemplate, isSaving,
     } = useFormTemplateReducer((s) => s);
     const isEditMode = Boolean(initialTemplate);
@@ -876,6 +883,13 @@ function TemplateBuilderBody({ initialTemplate = null, onClose, onSaved }) {
 
     const [seed] = useState(() => getTemplateSeed(initialTemplate));
     const { templateId } = seed;
+    const workspaces = useKanbanManagementReducer((s) => s.workspaceBoardOptions);
+    const workspacesLoading = useKanbanManagementReducer((s) => s.workspaceBoardsLoading);
+    const getWorkspaces = useKanbanManagementReducer((s) => s.fetchWorkspaceBoardPickerOptions);
+
+    const [workspaceId, setWorkspaceId] = useState(seed.workspaceId);
+    const [boardIds, setBoardIds] = useState(seed.boardIds);
+    const isCallWorkspace = workspaceId === CALL_WORKSPACE_ID;
     const [templateName, setTemplateName] = useState(seed.name);
     const [nameTouched, setNameTouched] = useState(false);
     const [callTypeId, setCallTypeId] = useState(seed.callTypeId);
@@ -906,7 +920,7 @@ function TemplateBuilderBody({ initialTemplate = null, onClose, onSaved }) {
     const [editingSubTabId, setEditingSubTabId] = useState(null);
     const [editingSubTabName, setEditingSubTabName] = useState("");
 
-    // "Add field" opens a picker over custom_field/lookup instead of adding a blank field.
+    // "Add field" opens a picker over custom_field/by_boards instead of adding a blank field.
     const [pickingField, setPickingField] = useState(false);
 
     const [dragIndex, setDragIndex] = useState(null);
@@ -932,6 +946,11 @@ function TemplateBuilderBody({ initialTemplate = null, onClose, onSaved }) {
     }));
     const billingEntityOptions = mapBillingEntitiesToOptions(billingEntities);
     const portOptions = mapPortsToOptions(Array.isArray(ports) ? ports : []);
+    const workspaceOptions = (workspaces ?? []).map((w) => ({ value: String(w.workspace_id), label: w.workspace_name }));
+    const boardOptions = (workspaces?.find((w) => String(w.workspace_id) === workspaceId)?.boards ?? []).map((b) => ({
+        value: String(b.board_id),
+        label: b.board_name,
+    }));
 
     const resolveFieldTypeId = useMemo(() => buildFieldTypeIdResolver(fieldTypes), [fieldTypes]);
     const fieldTypeOptions = useMemo(() => buildFieldTypeOptions(fieldTypes), [fieldTypes]);
@@ -976,7 +995,7 @@ function TemplateBuilderBody({ initialTemplate = null, onClose, onSaved }) {
         if (groupKey && groupKey === lastUndoGroupRef.current) return;
         lastUndoGroupRef.current = groupKey;
         const snapshot = {
-            templateName, billingEntityId, portId, callTypeId, structure, tabs, hiddenEmailPreviewIds, activeTabId, activeSubTabId,
+            workspaceId, boardIds, templateName, billingEntityId, portId, callTypeId, structure, tabs, hiddenEmailPreviewIds, activeTabId, activeSubTabId,
         };
         setUndoStack((prev) => [...prev.slice(-(MAX_UNDO_STEPS - 1)), snapshot]);
     };
@@ -986,6 +1005,8 @@ function TemplateBuilderBody({ initialTemplate = null, onClose, onSaved }) {
         const snapshot = undoStack[undoStack.length - 1];
         setUndoStack(undoStack.slice(0, -1));
         lastUndoGroupRef.current = null;
+        setWorkspaceId(snapshot.workspaceId);
+        setBoardIds(snapshot.boardIds);
         setTemplateName(snapshot.templateName);
         setBillingEntityId(snapshot.billingEntityId);
         setPortId(snapshot.portId);
@@ -1030,6 +1051,10 @@ function TemplateBuilderBody({ initialTemplate = null, onClose, onSaved }) {
         recordHistory();
         setHiddenEmailPreviewIds((prev) => new Set(prev).add(emailScopeId));
     };
+
+    useEffect(() => {
+        getWorkspaces();
+    }, [getWorkspaces]);
 
     useEffect(() => {
         if (callTypes === null) {
@@ -1129,6 +1154,24 @@ function TemplateBuilderBody({ initialTemplate = null, onClose, onSaved }) {
         if (seed.callTypeId) loadSystemBindings(seed.callTypeId, { addMissing: false, entityId: seed.billingEntityId });
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
+
+    const handleWorkspaceChange = (value) => {
+        if (value === workspaceId) return;
+        recordHistory();
+        setWorkspaceId(value);
+        setBoardIds([]);
+        if (!isCallWorkspace) return;
+        // Leaving the call workspace drops its call selections and the structure they loaded.
+        bindingsRequestRef.current += 1;
+        setIsLoadingBindings(false);
+        setBindingsError(false);
+        setCallTypeId("");
+        setCallTypeTouched(false);
+        setBillingEntityId("");
+        setPortId("");
+        setStructure([]);
+        setTabs([]);
+    };
 
     const handleCallTypeChange = (value) => {
         setCallTypeTouched(true);
@@ -1309,10 +1352,13 @@ function TemplateBuilderBody({ initialTemplate = null, onClose, onSaved }) {
             .map((lf) => ({ value: String(lf.custom_field_id), label: lf.field_label ?? lf.field_key ?? "" }));
     })();
 
-    const handleAddField = () => {
-        setPickingField(true);
-        if (customFieldLookup === null && !isLoadingCustomFieldLookup) getCustomFieldLookup();
-    };
+    const handleAddField = () => setPickingField(true);
+
+    // Refetched each time the picker opens, and when the boards change while it is open.
+    const boardKey = boardIds.join(",");
+    useEffect(() => {
+        if (pickingField && boardKey) getCustomFieldsByBoards(boardKey.split(",").map(Number));
+    }, [pickingField, boardKey, getCustomFieldsByBoards]);
 
     const handlePickLookupField = (customFieldId) => {
         const lookup = (customFieldLookup ?? []).find((lf) => String(lf.custom_field_id) === String(customFieldId));
@@ -1488,7 +1534,9 @@ function TemplateBuilderBody({ initialTemplate = null, onClose, onSaved }) {
 
     const isNameInvalid = nameTouched && !templateName.trim();
     const isCallTypeInvalid = callTypeTouched && !callTypeId;
-    const canSave = Boolean(templateName.trim()) && Boolean(callTypeId);
+    const canAddTab = isCallWorkspace ? Boolean(callTypeId) : Boolean(workspaceId);
+    const canSave = Boolean(workspaceId) && boardIds.length > 0 && Boolean(templateName.trim())
+        && (!isCallWorkspace || Boolean(callTypeId));
 
     const buildFieldPayload = (field, index) => {
         const systemBindingKey = field.systemBindingKey || null;
@@ -1539,7 +1587,9 @@ function TemplateBuilderBody({ initialTemplate = null, onClose, onSaved }) {
     // Grid scopes send each field's resolved cell. Single-column scopes (Operation subtabs)
     // send their reading order as rows 1..n in column 1, matching the stacked preview —
     // whether or not a field was ever dragged.
-    const buildFieldsPayload = (fields, { singleColumn = false } = {}) => {
+    const buildFieldsPayload = (allFields, { singleColumn = false } = {}) => {
+        // Add Tab seeds an untouched blank field; the backend rejects it (no label, type or custom field).
+        const fields = allFields.filter((f) => f.label.trim() || f.fieldId || f.customFieldId || f.systemBindingKey);
         if (singleColumn) {
             const rowByIndex = new Map(getReadingOrder(fields).map((fieldIndex, pos) => [fieldIndex, pos + 1]));
             return fields.map((field, index) => ({
@@ -1597,12 +1647,16 @@ function TemplateBuilderBody({ initialTemplate = null, onClose, onSaved }) {
         if (!canSave) return;
 
         const payload = {
-            call_type_id: Number(callTypeId),
+            workspace_id: Number(workspaceId),
+            board_ids: boardIds.map(Number),
             template_name: templateName.trim(),
             tabs: tabs.map(buildTabPayload),
         };
-        if (billingEntityId) payload.billing_entity_id = Number(billingEntityId);
-        if (portId) payload.port_id = Number(portId);
+        if (isCallWorkspace) {
+            payload.call_type_id = Number(callTypeId);
+            if (billingEntityId) payload.billing_entity_id = Number(billingEntityId);
+            if (portId) payload.port_id = Number(portId);
+        }
         if (templateId) payload.template_id = Number(templateId);
 
         saveCardTemplate({ payload, cb: onSaved ?? onClose });
@@ -1690,23 +1744,36 @@ function TemplateBuilderBody({ initialTemplate = null, onClose, onSaved }) {
             <div className="ct-split-scroll-area" onDragOver={handleScrollAreaDragOver}>
             <div className="ctm-body">
                         <div className="ctm-top-grid">
-
-                                       <div className="cf-field">
+                            <div className="cf-field">
                                 <label>
-                                    Call Type <span className="text-danger">*</span>
+                                    Workspace <span className="text-danger">*</span>
                                 </label>
                                 <SearchableSelect
-                                    value={callTypeId}
-                                    onChange={(e) => handleCallTypeChange(e.target.value)}
-                                    options={callTypeOptions}
-                                    placeholder={callTypesLoading ? "Loading..." : "Select call type"}
-                                    hasError={isCallTypeInvalid}
-                                    disabled={callTypesLoading}
+                                    value={workspaceId}
+                                    onChange={(e) => handleWorkspaceChange(String(e.target.value ?? ""))}
+                                    options={workspaceOptions}
+                                    placeholder={workspacesLoading ? "Loading..." : "Select workspace"}
+                                    disabled={workspacesLoading}
                                     className="ctm-billing-select"
                                     menuPortalTarget={document.body}
                                     menuPlacement="auto"
                                 />
-                                {isCallTypeInvalid && <span className="cf-field-error">Call type is required</span>}
+                            </div>
+                            <div className="cf-field">
+                                <label>
+                                    Boards <span className="text-danger">*</span>
+                                </label>
+                                <SearchableSelect
+                                    isMulti
+                                    value={boardIds}
+                                    onChange={(e) => { recordHistory(); setBoardIds((e.target.value ?? []).map(String)); }}
+                                    options={boardOptions}
+                                    placeholder={"Select boards"}
+                                    disabled={!workspaceId || workspacesLoading}
+                                    className="ctm-billing-select"
+                                    menuPortalTarget={document.body}
+                                    menuPlacement="auto"
+                                />
                             </div>
                             <div className="cf-field">
                                 <label>
@@ -1723,38 +1790,60 @@ function TemplateBuilderBody({ initialTemplate = null, onClose, onSaved }) {
                                 </div>
                                 {isNameInvalid && <span className="cf-field-error">Template name is required</span>}
                             </div>
+                            {isCallWorkspace && (
+                                <div className="cf-field">
+                                    <label>
+                                        Call Type <span className="text-danger">*</span>
+                                    </label>
+                                    <SearchableSelect
+                                        value={callTypeId}
+                                        onChange={(e) => handleCallTypeChange(e.target.value)}
+                                        options={callTypeOptions}
+                                        placeholder={callTypesLoading ? "Loading..." : "Select call type"}
+                                        hasError={isCallTypeInvalid}
+                                        disabled={callTypesLoading}
+                                        className="ctm-billing-select"
+                                        menuPortalTarget={document.body}
+                                        menuPlacement="auto"
+                                    />
+                                    {isCallTypeInvalid && <span className="cf-field-error">Call type is required</span>}
+                                </div>
+                            )}
+                            {isCallWorkspace && (
+                                <>
+                                    <div className="cf-field">
+                                        <label>Billing Entity</label>
+                                        <SearchableSelect
+                                            value={billingEntityId}
+                                            onChange={(e) => handleBillingEntityChange(e.target.value)}
+                                            options={billingEntityOptions}
+                                            placeholder={billingEntitiesLoading ? "Loading..." : "Select billing entity"}
+                                            disabled={billingEntitiesLoading}
+                                            className="ctm-billing-select"
+                                            menuPortalTarget={document.body}
+                                            menuPlacement="auto"
+                                        />
+                                    </div>
 
-                            <div className="cf-field">
-                                <label>Billing Entity</label>
-                                <SearchableSelect
-                                    value={billingEntityId}
-                                    onChange={(e) => handleBillingEntityChange(e.target.value)}
-                                    options={billingEntityOptions}
-                                    placeholder={billingEntitiesLoading ? "Loading..." : "Select billing entity"}
-                                    disabled={billingEntitiesLoading}
-                                    className="ctm-billing-select"
-                                    menuPortalTarget={document.body}
-                                    menuPlacement="auto"
-                                />
-                            </div>
-
-                            <div className="cf-field">
-                                <label>Port</label>
-                                <SearchableSelect
-                                    value={portId}
-                                    onChange={(e) => {
-                                        if (e.target.value === portId) return;
-                                        recordHistory();
-                                        setPortId(e.target.value);
-                                    }}
-                                    options={portOptions}
-                                    placeholder={portsLoading ? "Loading..." : "Select port"}
-                                    disabled={portsLoading}
-                                    className="ctm-billing-select"
-                                    menuPortalTarget={document.body}
-                                    menuPlacement="auto"
-                                />
-                            </div>
+                                    <div className="cf-field">
+                                        <label>Port</label>
+                                        <SearchableSelect
+                                            value={portId}
+                                            onChange={(e) => {
+                                                if (e.target.value === portId) return;
+                                                recordHistory();
+                                                setPortId(e.target.value);
+                                            }}
+                                            options={portOptions}
+                                            placeholder={portsLoading ? "Loading..." : "Select port"}
+                                            disabled={portsLoading}
+                                            className="ctm-billing-select"
+                                            menuPortalTarget={document.body}
+                                            menuPlacement="auto"
+                                        />
+                                    </div>
+                                </>
+                            )}
                         </div>
 
                         {!tabs.length && !addingTab ? (
@@ -1762,13 +1851,13 @@ function TemplateBuilderBody({ initialTemplate = null, onClose, onSaved }) {
                                 <p>
                                     {isLoadingBindings
                                         ? "Loading template structure..."
-                                        : !callTypeId
-                                            ? "Select a call type to load the template structure."
+                                        : !canAddTab
+                                            ? (isCallWorkspace ? "Select a call type to load the template structure." : "Select a workspace to start building.")
                                             : bindingsError
                                                 ? "Couldn't load the template structure for this call type."
-                                                : "No tabs are configured for this call type."}
+                                                : isCallWorkspace ? "No tabs are configured for this call type." : "No tabs yet."}
                                 </p>
-                                {!isLoadingBindings && callTypeId && (
+                                {!isLoadingBindings && canAddTab && (
                                     bindingsError ? (
                                         <button type="button" className="ctm-add-tab-btn" onClick={() => loadSystemBindings(callTypeId)}>
                                             <FiRotateCcw size={13} /> Retry
@@ -1949,10 +2038,10 @@ function TemplateBuilderBody({ initialTemplate = null, onClose, onSaved }) {
                                     value=""
                                     onChange={(e) => handlePickLookupField(e.target.value)}
                                     options={lookupFieldOptions}
-                                    placeholder={isLoadingCustomFieldLookup ? "Loading custom fields..." : "Select a custom field"}
+                                    placeholder={!boardKey ? "Select boards first" : isLoadingCustomFieldLookup ? "Loading custom fields..." : "Select a custom field"}
                                     searchPlaceholder="Search custom fields..."
                                     noResultsText={customFieldLookup?.length ? "All custom fields are already added" : "No custom fields found"}
-                                    disabled={isLoadingCustomFieldLookup || customFieldLookup === null}
+                                    disabled={!boardKey || isLoadingCustomFieldLookup || customFieldLookup === null}
                                     menuPortalTarget={document.body}
                                     menuPlacement="auto"
                                 />
@@ -2026,6 +2115,8 @@ function TemplateBuilderBody({ initialTemplate = null, onClose, onSaved }) {
                                 <TemplatePreviewSkeleton />
                             ) : (
                                 <PreviewPlaceholder
+                                    needsCallType={isCallWorkspace}
+                                    hasBoards={boardIds.length > 0}
                                     hasCallType={Boolean(callTypeId)}
                                     hasName={Boolean(templateName.trim())}
                                     bindingsError={bindingsError}

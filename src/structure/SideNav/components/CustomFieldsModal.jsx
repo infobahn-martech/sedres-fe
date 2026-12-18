@@ -8,6 +8,7 @@ import DeleteConfirmationModal from '../../../components/DeleteConfirmationModal
 import useCustomFieldReducer from '../../../store/CustomFieldReducer';
 import '../../../design/scss/blockers-modal.scss';
 import '../../../design/scss/structure/side-nav/BlockersListModal.scss';
+import '../../../design/scss/structure/side-nav/CustomFieldsModal.scss';
 
 const ACTION_MENU_GAP = 4;
 const ACTION_MENU_MIN_HEIGHT = 110;
@@ -217,13 +218,13 @@ const CustomFieldsModal = ({ show, onClose }) => {
                 <thead>
                   <tr>
                     <th>
-                      <div className="blockers-th-content"><span>Field name</span></div>
+                      <div className="blockers-th-content"><span>Name</span></div>
                     </th>
                     <th>
-                      <div className="blockers-th-content"><span>Field type</span></div>
+                      <div className="blockers-th-content"><span>Type</span></div>
                     </th>
                     <th>
-                      <div className="blockers-th-content"><span>Assigned boards</span></div>
+                      <div className="blockers-th-content"><span>Boards</span></div>
                     </th>
                     <th style={{ width: '40px' }}>
                       <span>Action</span>
@@ -249,12 +250,22 @@ const CustomFieldsModal = ({ show, onClose }) => {
                       return (
                         <tr key={field.custom_field_id}>
                           <td className="text-start">
-                            <span className="blockers-label-text">{field.field_label}</span>
-                            {field.description && (
-                              <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
-                                {field.description}
+                            <div className="cf-name-cell">
+                              {/* The colour is data, so it cannot be a class. */}
+                              <span
+                                className={`cf-name-dot${field.color_code ? '' : ' cf-name-dot--empty'}`}
+                                style={field.color_code ? { backgroundColor: field.color_code } : undefined}
+                                aria-hidden
+                              />
+                              <div>
+                                <span className="blockers-label-text">{field.field_label}</span>
+                                {field.description && (
+                                  <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
+                                    {field.description}
+                                  </div>
+                                )}
                               </div>
-                            )}
+                            </div>
                           </td>
                           <td>
                             <span className="blockers-board-badge">{field.type_label ?? field.type_key}</span>

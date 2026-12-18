@@ -2,8 +2,8 @@ import Gateway from '../gateway/gateway';
 
 const getCustomFieldList = () => Gateway.get('/custom_field/list');
 
-// Fields available to pick into a custom template (custom, system and time-object fields).
-const getCustomFieldLookup = () => Gateway.get('/custom_field/lookup');
+// Fields available to pick into a custom template, scoped to the template's boards.
+const getCustomFieldsByBoards = (boardIds) => Gateway.post('/custom_field/by_boards', { board_ids: boardIds });
 
 const getCustomFieldById =(customFieldId) => Gateway.get(`/custom_field/${customFieldId}`);
 
@@ -14,7 +14,7 @@ const deleteCustomField = (customFieldId) => Gateway.delete(`/custom_field/delet
 
 export default {
   getCustomFieldList,
-  getCustomFieldLookup,
+  getCustomFieldsByBoards,
   getCustomFieldById,
   saveCustomField,
   deleteCustomField,
