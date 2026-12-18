@@ -3,6 +3,8 @@ import formTemplateService from '../services/formTemplateService';
 import customFieldService from '../services/customFieldService';
 import useAlertReducer from './AlertReducer';
 
+let customFieldRequestId = 0;
+
 const useFormTemplateReducer = create((set) => ({
   isLoadingFieldTypes: false,
   fieldTypes: null,
@@ -49,13 +51,17 @@ const useFormTemplateReducer = create((set) => ({
     }
   },
 
-  // Fields the template builder's "Add field" picker offers (custom_field/lookup).
-  getCustomFieldLookup: async () => {
+  // Fields the template builder's "Add field" picker offers (custom_field/by_boards).
+  getCustomFieldsByBoards: async (boardIds) => {
+    const requestId = ++customFieldRequestId;
     try {
-      set({ isLoadingCustomFieldLookup: true });
-      const { data } = await customFieldService.getCustomFieldLookup();
+      set({ isLoadingCustomFieldLookup: true, customFieldLookup: null });
+      const { data } = await customFieldService.getCustomFieldsByBoards(boardIds);
+      // The boards changed while this was in flight; the newer request wins.
+      if (requestId !== customFieldRequestId) return;
       set({ customFieldLookup: data?.data ?? [], isLoadingCustomFieldLookup: false });
     } catch (error) {
+      if (requestId !== customFieldRequestId) return;
       const { error: showError } = useAlertReducer.getState();
       // Leave customFieldLookup as null on failure so reopening the picker retries.
       set({ isLoadingCustomFieldLookup: false });
