@@ -997,9 +997,9 @@ function TemplateBuilderBody({ initialTemplate = null, onClose, onSaved }) {
         required: Boolean(f.required),
     }));
     const emailScopeId = hasSubTabs ? activeSubTab?.id : activeTab?.id;
-    const emailSubject = hiddenEmailPreviewIds.has(emailScopeId)
-        ? null
-        : getEmailPreviewSubject(activeTab?.name, activeSubTab?.name);
+    const defaultEmailSubject = getEmailPreviewSubject(activeTab?.name, activeSubTab?.name);
+    const isEmailPreviewRemoved = Boolean(defaultEmailSubject) && hiddenEmailPreviewIds.has(emailScopeId);
+    const emailSubject = isEmailPreviewRemoved ? null : defaultEmailSubject;
     const featurePreviewKind = getFeaturePreviewKind(activeTab?.name, activeSubTab?.name);
     const isSingleColumnScope = isOperationTab(activeTab);
     const recordHistory = (groupKey = null) => {
@@ -1057,6 +1057,15 @@ function TemplateBuilderBody({ initialTemplate = null, onClose, onSaved }) {
         document.addEventListener("keydown", handleKeyDown);
         return () => document.removeEventListener("keydown", handleKeyDown);
     }, []);
+
+    const handleAddEmailPreview = () => {
+        recordHistory();
+        setHiddenEmailPreviewIds((prev) => {
+            const next = new Set(prev);
+            next.delete(emailScopeId);
+            return next;
+        });
+    };
 
     const handleRemoveEmailPreview = () => {
         recordHistory();
@@ -2203,6 +2212,11 @@ function TemplateBuilderBody({ initialTemplate = null, onClose, onSaved }) {
                                     )}
 
                                     <div className={`operation-right${featurePreviewKind ? " operation-right--feature-preview" : ""}`}>
+                                        {isEmailPreviewRemoved && !featurePreviewKind && !isSectionScope && (
+                                            <button type="button" className="ctm-add-tab-btn ctm-add-email-preview-btn" onClick={handleAddEmailPreview}>
+                                                + Add Email Preview
+                                            </button>
+                                        )}
                                         {featurePreviewKind ? (
                                             <TemplateFeaturePreview kind={featurePreviewKind} />
                                         ) : isSectionScope ? (
