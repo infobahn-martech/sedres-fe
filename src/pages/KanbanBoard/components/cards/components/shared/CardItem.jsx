@@ -1147,14 +1147,6 @@ function ApiKanbanCardFull({
         <ApiCardTaskLine card={card} />
         {hasText(secondary) ? (
           <p className="card-api-secondary" title={secondary}>
-            {hasText(card.billingEntityColor) ? (
-              <FiArrowRight
-                size={12}
-                color={card.billingEntityColor}
-                className="card-api-secondary-icon"
-                aria-hidden="true"
-              />
-            ) : null}
             <span className="card-api-secondary-text">{secondary}</span>
           </p>
         ) : null}
