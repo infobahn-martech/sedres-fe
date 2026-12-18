@@ -26,7 +26,6 @@ import BoardMinimapModal from './BoardMinimapModal';
 import { findLoadedColumnName, isPositionColumnField } from './positionColumnFields';
 import SearchableSelect from '../../../components/form/SearchableSelect';
 import BoardFilterPicker from './BoardFilterPicker';
-import FormTemplateFilter from './FormTemplateFilter';
 import DisabledFieldsToggle from './DisabledFieldsToggle';
 import useCustomFieldsByTrigger from './useCustomFieldsByTrigger';
 import { getConditionOperators, isSubqueryField, fieldTakesValue, getOperatorId, operatorTakesValue, operatorNeedsTimeUnit, isYesNoOptions, getDateFieldEmptyLabel, getDateFieldEmptyOperatorKey, getOperatorKey, normalizeConnector, splitNoValueOperatorLabel, getUsedFieldKey, isTaskField, isRegularListedField, isChecklistField, WHEN_VALUE_FIELD_KEYS, fieldNeedsTimeUnit, getDatePeriods, BETWEEN_SEPARATOR } from './businessRuleFieldUtils';
@@ -632,7 +631,6 @@ function CardPropertyMatchModal({ show, onClose, onSelect, existingFieldLabels, 
   const [expandedTimeUnit, setExpandedTimeUnit] = useState(true);
   const [expandedCustomFields, setExpandedCustomFields] = useState(true);
   const [selectedBoardId, setSelectedBoardId] = useState('');
-  const [selectedTemplateId, setSelectedTemplateId] = useState('');
   const [showDisabled, setShowDisabled] = useState(false);
   const [filterText, setFilterText] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
@@ -645,11 +643,11 @@ function CardPropertyMatchModal({ show, onClose, onSelect, existingFieldLabels, 
   const {
     regularFields, isLoadingRegularFields, getRegularFields, boardWorkflowsByBoard,
     timeUnits, isLoadingTimeUnits, getTimeUnits, subqueryFields, getSubqueryFields, isLoadingSubqueryFields,
-    taskFields, getTaskFields,
+    taskFields, getTaskFields, ruleBoardIds,
   } = useBusinessRuleReducer((s) => s);
 
   const { customFields, isLoadingCustomFields } = useCustomFieldsByTrigger({
-    show: show && showCustomFields, triggerTypeId, boardId: selectedBoardId, templateId: selectedTemplateId, showDisabled, search: debouncedSearch,
+    show: show && showCustomFields, triggerTypeId, boardId: selectedBoardId, showDisabled, search: debouncedSearch,
   });
 
   const { workspaces, listAllWorkspaces } = useWorkSpaceReducer((s) => s);
@@ -703,13 +701,13 @@ function CardPropertyMatchModal({ show, onClose, onSelect, existingFieldLabels, 
   useEffect(() => {
     if (!show || !list) return;
     // Same board / template as the custom-field list it narrows, or the two never overlap.
-    getSubqueryFields({ params: { trigger_type_id: triggerTypeId, list: list || undefined, board_ids: selectedBoardId || defaultBoardId || undefined, template_id: selectedTemplateId || undefined } });
-  }, [show, list, triggerTypeId, defaultBoardId, selectedBoardId, selectedTemplateId]);
+    getSubqueryFields({ params: { trigger_type_id: triggerTypeId, list: list || undefined, board_ids: selectedBoardId || ruleBoardIds || undefined } });
+  }, [show, list, triggerTypeId, ruleBoardIds, selectedBoardId]);
 
   useEffect(() => {
     if (!show || !allowTaskFields) return;
-    getTaskFields({ params: { trigger_type_id: triggerTypeId, list: list || undefined, board_ids: selectedBoardId || defaultBoardId || undefined } });
-  }, [show, list, allowTaskFields, triggerTypeId, defaultBoardId, selectedBoardId]);
+    getTaskFields({ params: { trigger_type_id: triggerTypeId, list: list || undefined, board_ids: selectedBoardId || ruleBoardIds || undefined } });
+  }, [show, list, allowTaskFields, triggerTypeId, ruleBoardIds, selectedBoardId]);
 
   useEffect(() => {
     if (!show || !showTimeUnit) return;
@@ -927,7 +925,6 @@ function CardPropertyMatchModal({ show, onClose, onSelect, existingFieldLabels, 
                         </button>
                       </div>
                     </div>
-                    <FormTemplateFilter show={show} boardId={selectedBoardId} value={selectedTemplateId} onChange={setSelectedTemplateId} />
                     <DisabledFieldsToggle checked={showDisabled} onChange={setShowDisabled} />
                   </div>
 
@@ -1655,13 +1652,12 @@ function RefineUpdateCriteriaModal({ show, onClose, onSelect, existingFieldLabel
   const [expandedRegularFields, setExpandedRegularFields] = useState(true);
   const [expandedCustomFields, setExpandedCustomFields] = useState(true);
   const [selectedBoardId, setSelectedBoardId] = useState('');
-  const [selectedTemplateId, setSelectedTemplateId] = useState('');
   const [showDisabled, setShowDisabled] = useState(false);
   const [filterText, setFilterText] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
 
   const { customFields, isLoadingCustomFields } = useCustomFieldsByTrigger({
-    show, triggerTypeId, boardId: selectedBoardId, templateId: selectedTemplateId, showDisabled, search: debouncedSearch,
+    show, triggerTypeId, boardId: selectedBoardId, showDisabled, search: debouncedSearch,
   });
   const { thenActionRegularFields, isLoadingThenActionFields, getThenActionFields } = useBusinessRuleReducer((s) => s);
   const { workspaces, listAllWorkspaces } = useWorkSpaceReducer((s) => s);
@@ -1820,7 +1816,6 @@ function RefineUpdateCriteriaModal({ show, onClose, onSelect, existingFieldLabel
                       </button>
                     </div>
                   </div>
-                  <FormTemplateFilter show={show} boardId={selectedBoardId} value={selectedTemplateId} onChange={setSelectedTemplateId} />
                   <DisabledFieldsToggle checked={showDisabled} onChange={setShowDisabled} />
                 </div>
 
@@ -2019,14 +2014,13 @@ InternalUsersPickerModal.propTypes = {
 function CustomFieldPickerModal({ show, onClose, onApply, triggerTypeId }) {
   const [expanded, setExpanded] = useState(true);
   const [selectedBoardId, setSelectedBoardId] = useState('');
-  const [selectedTemplateId, setSelectedTemplateId] = useState('');
   const [showDisabled, setShowDisabled] = useState(false);
   const [filterText, setFilterText] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [selectedFieldKeys, setSelectedFieldKeys] = useState([]);
 
   const { customFields, isLoadingCustomFields } = useCustomFieldsByTrigger({
-    show, triggerTypeId, boardId: selectedBoardId, templateId: selectedTemplateId, showDisabled, search: debouncedSearch,
+    show, triggerTypeId, boardId: selectedBoardId, showDisabled, search: debouncedSearch,
   });
   const { workspaces, listAllWorkspaces } = useWorkSpaceReducer((s) => s);
 
@@ -2132,7 +2126,6 @@ function CustomFieldPickerModal({ show, onClose, onApply, triggerTypeId }) {
                       </button>
                     </div>
                   </div>
-                  <FormTemplateFilter show={show} boardId={selectedBoardId} value={selectedTemplateId} onChange={setSelectedTemplateId} />
                   <DisabledFieldsToggle checked={showDisabled} onChange={setShowDisabled} />
                 </div>
 
@@ -2201,7 +2194,6 @@ function CardFieldPickerModal({ show, onClose, onApply, triggerTypeId, actionTyp
   const [expandedTimeUnit, setExpandedTimeUnit] = useState(true);
   const [expandedCustomFields, setExpandedCustomFields] = useState(true);
   const [selectedBoardId, setSelectedBoardId] = useState('');
-  const [selectedTemplateId, setSelectedTemplateId] = useState('');
   const [showDisabled, setShowDisabled] = useState(false);
   const [filterText, setFilterText] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
@@ -2217,7 +2209,7 @@ function CardFieldPickerModal({ show, onClose, onApply, triggerTypeId, actionTyp
   } = useBusinessRuleReducer((s) => s);
 
   const { customFields, isLoadingCustomFields } = useCustomFieldsByTrigger({
-    show: show && !isActionMode, triggerTypeId, boardId: selectedBoardId, templateId: selectedTemplateId, showDisabled, search: debouncedSearch,
+    show: show && !isActionMode, triggerTypeId, boardId: selectedBoardId, showDisabled, search: debouncedSearch,
   });
 
   const { workspaces, listAllWorkspaces } = useWorkSpaceReducer((s) => s);
@@ -2469,7 +2461,6 @@ function CardFieldPickerModal({ show, onClose, onApply, triggerTypeId, actionTyp
                           </button>
                         </div>
                       </div>
-                      <FormTemplateFilter show={show} boardId={selectedBoardId} value={selectedTemplateId} onChange={setSelectedTemplateId} />
                       <DisabledFieldsToggle checked={showDisabled} onChange={setShowDisabled} />
                     </div>
 
@@ -5055,6 +5046,13 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
   const [rawSummaryBySectionId, setRawSummaryBySectionId] = useState({});
   const [genericActionValues, setGenericActionValues] = useState({});
   const [boardConditionRows, setBoardConditionRows] = useState([{ id: 'board-0', boardId: '', joinWord: 'OR' }]);
+  const ruleBoardIds = boardConditionRows.map((row) => row.boardId).filter(Boolean).join(',');
+  const setStoreRuleBoardIds = useBusinessRuleReducer((state) => state.setRuleBoardIds);
+  // Declared before the field-list effects below so they read the current boards.
+  useEffect(() => {
+    setStoreRuleBoardIds(ruleBoardIds);
+    return () => setStoreRuleBoardIds('');
+  }, [ruleBoardIds]);
   // The first-board auto-fill effect below must only ever apply once per modal-open
   // session — otherwise a late-resolving (or re-fetched) workspaces list can silently
   // refill the board condition after the user has explicitly cleared it via the row's
@@ -5290,7 +5288,7 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
   const getThenActionFieldsByTypeForCreate = useBusinessRuleReducer((state) => state.getThenActionFieldsByType);
   useEffect(() => {
     if (createActionTypeId != null && createCardActions.length > 0) getThenActionFieldsByTypeForCreate(createActionTypeId);
-  }, [createActionTypeId, createCardActions.length]);
+  }, [createActionTypeId, createCardActions.length, ruleBoardIds]);
   const updateActionTypeId = sortedTriggerActions.find((a) => a.group_type === 'update_card')?.action_type_id;
 
   // Update card offers only the blockers, types, stickers and tags of the rule's boards: one from
@@ -5298,7 +5296,6 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
   const updateCardCatalog = useBusinessRuleReducer((state) => state.thenActionFieldsByType[String(updateActionTypeId)]);
   const boardChoicesByKey = useBusinessRuleReducer((state) => state.boardChoicesByKey);
   const getBoardChoices = useBusinessRuleReducer((state) => state.getBoardChoices);
-  const ruleBoardIds = boardConditionRows.map((row) => row.boardId).filter(Boolean).join(',');
   // Remove stickers has no choices of its own, so both sticker actions read the Add stickers field.
   const getUpdateFieldId = (actionKey) => {
     const choiceKey = STICKER_UPDATE_KEYS.includes(actionKey) ? 'add_stickers' : actionKey;
@@ -5323,7 +5320,7 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
     .join(',');
   useEffect(() => {
     if (updateActionTypeId != null && updateActions.length > 0) getThenActionFieldsByTypeForCreate(updateActionTypeId);
-  }, [updateActionTypeId, updateActions.length]);
+  }, [updateActionTypeId, updateActions.length, ruleBoardIds]);
   useEffect(() => {
     if (ruleBoardIds && boardChoiceFieldIds) boardChoiceFieldIds.split(',').forEach((id) => getBoardChoices(id, ruleBoardIds));
   }, [ruleBoardIds, boardChoiceFieldIds]);

@@ -21,7 +21,7 @@ const OPTION_FIELD_TYPES = ['dropdown', 'radio', 'multiselect', 'checkbox'];
 // "Add new action" link that opens the common field picker, and every picked field becomes
 // its own card, like the Link the card section.
 function GenericActionFields({ action, value, defaultBoardId, startOpen = false, inCard = false, onChange }) {
-  const { thenActionFieldsByType, getThenActionFieldsByType, fieldDetailsByKey, getFieldDetails } = useBusinessRuleReducer((s) => s);
+  const { thenActionFieldsByType, getThenActionFieldsByType, fieldDetailsByKey, getFieldDetails, ruleBoardIds } = useBusinessRuleReducer((s) => s);
   const entry = thenActionFieldsByType[String(action.action_type_id)];
   const [showFieldPicker, setShowFieldPicker] = useState(false);
   const [selectedFieldKey, setSelectedFieldKey] = useState(null);
@@ -29,7 +29,7 @@ function GenericActionFields({ action, value, defaultBoardId, startOpen = false,
 
   useEffect(() => {
     if (action.action_type_id != null) getThenActionFieldsByType(action.action_type_id);
-  }, [action.action_type_id]);
+  }, [action.action_type_id, ruleBoardIds]);
 
   const catalogFields = entry && !entry.isLoading ? [...entry.regularFields, ...entry.customFields] : [];
   const fields = isCopyValuesAction(action) ? catalogFields.map((f) => ({ ...f, field_type: 'none', property_key: undefined })) : catalogFields;

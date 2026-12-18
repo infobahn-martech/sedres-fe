@@ -167,10 +167,16 @@ const useBusinessRuleReducer = create((set, get) => ({
     thenActionCustomFields: [],
     thenActionTimeUnits: [],
 
+    // Boards picked in the rule's AND Board rows; every field list is scoped to them (empty = all fields).
+    ruleBoardIds: '',
+    setRuleBoardIds: (ruleBoardIds) => set({ ruleBoardIds }),
+
     getThenActionFields: async (actionTypeId, { params } = {}) => {
         try {
             set({ isLoadingThenActionFields: true });
-            const { data } = await businessRuleService.getThenActionFields(actionTypeId, { params });
+            const { data } = await businessRuleService.getThenActionFields(actionTypeId, {
+                params: { board_ids: get().ruleBoardIds || undefined, ...params },
+            });
             set({
                 thenActionRegularFields: data?.data?.regular_fields ?? [],
                 thenActionCustomFields: data?.data?.custom_fields ?? [],
@@ -196,7 +202,9 @@ const useBusinessRuleReducer = create((set, get) => ({
             },
         }));
         try {
-            const { data } = await businessRuleService.getThenActionFields(actionTypeId);
+            const { data } = await businessRuleService.getThenActionFields(actionTypeId, {
+                params: { board_ids: get().ruleBoardIds || undefined },
+            });
             set((state) => ({
                 thenActionFieldsByType: {
                     ...state.thenActionFieldsByType,
