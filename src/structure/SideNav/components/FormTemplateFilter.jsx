@@ -7,13 +7,14 @@ import SearchableSelect from '../../../components/form/SearchableSelect';
 // copied per form template, so the same field name repeats until one template is picked; the
 // chosen template_id is sent with the custom-field request and is not saved with the rule.
 // The choices come from form_template/all_templates and are labelled by template_desc.
-function FormTemplateFilter({ show, value, onChange }) {
+function FormTemplateFilter({ show, boardId, value, onChange }) {
   const allTemplates = useFormTemplateReducer((s) => s.allTemplates);
   const getAllTemplates = useFormTemplateReducer((s) => s.getAllTemplates);
 
+  // all_templates requires a board_id, so nothing is listed until a board is picked.
   useEffect(() => {
-    if (show && allTemplates === null) getAllTemplates();
-  }, [show, allTemplates]);
+    if (show && boardId) getAllTemplates(boardId);
+  }, [show, boardId]);
 
   const options = useMemo(
     () => (allTemplates ?? []).map((tpl) => ({
@@ -48,6 +49,7 @@ function FormTemplateFilter({ show, value, onChange }) {
 
 FormTemplateFilter.propTypes = {
   show: PropTypes.bool,
+  boardId: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
   value: PropTypes.string.isRequired,
   onChange: PropTypes.func.isRequired,
 };

@@ -111,10 +111,10 @@ const useFormTemplateReducer = create((set) => ({
     }
   },
 
-  getAllTemplates: async () => {
+  getAllTemplates: async (boardId) => {
     try {
       set({ isLoadingAllTemplates: true });
-      const { data } = await formTemplateService.getAllTemplates();
+      const { data } = await formTemplateService.getAllTemplates(undefined, boardId);
       set({ allTemplates: data?.data ?? [], isLoadingAllTemplates: false });
     } catch (error) {
       const { error: showError } = useAlertReducer.getState();

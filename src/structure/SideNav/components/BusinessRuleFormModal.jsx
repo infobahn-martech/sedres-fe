@@ -927,7 +927,7 @@ function CardPropertyMatchModal({ show, onClose, onSelect, existingFieldLabels, 
                         </button>
                       </div>
                     </div>
-                    <FormTemplateFilter show={show} value={selectedTemplateId} onChange={setSelectedTemplateId} />
+                    <FormTemplateFilter show={show} boardId={selectedBoardId} value={selectedTemplateId} onChange={setSelectedTemplateId} />
                     <DisabledFieldsToggle checked={showDisabled} onChange={setShowDisabled} />
                   </div>
 
@@ -1820,7 +1820,7 @@ function RefineUpdateCriteriaModal({ show, onClose, onSelect, existingFieldLabel
                       </button>
                     </div>
                   </div>
-                  <FormTemplateFilter show={show} value={selectedTemplateId} onChange={setSelectedTemplateId} />
+                  <FormTemplateFilter show={show} boardId={selectedBoardId} value={selectedTemplateId} onChange={setSelectedTemplateId} />
                   <DisabledFieldsToggle checked={showDisabled} onChange={setShowDisabled} />
                 </div>
 
@@ -2132,7 +2132,7 @@ function CustomFieldPickerModal({ show, onClose, onApply, triggerTypeId }) {
                       </button>
                     </div>
                   </div>
-                  <FormTemplateFilter show={show} value={selectedTemplateId} onChange={setSelectedTemplateId} />
+                  <FormTemplateFilter show={show} boardId={selectedBoardId} value={selectedTemplateId} onChange={setSelectedTemplateId} />
                   <DisabledFieldsToggle checked={showDisabled} onChange={setShowDisabled} />
                 </div>
 
@@ -2469,7 +2469,7 @@ function CardFieldPickerModal({ show, onClose, onApply, triggerTypeId, actionTyp
                           </button>
                         </div>
                       </div>
-                      <FormTemplateFilter show={show} value={selectedTemplateId} onChange={setSelectedTemplateId} />
+                      <FormTemplateFilter show={show} boardId={selectedBoardId} value={selectedTemplateId} onChange={setSelectedTemplateId} />
                       <DisabledFieldsToggle checked={showDisabled} onChange={setShowDisabled} />
                     </div>
 
