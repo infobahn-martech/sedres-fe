@@ -5,16 +5,16 @@ import { isTaskField } from './businessRuleFieldUtils';
 // Shared by every picker that scopes custom fields to a trigger type (card property
 // match, refine update criteria, ...) so the trigger_type_id filtering logic lives in
 // one place instead of being duplicated per modal.
-function useCustomFieldsByTrigger({ show, triggerTypeId, boardId, templateId, showDisabled, narrowDisabled = true, search, includeTaskFields = false }) {
-  const { customFields, isLoadingCustomFields, getCustomFields } = useBusinessRuleReducer((s) => s);
+function useCustomFieldsByTrigger({ show, triggerTypeId, boardId, showDisabled, narrowDisabled = true, search, includeTaskFields = false }) {
+  const { customFields, isLoadingCustomFields, getCustomFields, ruleBoardIds } = useBusinessRuleReducer((s) => s);
 
   // A single effect (instead of a separate "on open" + "on filter change" pair) so
   // toggling the board/disabled/search filters right after opening can't race an
   // in-flight initial fetch and have a stale, unfiltered response win.
   useEffect(() => {
     if (!show) return;
-    getCustomFields({ params: { board_ids: boardId || undefined, template_id: templateId || undefined, show_disabled: showDisabled ? 1 : undefined, search: search || undefined, trigger_type_id: triggerTypeId } });
-  }, [show, boardId, templateId, showDisabled, search, triggerTypeId]);
+    getCustomFields({ params: { board_ids: boardId || ruleBoardIds || undefined, show_disabled: showDisabled ? 1 : undefined, search: search || undefined, trigger_type_id: triggerTypeId } });
+  }, [show, boardId, ruleBoardIds, showDisabled, search, triggerTypeId]);
 
   // Some backend responses include a per-field `disabled` flag and return
   // enabled+disabled together for show_disabled=1 (needs narrowing here); others
