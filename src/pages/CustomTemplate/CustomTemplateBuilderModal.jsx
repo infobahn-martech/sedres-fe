@@ -14,6 +14,7 @@ import useFormTemplateReducer from "../../store/FormTemplateReducer";
 import useBillingEntityReducer from "../../store/BillingEntityReducer";
 import usePortReducer from "../../store/PortReducer";
 import useKanbanManagementReducer from "../../store/KanbanManagementReducer";
+import useTimeObjectReducer from "../../store/TimeObjectReducer";
 import { mapBillingEntitiesToOptions, mapPortsToOptions } from "../../shared/helpers/callFileFormOptions";
 import "../../design/css/common/CardForm.css";
 import "../../design/scss/general.scss";
@@ -429,9 +430,11 @@ const buildTimeObjectTypeKey = (apiFieldTypes) => {
     return match ? String(match.type_key ?? "").toLowerCase() : "time_object";
 };
 
-// The time_object master list isn't fetched by the builder, so the Time Object
-// "Master Data" picker has nothing to offer yet.
-const TIME_OBJECT_OPTIONS = [];
+// Time Object "Master Data" options come from the time_object master list.
+const buildTimeObjectOptions = (timeObjects) => (timeObjects ?? []).map((t) => ({
+    value: String(t.time_object_id ?? ""),
+    label: String(t.time_object ?? ""),
+}));
 
 // Master Data modules come from the master_lookups API.
 const buildMasterModuleOptions = (masterLookups) => (masterLookups ?? []).map((m) => ({
@@ -959,6 +962,12 @@ function TemplateBuilderBody({ initialTemplate = null, onClose, onSaved }) {
     const optionsSourceTypes = useMemo(() => buildOptionsSourceTypeSet(fieldTypes), [fieldTypes]);
     const masterModuleOptions = useMemo(() => buildMasterModuleOptions(masterLookups), [masterLookups]);
     const timeObjectTypeKey = useMemo(() => buildTimeObjectTypeKey(fieldTypes), [fieldTypes]);
+    const timeObjects = useTimeObjectReducer((s) => s.timeObjects);
+    const getTimeObjects = useTimeObjectReducer((s) => s.getTimeObjects);
+    const timeObjectOptions = useMemo(() => buildTimeObjectOptions(timeObjects), [timeObjects]);
+    useEffect(() => {
+        getTimeObjects({ limit: 1000 });
+    }, [getTimeObjects]);
 
     const activeTab = tabs.find((t) => t.id === activeTabId) ?? tabs[0];
     // The first tab is the template's default — it and its email preview can't be removed.
@@ -2077,7 +2086,7 @@ function TemplateBuilderBody({ initialTemplate = null, onClose, onSaved }) {
                                         masterModuleOptions={masterModuleOptions}
                                         masterModulesLoading={isLoadingMasterLookups}
                                         dropdownFieldLabels={dropdownFieldLabels}
-                                        timeObjectOptions={TIME_OBJECT_OPTIONS}
+                                        timeObjectOptions={timeObjectOptions}
                                         optionsFieldTypes={optionsFieldTypes}
                                         optionsSourceTypes={optionsSourceTypes}
                                         timeObjectTypeKey={timeObjectTypeKey}
