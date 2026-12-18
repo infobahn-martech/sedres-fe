@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { FiX } from 'react-icons/fi';
 import InlineTextDropdown from './InlineTextDropdown';
@@ -17,7 +17,14 @@ function CreateCardActionCard({ action, catalog, defaultBoardId, copyable = true
   const [showCopyDetails, setShowCopyDetails] = useState(false);
   const [showCardDetails, setShowCardDetails] = useState(false);
 
-  const cardFields = catalog?.cardFields ?? EMPTY_LIST;
+  // Custom fields come in their own lists (custom_fields, copy_custom_fields); skip any card_fields already carries.
+  // Memoized: CardDetailsModal re-runs its option loading whenever this array changes identity.
+  const cardFields = useMemo(() => {
+    const base = catalog?.cardFields ?? EMPTY_LIST;
+    const extra = [...(catalog?.customFields ?? EMPTY_LIST), ...(catalog?.copyCustomFields ?? EMPTY_LIST)];
+    const seen = new Set(base.map(getGenericFieldKey));
+    return [...base, ...extra.filter((c) => !seen.has(getGenericFieldKey(c)) && seen.add(getGenericFieldKey(c)))];
+  }, [catalog?.cardFields, catalog?.customFields, catalog?.copyCustomFields]);
   const copyFields = catalog?.copyFields ?? EMPTY_LIST;
 
   const titleCopyKey = copyFields.find((f) => String(f.field_label).trim().toLowerCase() === 'title')?.field_key;
@@ -106,11 +113,13 @@ function CreateCardActionCard({ action, catalog, defaultBoardId, copyable = true
         show={showCopyDetails}
         copyFields={copyFields}
         copyKeys={action.copyKeys}
+        copyCustomFields={catalog?.copyCustomFields ?? EMPTY_LIST}
+        copyCustomKeys={action.copyCustomKeys ?? EMPTY_LIST}
         onClose={cancelEdit}
-        onContinue={(copyKeys) => {
+        onContinue={(copyKeys, copyCustomKeys) => {
           // A copied field is greyed out in Card details, so a value typed for it earlier is dropped.
           const copied = cardFields.filter((f) => isCopiedCardField(f, copyFields, copyKeys)).map(getGenericFieldKey);
-          set({ copyKeys, fields: Object.fromEntries(Object.entries(action.fields).filter(([key]) => !copied.includes(key))) });
+          set({ copyKeys, copyCustomKeys, fields: Object.fromEntries(Object.entries(action.fields).filter(([key]) => !copied.includes(key))) });
           setShowCopyDetails(false);
           setShowCardDetails(true);
         }}

@@ -430,6 +430,41 @@ $card-section: #eaecee;
     height: auto;
   }
 
+  // With 100+ custom fields the form panel must take the row height instead of the content height,
+  // otherwise its scroller collapses to its padding and the rows cannot be reached.
+  .cf-section.general-info-section.general-info-section--add-mode .general-add-3col-layout {
+    grid-template-rows: minmax(0, 1fr) !important;
+  }
+
+  .general-add-form-panel {
+    height: auto;
+    min-height: 0;
+  }
+
+  .general-add-form-scroll {
+    height: auto;
+    flex: 1 1 0;
+    min-height: 0;
+  }
+
+  // Narrow windows (CardForm.css, max-width 1200px) stack the layout at its content height, so the
+  // modal body itself scrolls and the form panel must not be sized from a flex basis of 0.
+  @media (max-width: 1200px) {
+    overflow-y: auto;
+
+    .cf-section.general-info-section.general-info-section--add-mode .general-add-3col-layout {
+      grid-template-rows: auto !important;
+    }
+
+    .general-add-form-panel,
+    .general-add-form-scroll {
+      flex: none;
+      height: auto;
+      max-height: none;
+      overflow: visible;
+    }
+  }
+
   .br-card-details-sidebar {
     width: 100%;
     overflow: visible;
