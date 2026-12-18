@@ -354,6 +354,8 @@ const buildTabsFromTemplate = (template) => {
         tabKey: tab.tabKey ?? tab.tab_key ?? null,
         name: tab.name ?? tab.tab_label ?? "",
         sections: tab.sections ?? [],
+        // Saved email_preview of 0 means the user removed the preview section.
+        emailPreviewOff: String(tab.emailPreview ?? tab.email_preview ?? "") === "0",
         fields: sortFieldsByLayout((tab.fields ?? []).map(mapTemplateField)),
         subTabs: prefix === "tab"
             ? (tab.subTabs ?? tab.subtabs ?? []).map((sub) => mapTab(sub, "subtab"))
@@ -933,8 +935,10 @@ function TemplateBuilderBody({ initialTemplate = null, onClose, onSaved }) {
     const [dragOverTabId, setDragOverTabId] = useState(null);
     const [deleteFieldRequest, setDeleteFieldRequest] = useState(null);
     // Tab/subtab ids whose email preview the user removed; those fall back to
-    // the normal field grid. Builder-session only — not part of the save payload.
-    const [hiddenEmailPreviewIds, setHiddenEmailPreviewIds] = useState(() => new Set());
+    // the normal field grid. Sent on save as email_preview: 0.
+    const [hiddenEmailPreviewIds, setHiddenEmailPreviewIds] = useState(() => new Set(
+        tabs.flatMap((t) => [t, ...(t.subTabs ?? [])]).filter((t) => t.emailPreviewOff).map((t) => t.id),
+    ));
     // Undo stack of pre-change snapshots. Every update already produces new
     // objects, so a snapshot is just references — no deep copy needed.
     const [undoStack, setUndoStack] = useState([]);
@@ -970,8 +974,6 @@ function TemplateBuilderBody({ initialTemplate = null, onClose, onSaved }) {
     }, [getTimeObjects]);
 
     const activeTab = tabs.find((t) => t.id === activeTabId) ?? tabs[0];
-    // The first tab is the template's default — it and its email preview can't be removed.
-    const isFirstTabActive = activeTab?.id === tabs[0]?.id;
     // Whether a field may be deleted is the API's call (is_deletable).
     const isFieldRemovable = (field) => canEditField(field, "delete");
     const hasSubTabs = Boolean(activeTab?.subTabs?.length);
@@ -1616,7 +1618,7 @@ function TemplateBuilderBody({ initialTemplate = null, onClose, onSaved }) {
     };
 
     const buildTabPayload = (tab, tabIndex) => {
-        const hasEmailPreview = Boolean(getEmailPreviewSubject(tab.name));
+        const hasEmailPreview = Boolean(getEmailPreviewSubject(tab.name)) && !hiddenEmailPreviewIds.has(tab.id);
         const payload = {
             tab_label: tab.name,
             is_system: tab.tabKey ? 1 : 0,
@@ -1634,7 +1636,7 @@ function TemplateBuilderBody({ initialTemplate = null, onClose, onSaved }) {
         if (tab.tabId) payload.tab_id = Number(tab.tabId);
         if (tab.subTabs?.length) {
             payload.subtabs = tab.subTabs.map((sub, subIndex) => {
-                const subHasEmailPreview = Boolean(getEmailPreviewSubject(tab.name, sub.name));
+                const subHasEmailPreview = Boolean(getEmailPreviewSubject(tab.name, sub.name)) && !hiddenEmailPreviewIds.has(sub.id);
                 const subPayload = {
                     tab_label: sub.name,
                     is_system: sub.tabKey ? 1 : 0,
@@ -2227,7 +2229,7 @@ function TemplateBuilderBody({ initialTemplate = null, onClose, onSaved }) {
                                                 </div>
                                                 <TemplateEmailPreview
                                                     subject={emailSubject}
-                                                    onClose={isFirstTabActive ? undefined : handleRemoveEmailPreview}
+                                                    onClose={handleRemoveEmailPreview}
                                                 />
                                             </div>
                                         ) : previewFields.length > 0 ? (
