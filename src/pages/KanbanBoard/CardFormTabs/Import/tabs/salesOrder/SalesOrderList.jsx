@@ -420,6 +420,8 @@ const SalesOrderList = ({
   const isDaRoleUser = String(userRoleId ?? "") === "22";
   const canViewActionColumn = isDaContext && (isPortManagerOrOperator || isDaRoleUser);
   const callId = card?.call_id ?? card?.callId ?? null;
+  // The board card id: two cards of one call (after a per-SO split) must not share action state or drafts.
+  const boardCardId = card?.id ?? card?.card_id ?? card?.cardId ?? null;
   // Deleted items are filtered purely from the API's own status field now — confirmed via
   // testing that da/da_delete_sales_line_item's response and sales_order/get_so_items_by_call
   // both reliably send item_status: "Cancelled" for a deleted row, and mapSalesOrderResponse.js
@@ -702,12 +704,12 @@ const SalesOrderList = ({
   const fetchSoActionState = useCallback(() => {
     if (!callId) return;
     daService
-      .getActionState(callId)
+      .getActionState(callId, boardCardId)
       .then(({ data }) =>
         setSoActionState(data?.status === "success" ? data.data ?? SO_ACTION_STATE_DEFAULT : SO_ACTION_STATE_DEFAULT)
       )
       .catch(() => setSoActionState(SO_ACTION_STATE_DEFAULT));
-  }, [callId]);
+  }, [callId, boardCardId]);
 
   // soActionStateResetToken is bumped by CardForm's handleClose on every close (see there) —
   // closing and reopening the SAME card doesn't necessarily remount this component, so callId
@@ -717,7 +719,7 @@ const SalesOrderList = ({
   // card resumes where it was left.
   useEffect(() => {
     setSoActionState(SO_ACTION_STATE_DEFAULT);
-  }, [callId, soActionStateResetToken]);
+  }, [callId, boardCardId, soActionStateResetToken]);
 
 
   // The header action button reflects and acts on the DA record's REAL current stage.
@@ -1191,7 +1193,7 @@ const SalesOrderList = ({
       return;
     }
     try {
-      const { data } = await daService.getActionEmailDraft(callId);
+      const { data } = await daService.getActionEmailDraft(callId, boardCardId);
       // The SRT request has no manual fallback: the backend refuses the draft until the SO Confirmation exists.
       if (isSrtFlow && data?.status === "error") {
         useAlertReducer.getState().error(data.message || "Failed to load the SRT request email draft.");
@@ -1393,6 +1395,7 @@ const SalesOrderList = ({
 
       const formData = new FormData();
       formData.append("call_id", callId);
+    if (boardCardId) formData.append("card_id", boardCardId);
       formData.append("to", emailData?.to ?? "");
       formData.append("cc", emailData?.cc ?? "");
       formData.append("subject", emailData?.subject ?? "");
@@ -1466,7 +1469,7 @@ const SalesOrderList = ({
     }
     setIsRecordingDaClientDecision(true);
     try {
-      const { data } = await daService.recordClientDecision({ call_id: callId, decision });
+      const { data } = await daService.recordClientDecision({ call_id: callId, card_id: boardCardId, decision });
       if (!data || data.status === "error" || data.status === false) {
         useAlertReducer.getState().error(data?.message || "Failed to record the client's decision.");
         return null;
@@ -1638,6 +1641,7 @@ const SalesOrderList = ({
     }
     const formData = new FormData();
     formData.append("call_id", callId);
+    if (boardCardId) formData.append("card_id", boardCardId);
     setIsUploadingApprovedSo(true);
     setApprovedSoUploadError("");
     try {

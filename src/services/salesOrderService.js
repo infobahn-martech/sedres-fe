@@ -3,12 +3,18 @@ import Gateway from "../gateway/gateway";
 /**
  * @param {string|number} callId
  * @param {"Marine"|"Husbandry"} [soType] - sent as `so_type` when provided
+ * @param {{ cardId?: string|number, salesOrderId?: string|number }} [opts] - card scoping for split cards
  */
-const getSoItemsByCall = (callId, soType) =>
-  Gateway.get(
+const getSoItemsByCall = (callId, soType, opts = {}) => {
+  const params = {};
+  if (soType) params.so_type = soType;
+  if (opts.cardId) params.card_id = opts.cardId;
+  if (opts.salesOrderId) params.sales_order_id = opts.salesOrderId;
+  return Gateway.get(
     `sales_order/get_so_items_by_call/${encodeURIComponent(String(callId))}`,
-    soType ? { params: { so_type: soType } } : undefined
+    Object.keys(params).length ? { params } : undefined
   );
+};
 
 /**
  * @param {Array<number>} soItemIds

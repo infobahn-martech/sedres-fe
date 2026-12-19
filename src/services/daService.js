@@ -40,7 +40,8 @@ const sendActionEmail = (formData) =>
  * confirmed via a live response 2026-09-15; feed it back into sendActionEmail's FormData.
  * document_url (added to the response 2026-09-15) is that same document's file URL — lets the
  * pre-loaded attachment actually be opened/previewed instead of only shown by name. */
-const getActionEmailDraft = (callId) => Gateway.get(`/da/da_action_email_draft/${callId}`);
+const getActionEmailDraft = (callId, cardId) =>
+  Gateway.get(`/da/da_action_email_draft/${callId}`, cardId ? { params: { card_id: cardId } } : undefined);
 /** @param {FormData} formData - call_id + invoice file(s), multipart/form-data */
 const uploadInvoice = (formData) =>
   Gateway.post('/da/da_upload_invoice', formData, {
@@ -59,7 +60,8 @@ const recordClientDecision = (payload) => Gateway.post('/da/da_record_client_dec
  * Authoritative Sales Order operator/supervisor workflow button state — replaces the old
  * local justApproved/justRejected/isSoApprovalEmailPendingDecision heuristics in
  * SalesOrderList.jsx. `status: "error"` (e.g. "Call not found") on failure. */
-const getActionState = (callId) => Gateway.get(`/da/action_state/${callId}`);
+const getActionState = (callId, cardId) =>
+  Gateway.get(`/da/action_state/${callId}`, cardId ? { params: { card_id: cardId } } : undefined);
 /** @param {{ cards: Array<{ call_id: number, card_id: number }> }} payload
  * @returns {Promise<{ data: { status: true, batch_id: number, batch_number: string }
  *   | { status: false|'error', message: string } }>}
@@ -345,18 +347,15 @@ const sendFinalInvoiceEmail = (formData) =>
     headers: { 'Content-Type': 'multipart/form-data' },
   });
 
-/** @param {number[]} callIds
- * @param {number[]} cardIds
+/** @param {{ call_id: number, card_id: number, sales_order_ids?: number[] }[]} cards - sales_order_ids omitted = all SOs
  * @returns {Promise<{ data: { status: 'success', data: { cards: { call_id: number, card_id: number }[], to: string,
  *   cc: string, subject: string, body: string, attachments: { stage_document_id: number, name: string,
  *   url: string }[] } } | { status: 'error', message: string } }>}
  * Prefilled SCC approval email for the ticked L&T "SO sent for SCC" cards. */
-const getSccApprovalEmailDraft = (callIds, cardIds) =>
-  Gateway.get('/da/scc_approval_email_draft', {
-    params: { call_ids: callIds.join(','), card_ids: cardIds.join(',') },
-  });
+const getSccApprovalEmailDraft = (cards) =>
+  Gateway.get('/da/scc_approval_email_draft', { params: { cards: JSON.stringify(cards) } });
 
-/** @param {FormData} formData - call_ids, card_ids, to, cc, subject, body, attachments[]?, multipart/form-data.
+/** @param {FormData} formData - cards (JSON), to, cc, subject, body, attachments[]?, multipart/form-data.
  * @returns {Promise<{ data: { status: 'success', data: { moved_to_scc_received?: { call_id: number,
  *   card_id: number }[], card_positions?: { call_id: number, card_id: number, board_id: number,
  *   swimlane_id: number, column_id: number, column_name: string, da_flow_id: number|null, da_step: string|null,
