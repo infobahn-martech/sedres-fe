@@ -248,23 +248,25 @@ function Comments({ card }) {
     const [expandAll] = useState(false);
     const [sendAsEmail, setSendAsEmail] = useState(false);
     const [emailFrom, setEmailFrom] = useState("");
-    const [emailTo, setEmailTo] = useState("");
+    // null = not typed by the user, so "To" follows the mentions
+    const [emailToDraft, setEmailToDraft] = useState(null);
 
     const fromEmail = useAuthReducer((state) => state.profileData?.email);
 
     const cardId = getCardId(card);
     const hasComments = comments.length > 0;
 
-    const mentionedNames = useMemo(
+    const mentionedEmails = useMemo(
         () =>
             managers
                 .filter((manager) =>
                     selectedMentionUserIds.some((id) => String(id) === String(manager.user_id))
                 )
-                .map((manager) => manager.user_name)
+                .map((manager) => manager.email)
                 .filter(Boolean),
         [managers, selectedMentionUserIds]
     );
+    const emailTo = emailToDraft ?? mentionedEmails.join(", ");
 
     const mentionableNames = useMemo(
         () => managers.map((manager) => manager.user_name).filter(Boolean),
@@ -314,12 +316,6 @@ function Comments({ card }) {
     useEffect(() => {
         if (fromEmail && !emailFrom) setEmailFrom(fromEmail);
     }, [fromEmail, emailFrom]);
-
-    useEffect(() => {
-        if (mentionedNames.length > 0 && !emailTo) {
-            setEmailTo(mentionedNames.join(", "));
-        }
-    }, [mentionedNames, emailTo]);
 
     useEffect(() => {
         let cancelled = false;
@@ -454,6 +450,7 @@ function Comments({ card }) {
         setCommentText("");
         setSelectedMentionUserIds([]);
         setAttachmentFiles([]);
+        setEmailToDraft(null);
         closeMentionDropdown();
     }, [closeMentionDropdown]);
 
@@ -468,10 +465,11 @@ function Comments({ card }) {
             formData.append("comment_text", commentText);
             formData.append("mentions", JSON.stringify(selectedMentionUserIds));
             formData.append("send_email", sendAsEmail ? "1" : "0");
+            if (!isEditing && sendAsEmail) formData.append("to_email", emailTo.trim());
             if (attachment) formData.append("attachment", attachment);
             return formData;
         },
-        [cardId, commentText, editingCommentId, selectedMentionUserIds, sendAsEmail]
+        [cardId, commentText, editingCommentId, selectedMentionUserIds, sendAsEmail, emailTo]
     );
 
     const handleSave = useCallback(async () => {
@@ -514,6 +512,7 @@ function Comments({ card }) {
             setCommentText("");
             setSelectedMentionUserIds([]);
             setAttachmentFiles([]);
+            setEmailToDraft(null);
             closeMentionDropdown();
         } catch (error) {
             const msg =
@@ -712,7 +711,7 @@ function Comments({ card }) {
                                                 type="text"
                                                 className="comments-tab-email-value comments-tab-email-input"
                                                 value={emailTo}
-                                                onChange={(event) => setEmailTo(event.target.value)}
+                                                onChange={(event) => setEmailToDraft(event.target.value)}
                                                 placeholder="Mention a user with @ to notify them"
                                             />
                                         </div>
