@@ -102,6 +102,7 @@ export const mapManagersFromResponse = (rows) =>
         user_id: row.user_id,
         user_name: row.name ?? "",
         avatar: row.avatar ?? null,
+        email: row.email ?? "",
     }));
 
 export const getMentionContext = (editor) => {

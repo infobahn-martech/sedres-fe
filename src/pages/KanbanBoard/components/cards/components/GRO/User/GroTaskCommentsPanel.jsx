@@ -82,7 +82,8 @@ export default function GroTaskCommentsPanel({ navigation = null, cardId }) {
   const [isDragging, setIsDragging] = useState(false);
   const [sendAsEmail, setSendAsEmail] = useState(false);
   const [emailFrom, setEmailFrom] = useState("");
-  const [emailTo, setEmailTo] = useState("");
+  // null = not typed by the user, so "To" follows the mentions
+  const [emailToDraft, setEmailToDraft] = useState(null);
 
   const profileEmail = useAuthReducer((state) => state.profileData?.email);
 
@@ -129,23 +130,20 @@ export default function GroTaskCommentsPanel({ navigation = null, cardId }) {
 
   const mentionableNames = useMemo(() => users.map((user) => user.user_name).filter(Boolean), [users]);
 
-  const mentionedNames = useMemo(
+  const mentionedEmails = useMemo(
     () =>
       users
         .filter((user) => mentionUserIds.some((id) => String(id) === String(user.user_id)))
-        .map((user) => user.user_name)
+        .map((user) => user.email)
         .filter(Boolean),
     [users, mentionUserIds]
   );
+  const emailTo = emailToDraft ?? mentionedEmails.join(", ");
 
   // Prefill the email header the same way the call-file Comments tab does.
   useEffect(() => {
     if (profileEmail && !emailFrom) setEmailFrom(profileEmail);
   }, [profileEmail, emailFrom]);
-
-  useEffect(() => {
-    if (mentionedNames.length > 0 && !emailTo) setEmailTo(mentionedNames.join(", "));
-  }, [mentionedNames, emailTo]);
 
   const filteredUsers = useMemo(() => {
     const term = mentionSearch.trim().toLowerCase();
@@ -208,6 +206,7 @@ export default function GroTaskCommentsPanel({ navigation = null, cardId }) {
     setText("");
     setMentionUserIds([]);
     setAttachmentFiles([]);
+    setEmailToDraft(null);
     closeMentionDropdown();
   }, [closeMentionDropdown]);
 
@@ -219,10 +218,11 @@ export default function GroTaskCommentsPanel({ navigation = null, cardId }) {
       formData.append("comment_text", text);
       formData.append("mentions", JSON.stringify(mentionUserIds));
       formData.append("send_email", sendAsEmail ? "1" : "0");
+      if (editingId == null && sendAsEmail) formData.append("to_email", emailTo.trim());
       if (attachment) formData.append("attachment", attachment);
       return formData;
     },
-    [cardId, editingId, text, mentionUserIds, sendAsEmail]
+    [cardId, editingId, text, mentionUserIds, sendAsEmail, emailTo]
   );
 
   const handleSave = useCallback(async () => {
@@ -347,7 +347,7 @@ export default function GroTaskCommentsPanel({ navigation = null, cardId }) {
                   type="text"
                   className="comments-tab-email-value comments-tab-email-input"
                   value={emailTo}
-                  onChange={(event) => setEmailTo(event.target.value)}
+                  onChange={(event) => setEmailToDraft(event.target.value)}
                   placeholder="Mention a user with @ to notify them"
                   disabled={isSaving}
                 />

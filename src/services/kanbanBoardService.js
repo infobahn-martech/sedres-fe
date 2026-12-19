@@ -82,7 +82,7 @@ const updateSubtask = (formData) =>
 const completeSubtask = (subtaskId, isCompleted) =>
   Gateway.post('/kanban_card/complete_subtask', { subtask_id: subtaskId, is_completed: isCompleted });
 
-/** POST multipart FormData — { card_id, comment_text, mentions (JSON array of user ids), send_email: 0|1, attachment? } */
+/** POST multipart FormData — { card_id, comment_text, mentions (JSON array of user ids), send_email: 0|1, to_email?, attachment? } */
 const addCardComment = (formData) =>
   Gateway.post('/kanban_card/add_card_comment', formData);
 
