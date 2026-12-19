@@ -12,7 +12,7 @@ const formatCurrencySAR = (amount) =>
 // Goods Receipt PO (GRN) preview modal - opened via "Copy To" from GeneratePOModal.
 // "Add & New" calls sales_order/generate_grn against the purchase_order_id captured when the
 // source PO was submitted (poDetails.purchaseOrderId) — requires the PO to have been submitted first.
-const GoodsReceiptPOModal = ({ show, onClose, poDetails, onCreateGRN, isSubmitting = false }) => {
+const GoodsReceiptPOModal = ({ show, onClose, poDetails, onCreateGRN, isSubmitting = false, viewGrn = null }) => {
   const computedTotalPaymentDue = poDetails?.totalPaymentDue ?? 0;
 
   // Total Payment Due is editable — the edited value is sent to sales_order/generate_grn
@@ -101,6 +101,18 @@ const GoodsReceiptPOModal = ({ show, onClose, poDetails, onCreateGRN, isSubmitti
           <div className="so-po-doc">
             <div className="so-po-fields">
               <div className="so-po-fields-col">
+                {viewGrn && (
+                  <>
+                    <div className="so-po-field-row">
+                      <span className="so-po-field-label">GRN No.</span>
+                      <span className="so-po-field-value">{viewGrn.grn_number || "—"}</span>
+                    </div>
+                    <div className="so-po-field-row">
+                      <span className="so-po-field-label">GRN Status</span>
+                      <span className="so-po-field-value">{viewGrn.grn_status || "—"}</span>
+                    </div>
+                  </>
+                )}
                 <div className="so-po-field-row">
                   <span className="so-po-field-label">Vendor</span>
                   <span className="so-po-field-value">{vendor || "—"}</span>
@@ -126,11 +138,11 @@ const GoodsReceiptPOModal = ({ show, onClose, poDetails, onCreateGRN, isSubmitti
                 </div>
                 <div className="so-po-field-row">
                   <span className="so-po-field-label">Posting Date</span>
-                  <span className="so-po-field-value">{postingDate || "—"}</span>
+                  <span className="so-po-field-value">{(viewGrn ? viewGrn.posting_date : postingDate) || "—"}</span>
                 </div>
                 <div className="so-po-field-row">
                   <span className="so-po-field-label">Document Date</span>
-                  <span className="so-po-field-value">{documentDate || "—"}</span>
+                  <span className="so-po-field-value">{(viewGrn ? viewGrn.document_date : documentDate) || "—"}</span>
                 </div>
               </div>
             </div>
@@ -173,7 +185,7 @@ const GoodsReceiptPOModal = ({ show, onClose, poDetails, onCreateGRN, isSubmitti
 
             {purchaseOrderId && (
               <div className="so-po-terms">
-                <div className="so-po-terms-title">Previous Receipts</div>
+                <div className="so-po-terms-title">{viewGrn ? "Receipts" : "Previous Receipts"}</div>
                 {isLoadingGrnHistory ? (
                   <div className="so-po-field-value">Loading…</div>
                 ) : grnHistory.length === 0 ? (
@@ -203,6 +215,12 @@ const GoodsReceiptPOModal = ({ show, onClose, poDetails, onCreateGRN, isSubmitti
 
             <div className="so-po-bottom">
               <div className="so-po-bottom-left">
+                {viewGrn?.remarks && (
+                  <div className="so-po-field-row">
+                    <span className="so-po-field-label">Remarks</span>
+                    <span className="so-po-field-value">{viewGrn.remarks}</span>
+                  </div>
+                )}
                 {!purchaseOrderId && (
                   <div className="so-po-grn-note">
                     This purchase order hasn&apos;t been submitted yet. Submit it before generating a Goods Receipt.
@@ -224,7 +242,10 @@ const GoodsReceiptPOModal = ({ show, onClose, poDetails, onCreateGRN, isSubmitti
                   <span>{formatCurrencySAR(tax)}</span>
                 </div>
                 <div className="so-po-doc-totals-row so-po-doc-totals-grand">
-                  <span>Total Payment Due</span>
+                  <span>{viewGrn ? "GRN Amount" : "Total Payment Due"}</span>
+                  {viewGrn ? (
+                    <span>{viewGrn.po_amount != null ? formatCurrencySAR(viewGrn.po_amount) : "—"}</span>
+                  ) : (
                   <span className="so-po-doc-totals-grand-input-wrap">
                     <span className="so-po-doc-totals-grand-currency">SAR</span>
                     <input
@@ -237,6 +258,7 @@ const GoodsReceiptPOModal = ({ show, onClose, poDetails, onCreateGRN, isSubmitti
                       aria-label="Total Payment Due"
                     />
                   </span>
+                  )}
                 </div>
               </div>
             </div>
@@ -247,15 +269,17 @@ const GoodsReceiptPOModal = ({ show, onClose, poDetails, onCreateGRN, isSubmitti
           <button type="button" className="so-po-btn so-po-btn-cancel" onClick={onClose} disabled={isSubmitting}>
             Close
           </button>
-          <button
-            type="button"
-            className="so-po-btn so-po-btn-generate"
-            onClick={handleCreateGRNClick}
-            disabled={!onCreateGRN || !purchaseOrderId || isSubmitting}
-            title={!purchaseOrderId ? "Submit the purchase order first" : undefined}
-          >
-            {isSubmitting ? "Generating..." : "Generate GRN"}
-          </button>
+          {!viewGrn && (
+            <button
+              type="button"
+              className="so-po-btn so-po-btn-generate"
+              onClick={handleCreateGRNClick}
+              disabled={!onCreateGRN || !purchaseOrderId || isSubmitting}
+              title={!purchaseOrderId ? "Submit the purchase order first" : undefined}
+            >
+              {isSubmitting ? "Generating..." : "Generate GRN"}
+            </button>
+          )}
         </div>
       </div>
     </div>
@@ -295,6 +319,14 @@ GoodsReceiptPOModal.propTypes = {
   }),
   onCreateGRN: PropTypes.func,
   isSubmitting: PropTypes.bool,
+  viewGrn: PropTypes.shape({
+    grn_number: PropTypes.string,
+    grn_status: PropTypes.string,
+    po_amount: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
+    posting_date: PropTypes.string,
+    document_date: PropTypes.string,
+    remarks: PropTypes.string,
+  }),
 };
 
 export default GoodsReceiptPOModal;

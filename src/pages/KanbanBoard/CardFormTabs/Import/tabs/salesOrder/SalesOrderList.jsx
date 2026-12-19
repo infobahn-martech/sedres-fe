@@ -616,6 +616,8 @@ const SalesOrderList = ({
   const [showGRNModal, setShowGRNModal] = useState(false);
   const [grnDetails, setGrnDetails] = useState(null);
   const [isGeneratingGRN, setIsGeneratingGRN] = useState(false);
+  // Set when a GRN No. is clicked: the Goods Receipt modal then shows that receipt read-only.
+  const [viewGrn, setViewGrn] = useState(null);
 
   // State for vendor modal (row-level supplier picker)
   const [vendorModalTarget, setVendorModalTarget] = useState(null); // orderId or "new"
@@ -2659,6 +2661,7 @@ const SalesOrderList = ({
     if (isGeneratingPO) return;
     setShowGeneratePOPopup(false);
     setOpenGrnOnPoLoad(false);
+    setViewGrn(null);
   };
 
   const handleCopyToGoodsReceipt = (poDetails) => {
@@ -2671,6 +2674,7 @@ const SalesOrderList = ({
   const handleCloseGRNModal = () => {
     setShowGRNModal(false);
     setGrnDetails(null);
+    setViewGrn(null);
   };
 
   // Opens the Generate PO modal for a row that already has a PO No. — GeneratePOModal fetches
@@ -2688,6 +2692,14 @@ const SalesOrderList = ({
     setLastGeneratedPurchaseOrderId(order.poId);
     setOpenGrnOnPoLoad(false);
     setShowGeneratePOPopup(true);
+  };
+
+  // A GRN belongs to a PO, so its details open through that PO's load.
+  const handleOpenExistingGRN = (order) => {
+    handleOpenExistingPO(order);
+    if (!order.poId) return;
+    setViewGrn(order.grn || { grn_number: order.grnNo });
+    setOpenGrnOnPoLoad(true);
   };
 
   // sales_order/generate_grn takes a single purchase_order_id, so the selected rows must all
@@ -3042,7 +3054,9 @@ const SalesOrderList = ({
       <td>
         <div className="sales-order-table-cell" style={{ textAlign: "center" }}>
           {order.grnNo ? (
-            order.grnNo
+            <button type="button" className="so-wo-number-link" onClick={() => handleOpenExistingGRN(order)}>
+              {order.grnNo}
+            </button>
           ) : !isDAModule ? (
             <input
               type="checkbox"
@@ -4441,6 +4455,7 @@ const SalesOrderList = ({
           show={showGRNModal}
           onClose={handleCloseGRNModal}
           poDetails={grnDetails}
+          viewGrn={viewGrn}
           onCreateGRN={handleCreateGRN}
           isSubmitting={isGeneratingGRN}
         />
