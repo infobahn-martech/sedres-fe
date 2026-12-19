@@ -11,6 +11,7 @@ import CardForm from "../components/cards/components/shared/CardForm";
 import StatusConfirmationModal from "../../../components/StatusConfirmationModal";
 import confirmTickIcon from "../../../assets/images/toast-success.svg";
 import SeCreationEmailModal from "../components/board/SeCreationEmailModal";
+import SccSalesOrderPickerModal from "../components/board/SccSalesOrderPickerModal";
 import SeApprovalUploadModal from "../components/board/SeApprovalUploadModal";
 import SeReviewMoveModal from "../components/board/SeReviewMoveModal";
 import ArInvoiceReviewModal from "../components/board/ArInvoiceReviewModal";
@@ -1760,51 +1761,103 @@ export default function KanbanBoardPage() {
   const [selectedSccApprovalCards, setSelectedSccApprovalCards] = useState([]);
   const [sccApprovalDraft, setSccApprovalDraft] = useState(null);
   const [isSendingSccApproval, setIsSendingSccApproval] = useState(false);
+  // Request cards ({call_id, card_id, sales_order_ids?}) the draft was built from; sent back as-is on send.
+  const [sccApprovalRequestCards, setSccApprovalRequestCards] = useState([]);
+  const [sccPickerCards, setSccPickerCards] = useState([]);
+  const [isLoadingSccDraft, setIsLoadingSccDraft] = useState(false);
 
-  const handleColumnSendSccApproval = useCallback(async (cards) => {
-    const sccCards = (cards || []).filter((card) => card.callId);
-    if (!sccCards.length) {
-      notify("The selected cards have no call to send for SCC approval", "error");
-      return;
-    }
+  const openSccApprovalDraft = useCallback(async (sccCards, requestCards) => {
     let data;
     try {
-      ({ data } = await daService.getSccApprovalEmailDraft(
-        sccCards.map((card) => Number(card.callId)),
-        sccCards.map((card) => Number(card.id))
-      ));
+      ({ data } = await daService.getSccApprovalEmailDraft(requestCards));
     } catch (error) {
       data = error?.response?.data;
     }
     if (data?.status !== "success" || !data?.data) {
       notify(data?.message || "Failed to load SCC approval email draft", "error");
-      return;
+      return false;
     }
     setSccApprovalDraft(data.data);
+    setSccApprovalRequestCards(requestCards);
     setSelectedSccApprovalCards(sccCards);
     setShowSccApprovalEmailModal(true);
+    return true;
   }, []);
+
+  const handleColumnSendSccApproval = useCallback(
+    async (cards) => {
+      const sccCards = (cards || []).filter((card) => card.callId);
+      if (!sccCards.length) {
+        notify("The selected cards have no call to send for SCC approval", "error");
+        return;
+      }
+      // A card with 2+ SOs lets staff choose which to send; read each card's own SOs from action_state.
+      const states = await Promise.all(
+        sccCards.map((card) =>
+          daService
+            .getActionState(Number(card.callId), Number(card.id))
+            .then(({ data }) => data?.data)
+            .catch(() => null)
+        )
+      );
+      const multiSoCards = sccCards
+        .map((card, index) => ({
+          card_id: Number(card.id),
+          title: card.title || card.name || `Card ${card.id}`,
+          sales_orders: states[index]?.per_so ? states[index].sales_orders || [] : [],
+        }))
+        .filter((card) => card.sales_orders.length >= 2);
+      const requestCards = sccCards.map((card) => ({ call_id: Number(card.callId), card_id: Number(card.id) }));
+      if (multiSoCards.length) {
+        setSelectedSccApprovalCards(sccCards);
+        setSccApprovalRequestCards(requestCards);
+        setSccPickerCards(multiSoCards);
+        return;
+      }
+      await openSccApprovalDraft(sccCards, requestCards);
+    },
+    [openSccApprovalDraft]
+  );
+
+  const handleCloseSccPicker = useCallback(() => {
+    setSccPickerCards([]);
+    setSelectedSccApprovalCards([]);
+  }, []);
+
+  const handleConfirmSccPicker = useCallback(
+    async (selectedBySoCard) => {
+      setIsLoadingSccDraft(true);
+      try {
+        const requestCards = sccApprovalRequestCards.map((card) => {
+          const picked = selectedBySoCard[card.card_id];
+          const isMultiSo = sccPickerCards.some((c) => c.card_id === card.card_id);
+          return isMultiSo ? { ...card, sales_order_ids: picked } : card;
+        });
+        if (await openSccApprovalDraft(selectedSccApprovalCards, requestCards)) setSccPickerCards([]);
+      } finally {
+        setIsLoadingSccDraft(false);
+      }
+    },
+    [sccApprovalRequestCards, sccPickerCards, selectedSccApprovalCards, openSccApprovalDraft]
+  );
 
   const handleCloseSccApprovalEmail = useCallback(() => {
     setShowSccApprovalEmailModal(false);
     setSelectedSccApprovalCards([]);
     setSccApprovalDraft(null);
+    setSccApprovalRequestCards([]);
   }, []);
 
-  /* Sends the SCC approval email; the backend moves the cards to "SCC received". */
+  /* Sends the SCC approval email; the backend moves the cards (or splits off a new card) to "SCC received". */
   const handleSendSccApprovalEmail = useCallback(
     async (emailData) => {
-      const draftCards = sccApprovalDraft?.cards?.length
-        ? sccApprovalDraft.cards
-        : selectedSccApprovalCards.map((card) => ({ call_id: card.callId, card_id: card.id }));
-      if (!draftCards.length) {
+      if (!sccApprovalRequestCards.length) {
         notify("Cards not found", "error");
         return;
       }
 
       const formData = new FormData();
-      formData.append("call_ids", draftCards.map((card) => card.call_id).join(","));
-      formData.append("card_ids", draftCards.map((card) => card.card_id).join(","));
+      formData.append("cards", JSON.stringify(sccApprovalRequestCards));
       formData.append("to", emailData?.to ?? "");
       formData.append("cc", emailData?.cc ?? "");
       formData.append("subject", emailData?.subject ?? "");
@@ -1826,13 +1879,14 @@ export default function KanbanBoardPage() {
         notify(data.message || "SCC approval email sent successfully", "success");
         selectedSccApprovalCards.forEach((card) => removeCardSelectionId(card.id));
         handleCloseSccApprovalEmail();
+        // A partial send creates a new card, so reload the board instead of patching positions.
         refetchBoard?.();
       } finally {
         setIsSendingSccApproval(false);
       }
     },
     [
-      sccApprovalDraft,
+      sccApprovalRequestCards,
       selectedSccApprovalCards,
       removeCardSelectionId,
       handleCloseSccApprovalEmail,
@@ -3153,6 +3207,14 @@ export default function KanbanBoardPage() {
         sendLabel="Send Invoice"
         subjectPrefix="Tax Invoice"
         allowTables
+      />
+
+      <SccSalesOrderPickerModal
+        show={sccPickerCards.length > 0}
+        cards={sccPickerCards}
+        isLoading={isLoadingSccDraft}
+        onClose={handleCloseSccPicker}
+        onConfirm={handleConfirmSccPicker}
       />
 
       <SeCreationEmailModal
