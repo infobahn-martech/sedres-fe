@@ -1,0 +1,17 @@
+// DA board cards: invoice dispatch state from sales_orders[].invoice_sent. Red (signature missing) wins over these.
+.kanban-card {
+  &.kanban-card--invoice-pending {
+    background: #fff7e0;
+    border-color: #f59e0b;
+  }
+
+  &.kanban-card--invoice-sent {
+    background: #e8f7ee;
+    border-color: #16a34a;
+  }
+
+  &.kanban-card--invoice-partial {
+    background: #e8f1fd;
+    border-color: #2563eb;
+  }
+}

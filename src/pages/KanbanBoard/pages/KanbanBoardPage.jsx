@@ -2171,6 +2171,7 @@ export default function KanbanBoardPage() {
       }
       const cardPositions = [];
       const notPlacedFiles = [];
+      let stillWaiting = [];
       let receivedCount = 0;
       let failedMessage = null;
 
@@ -2196,6 +2197,8 @@ export default function KanbanBoardPage() {
           receivedCount += data.data?.received_files?.length ?? chunk.length;
           notPlacedFiles.push(...(data.data?.not_placed_files ?? []));
           cardPositions.push(...(data.data?.card_positions ?? []));
+          /* Each answer carries its own still_waiting: the last one is the current state. */
+          stillWaiting = data.data?.still_waiting ?? [];
           setDispatchProofUploadProgress((prev) => ({ ...prev, done: prev.done + chunk.length }));
         }
 
@@ -2228,12 +2231,19 @@ export default function KanbanBoardPage() {
           });
           notify(`Could not place: ${details.join(", ")}`, "error");
         }
-        if (cardPositions.length) {
-          const columnName = cardPositions[0].column_name;
+        /* card_positions also lists cards that stayed: count only those that left the column of a ticked card. */
+        const sourceColumnIds = new Set(cards.map((card) => String(card.columnId)));
+        const movedPositions = cardPositions.filter((p) => !sourceColumnIds.has(String(p.column_id)));
+        const waitingInvoiceNos = stillWaiting.flatMap((w) => w?.invoice_nos ?? []);
+        const waitingText = waitingInvoiceNos.length ? `. Still waiting for a proof: ${waitingInvoiceNos.join(", ")}` : "";
+        if (movedPositions.length) {
+          const columnName = movedPositions[0].column_name;
           notify(
-            `${cardPositions.length} ${cardPositions.length === 1 ? "card" : "cards"} moved${columnName ? ` to ${columnName}` : " on"}`,
+            `${movedPositions.length} ${movedPositions.length === 1 ? "card" : "cards"} moved${columnName ? ` to ${columnName}` : " on"}${waitingText}`,
             "success"
           );
+        } else if (waitingText) {
+          notify(waitingText.slice(2), "info");
         }
         refetchBoard?.();
       } finally {

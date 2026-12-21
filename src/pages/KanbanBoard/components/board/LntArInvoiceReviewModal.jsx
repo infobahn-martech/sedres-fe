@@ -109,9 +109,23 @@ const LntArInvoiceReviewModal = ({ onConfirmed, useReviewStore = useLntArInvoice
       notify(errorMessage, "error");
       return;
     }
-    const moved = result?.card_positions;
-    const movedCount = Array.isArray(moved) ? moved.length : payload.length;
-    const column = moved?.[0]?.column_name;
+    /* card_positions also lists cards that stayed (e.g. the other SO of the call): count only those that left. */
+    const positions = Array.isArray(result?.card_positions) ? result.card_positions : null;
+    const moved = positions ? positions.filter((p) => p.column_name !== "Received from Ops") : [];
+    if (positions && !moved.length) {
+      const reasons = Array.isArray(result?.not_moved) ? result.not_moved : [];
+      notify(
+        reasons.length
+          ? `No card moved: ${reasons.map((r) => (typeof r === "string" ? r : r?.reason || JSON.stringify(r))).join(", ")}`
+          : "No card moved",
+        "error"
+      );
+      onClose();
+      onConfirmed?.();
+      return;
+    }
+    const movedCount = positions ? moved.length : payload.length;
+    const column = moved[0]?.column_name;
     notify(
       `${movedCount} ${movedCount === 1 ? "card" : "cards"} ${column ? `moved to ${column}` : "confirmed"}`,
       "success"
