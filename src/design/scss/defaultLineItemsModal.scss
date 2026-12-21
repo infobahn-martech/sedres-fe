@@ -160,7 +160,7 @@ $dli-primary-hover: #002a6d;
 
 .dli-add-panel-body {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 0.7fr) minmax(0, 0.8fr) auto;
   align-items: start;
   gap: 14px;
   padding: 16px;

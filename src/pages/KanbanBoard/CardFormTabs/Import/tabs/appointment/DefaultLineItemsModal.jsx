@@ -22,7 +22,7 @@ const getErrorMessage = (error, fallback) =>
 const isFailedResult = (result) =>
   result.status === "rejected" || (result.value?.data?.status && result.value.data.status !== "success");
 
-const EMPTY_ADD_FORM = { itemCode: "", tariffId: "", itemName: "", unitPrice: "", taxPercentage: "" };
+const EMPTY_ADD_FORM = { itemCode: "", tariffId: "", itemName: "", unitPrice: "", quantity: "1", taxPercentage: "" };
 
 // Tax % choices for an edited row. An item whose current tax isn't one of them keeps it as an extra option.
 const TAX_PERCENTAGE_OPTIONS = ["15", "10", "5"];
@@ -258,7 +258,7 @@ function DefaultLineItemsModal({
                 ...prev,
                 itemName: itemDetails.item_name || prev.itemName,
                 unitPrice: itemDetails.price ?? itemDetails.default_price ?? prev.unitPrice,
-                taxPercentage: itemDetails.tax_percentage ?? itemDetails.tax ?? prev.taxPercentage,
+                taxPercentage: String(toNumber(itemDetails.tax_percentage ?? itemDetails.tax ?? prev.taxPercentage)),
               }
         );
       }
@@ -274,6 +274,11 @@ function DefaultLineItemsModal({
       setAddError("Please select an item code.");
       return;
     }
+    const quantity = Number(addForm.quantity);
+    if (addForm.quantity === "" || !Number.isFinite(quantity) || quantity <= 0) {
+      setAddError("Quantity must be greater than 0.");
+      return;
+    }
     const unit = toNumber(addForm.unitPrice);
     const tax = toNumber(addForm.taxPercentage);
     setItems((prev) => [
@@ -284,9 +289,9 @@ function DefaultLineItemsModal({
         item_code: addForm.itemCode,
         item_name: addForm.itemName || addForm.itemCode,
         unit_price: unit,
-        quantity: 1,
+        quantity,
         tax_percentage: tax,
-        total_price: computeTotal(unit, 1, tax),
+        total_price: computeTotal(unit, quantity, tax),
         isNew: true,
       },
     ]);
@@ -530,6 +535,36 @@ function DefaultLineItemsModal({
             placeholder="0.00"
             readOnly
           />
+        </div>
+        <div className="sales-order-add-form-field">
+          <label>Quantity</label>
+          <input
+            type="number"
+            min="1"
+            step="1"
+            className="sales-order-add-form-input dli-input-num"
+            value={addForm.quantity}
+            onChange={(e) => setAddForm((prev) => ({ ...prev, quantity: e.target.value }))}
+            disabled={!addForm.tariffId}
+            aria-label="Quantity"
+          />
+        </div>
+        <div className="sales-order-add-form-field">
+          <label>Tax %</label>
+          <select
+            className="sales-order-add-form-input"
+            value={addForm.taxPercentage}
+            onChange={(e) => setAddForm((prev) => ({ ...prev, taxPercentage: e.target.value }))}
+            disabled={!addForm.tariffId}
+            aria-label="Tax percentage"
+          >
+            {!addForm.taxPercentage && <option value="">--</option>}
+            {getTaxOptions(addForm.taxPercentage).map((tax) => (
+              <option key={tax} value={tax}>
+                {tax}%
+              </option>
+            ))}
+          </select>
         </div>
         <div className="dli-add-panel-actions">
           <button type="button" className="sales-order-add-form-cancel" onClick={closeAddForm}>
