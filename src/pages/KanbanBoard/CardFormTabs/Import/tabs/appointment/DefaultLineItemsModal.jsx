@@ -93,7 +93,12 @@ function DefaultLineItemsModal({
     const hasInitialItems = Array.isArray(initialItems);
     const request =
       !isDraft && (soType || hasInitialItems)
-        ? salesOrderService.getSoItemsByCall(callId, soType)
+        ? salesOrderService.getSoItemsByCall(
+            callId,
+            soType,
+            // A call can have several sales orders: scope the context (entity / currency) to the one the save used.
+            initialItems?.[0]?.sales_order_id ? { salesOrderId: initialItems[0].sales_order_id } : undefined
+          )
         : salesOrderService.getDefaultLineItems({
             entity_id: entityIdProp,
             port_id: portId,
@@ -441,6 +446,8 @@ function DefaultLineItemsModal({
         salesOrderService.addCallLineItem({
           call_id: Number(callId) || callId,
           tariff_id: Number(item.tariff_id) || item.tariff_id,
+          quantity: getQuantity(item),
+          tax_rate: toNumber(item.tax_percentage),
         })
       )
     );
