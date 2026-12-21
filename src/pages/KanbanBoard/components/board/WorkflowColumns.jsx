@@ -36,7 +36,7 @@ import usePermissions from "@/shared/hooks/usePermissions";
 import { PERMISSION_MODULES } from "@/shared/constants/permissions";
 import { isApprovalRequestedColumnTitle, isSailedColumnTitle, isLntSwimlane, isSubseaSwimlane, isBgpSwimlane, isLamprellSaudiSwimlane, isPoshSaudiSwimlane, isPoPendingColumnTitle, isBgpReadyToSubmit, isAwaitingProofCard, isMcDermottWorkflow, isZamilWorkflow, isSubseaWorkflow, isColumnBeforeArchive, isLamprellUaePoReceivedColumn, isLntWorkflow, isLntReceivedFromOps, isLntSubmittedToDa, isLntInvoiceIssued, isLntReadyToSubmit, isDaSupervisorWorkflow, isMultiCardDispatchProofColumn, isUploadedToPortalColumnTitle, isDaDefaultWorkflow, isLamprellAlgihazWorkflowTitle, isDaLaneBatchSwimlane } from "../../utils/columnTitles";
 import { needsExportApprovalCheck } from "../../utils/cardHelpers";
-import useAllSoItemsVerified from "../../hooks/useAllSoItemsVerified";
+import useCardsWithSendableSo from "../../hooks/useCardsWithSendableSo";
 import { sanitizeSwimlaneColorCode } from "../../../EditWorkflows/workflow.utils";
 import "@/design/scss/pages/kanban-board/swimlaneBoard.scss";
 
@@ -312,7 +312,7 @@ export default function WorkflowColumns({
 
   /* "Send SCC for approval" stays disabled until every Marine and Husbandry line item of each ticked L&T card
      in "Sailed" is verified. */
-  const sccTickedCallIds = useMemo(() => {
+  const sccTickedCards = useMemo(() => {
     const lntLanes = swimlaneOrder.filter((laneId) => isLntSwimlane(workflow.swimlanes?.[laneId]));
     const sailedColKeys = (workflow.columnOrder ?? []).filter((colKey) =>
       isSailedColumnTitle(workflow.columns?.[colKey]?.title)
@@ -320,11 +320,10 @@ export default function WorkflowColumns({
     return lntLanes
       .flatMap((laneId) => sailedColKeys.flatMap((colKey) => getSwimlaneColumnCards(workflow, laneId, colKey)))
       .filter((card) => selectedActionCardIds?.includes(card.id))
-      .map((card) => card.callId ?? cardsById?.[card.id]?.callId)
-      .filter(Boolean)
-      .map(String);
+      .map((card) => ({ callId: card.callId ?? cardsById?.[card.id]?.callId, cardId: card.id }))
+      .filter((card) => card.callId);
   }, [workflow, swimlaneOrder, selectedActionCardIds, cardsById]);
-  const allSoItemsVerifiedByCallId = useAllSoItemsVerified(sccTickedCallIds, sccTickedCallIds.length > 0);
+  const sendableSoByCardId = useCardsWithSendableSo(sccTickedCards, sccTickedCards.length > 0);
 
   /* Swimlanes start closed: track the lanes the user has opened, so lanes that arrive later
      (board reload, new swimlane) are closed by default too. */
@@ -984,7 +983,7 @@ export default function WorkflowColumns({
                     actionDisabled={
                       hasInvoiceButton &&
                       invoiceButton === "sendSccForApproval" &&
-                      invoiceButtonCards.some((card) => allSoItemsVerifiedByCallId[String(card.callId)] !== true)
+                      invoiceButtonCards.some((card) => sendableSoByCardId[String(card.id)] !== true)
                     }
                     onActionClick={
                       hasInvoiceButton

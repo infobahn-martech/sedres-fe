@@ -4,6 +4,7 @@ import { FiAlertTriangle, FiCheck, FiFileText, FiLayers, FiX } from "react-icons
 import CustomModal from "@/components/CustomModal";
 import useSccReviewStore from "@/store/sccReviewStore";
 import { notify } from "@/components/Toaster";
+import { isApprovalRequestedColumnTitle } from "../../utils/columnTitles";
 import MaterialTablePagination from "../../CardFormTabs/Import/tabs/husbandry/components/MaterialTablePagination";
 import "@/design/scss/blockers-modal.scss";
 import "@/design/scss/pages/kanban-board/seReviewMoveModal.scss";
@@ -140,7 +141,10 @@ const SccReviewModal = ({ onConfirmed }) => {
       return;
     }
     const notMoved = result?.not_moved ?? [];
-    const movedCount = result?.card_positions?.length ?? result?.moved_to_da?.length ?? payload.length - notMoved.length;
+    // card_positions also lists the old card that stayed behind in Approval Requested; only cards that moved on count.
+    const movedCount = result?.card_positions
+      ? result.card_positions.filter((p) => !isApprovalRequestedColumnTitle(p.column_name)).length
+      : result?.moved_to_da?.length ?? payload.length - notMoved.length;
     if (movedCount > 0) {
       notify(`${movedCount} ${movedCount === 1 ? "card" : "cards"} confirmed and moved on`, "success");
     }
