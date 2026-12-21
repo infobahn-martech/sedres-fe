@@ -60,7 +60,7 @@ import {
   isBgpReadyToSubmit,
   isRejectedByDaColumnTitle,
 } from "../../../../utils/columnTitles";
-import useAllSoItemsVerified from "../../../../hooks/useAllSoItemsVerified";
+import useCardsWithSendableSo from "../../../../hooks/useCardsWithSendableSo";
 import useCardModalStore from "@/store/cardModalStore";
 
 const SRT_RECEIVED_COLUMN_PATTERN = /^srt rec(?:ie|ei)ved$/i;
@@ -528,7 +528,7 @@ ApiCardChecklistRejectedBadge.propTypes = {
 
 /** Warning strip on a "Rejected by DA" card: why it was rejected. Clicking it opens the card. */
 function ApiCardDaRejectedBadge({ card, setSelectedCard }) {
-  const reason = useDaReturnedStore((state) => state.reasonByCallId[String(card.callId)]);
+  const reason = useDaReturnedStore((state) => state.reasonByCardId[String(card.id)]);
   if (!card.isRejectedByDa || !reason) return null;
 
   return (
@@ -1272,8 +1272,8 @@ function CardItem({
   const isRejectedByDa = isApiCard && isRejectedByDaColumnTitle(columnTitle);
   const loadDaReturnedReason = useDaReturnedStore((state) => state.loadDaReturnedReason);
   useEffect(() => {
-    if (isRejectedByDa && card.callId) loadDaReturnedReason(card.callId);
-  }, [isRejectedByDa, card.callId, loadDaReturnedReason]);
+    if (isRejectedByDa && card.callId) loadDaReturnedReason(card.callId, card.id);
+  }, [isRejectedByDa, card.callId, card.id, loadDaReturnedReason]);
   const checklistRejectedClass =
     hasChecklistRejected || hasDocsReuploaded || isRejectedByDa
       ? `kanban-card--checklist-rejected ${isRejectedByDa ? "kanban-card--da-rejected" : ""}`
@@ -1287,14 +1287,14 @@ function CardItem({
       isLntApprovalRequestedCell(laneTitle, columnTitle)) &&
     typeof onToggleSelectForAction === "function" &&
     !isExportApprovalHeld;
-  /* L&T "Sailed": the checkbox shows only once every line item is verified. Re-read when the card modal closes,
+  /* L&T "Sailed": the checkbox shows once at least one sales order has all its lines verified. Re-read when the card modal closes,
      which is where items get verified. */
   const needsVerifiedItems = canSelectForAction && isLntSailedCell(laneTitle, columnTitle);
   const isCardModalOpen = useCardModalStore((state) => state.isCardModalOpen);
-  const verifyCallIds = useMemo(() => (srtCallId ? [String(srtCallId)] : []), [srtCallId]);
-  const verifiedByCallId = useAllSoItemsVerified(verifyCallIds, needsVerifiedItems && !isCardModalOpen);
+  const verifyCards = useMemo(() => (srtCallId ? [{ callId: srtCallId, cardId: card.id }] : []), [srtCallId, card.id]);
+  const readyByCardId = useCardsWithSendableSo(verifyCards, needsVerifiedItems && !isCardModalOpen);
   const isSelectBlocked =
-    needsVerifiedItems && !isSelectedForAction && verifiedByCallId[String(srtCallId)] !== true;
+    needsVerifiedItems && !isSelectedForAction && readyByCardId[String(card.id)] !== true;
   const selectLabel = isSelectedForAction ? "Deselect card" : "Select card";
   const isTransportCoordinatorWorkflow = String(workflowTitle || "").trim().toLowerCase().includes("transport coordinator");
   const cardColor = card.color || "#2A00FF";

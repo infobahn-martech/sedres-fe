@@ -35,7 +35,7 @@ import DocumentListModal from "./DocumentListModal";
 import UploadInvoiceModal from "@/components/UploadInvoiceModal";
 import { compressPdfFiles } from "@/shared/utils/compressPdf";
 import { isApprovalRequestedColumnTitle, isSailedColumnTitle, isApprovalReceivedColumnTitle, isSentToDaColumnTitle, isRejectedByDaColumnTitle, isLntSwimlane, isSubseaSwimlane, isBgpSwimlane, isLamprellSaudiSwimlane, isPoshSaudiSwimlane } from "@/pages/KanbanBoard/utils/columnTitles";
-import { SO_TYPE_OPTIONS, VERIFIED_ITEM_STATUS, areAllSoItemsVerifiedForCall } from "@/pages/KanbanBoard/utils/soItemsVerification";
+import { SO_TYPE_OPTIONS, VERIFIED_ITEM_STATUS, areAllSosVerified } from "@/pages/KanbanBoard/utils/soItemsVerification";
 import SeApprovalUploadModal from "@/pages/KanbanBoard/components/board/SeApprovalUploadModal";
 import CustomModal from "@/components/CustomModal";
 import DeleteConfirmationModal from "@/components/DeleteConfirmationModal";
@@ -693,14 +693,16 @@ const SalesOrderList = ({
   const [soActionState, setSoActionState] = useState(SO_ACTION_STATE_DEFAULT);
   // SO-approval progress kept per call in useDaLocalSoApproval (daStore.js) so a close + reopen
   // of the same card resumes where it was left — action_state has no field for any of these.
-  const soApprovalProgress = useDaLocalSoApproval((s) => s.soApproval[callId]);
+  // Keyed by card: the cards of a split call must not share SO-approval progress.
+  const soApprovalKey = boardCardId ?? callId;
+  const soApprovalProgress = useDaLocalSoApproval((s) => s.soApproval[soApprovalKey]);
   const setSoApprovalField = useDaLocalSoApproval((s) => s.setSoApprovalField);
   // Whether the client's approval was recorded in THIS session (handleApproveDaClientDecision
   // below) — see effectiveSoButtonState for why a persisted "approved" alone isn't enough.
   const didApproveSoInSession = soApprovalProgress?.didApproveSoInSession === true;
   const setDidApproveSoInSession = useCallback(
-    (value) => setSoApprovalField(callId, "didApproveSoInSession", value),
-    [callId, setSoApprovalField]
+    (value) => setSoApprovalField(soApprovalKey, "didApproveSoInSession", value),
+    [soApprovalKey, setSoApprovalField]
   );
 
   const fetchSoActionState = useCallback(() => {
@@ -1025,7 +1027,7 @@ const SalesOrderList = ({
     Array.isArray(stepLabels) &&
     currentStep != null &&
     isSailedColumnTitle(stepLabels[currentStep - 1]) &&
-    (isLntSwimlane({ title: card?.workflow_name }) || isLntSwimlane({ title: soCustomerName }));
+    (isLntSwimlane({ title: card?.swimlaneTitle }) || isLntSwimlane({ title: card?.workflow_name }));
   const isAtSccReceivedColumn =
     Array.isArray(stepLabels) && currentStep != null && /scc received/i.test(stepLabels[currentStep - 1] || "");
   // Zamil Marine's "PR Received / Submitted to FDA" column is the PR Received column, which keeps the Upload Documents action.
@@ -2119,7 +2121,7 @@ const SalesOrderList = ({
         if (allVerified && isAtSendForPoApprovalColumn) onCloseCard?.();
       } else if (allVerified && isAtLntSailedColumn) {
         // The list shows one SO type at a time; the card closes only once Marine and Husbandry are both fully verified.
-        if (await areAllSoItemsVerifiedForCall(callId)) onCloseCard?.();
+        if (await areAllSosVerified(callId, boardCardId)) onCloseCard?.();
       } else if (allVerified && isBeforeSubmittedToDa && !isPoshWorkflowCard && !hasSendForSoApprovalColumn && !isSrtFlow) {
         onAdvanceDaStage?.({ label: stepLabels[submittedToDaStepIndex], skipStatusUpdate: true });
         if (wasMovedToDa) onCloseCard?.();

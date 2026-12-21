@@ -9,6 +9,7 @@ import { getFirstUserRoleId } from "@/shared/helpers/groUserRoles";
 import { mapSalesOrderResponse, getCallDetailSalesOrderTab } from "@/shared/helpers/mapSalesOrderResponse";
 import { useSharedCallDetail } from "@/pages/KanbanBoard/CardFormTabs/shared/callDetailContext";
 import { SO_TYPE_OPTIONS } from "@/pages/KanbanBoard/utils/soItemsVerification";
+import { isSailedColumnTitle } from "@/pages/KanbanBoard/utils/columnTitles";
 
 // Header summary of one sales order, read from the mapped get_so_items_by_call shape.
 const summarizeSalesOrder = (values) => {
@@ -70,6 +71,7 @@ function SalesOrder({
   // carries them (sales_order tab → one subtab per sales order) list every sales order of the
   // call; CardForm binds the open one into formValues and their summaries into soSalesOrders.
   // Other calls keep the role-based Marine / Husbandry split over get_so_items_by_call.
+  const cardId = card?.id ?? card?.card_id ?? null;
   const sharedCallDetail = useSharedCallDetail(callId);
   const isSourcePending = Boolean(sharedCallDetail?.loading && !sharedCallDetail?.detail);
   const isDetailMode = Boolean(getCallDetailSalesOrderTab(sharedCallDetail?.detail));
@@ -127,7 +129,7 @@ function SalesOrder({
     let cancelled = false;
     SO_TYPE_OPTIONS.filter((type) => type !== activeTypeRef.current).forEach((type) => {
       salesOrderService
-        .getSoItemsByCall(callId, type)
+        .getSoItemsByCall(callId, type, { cardId })
         .then((response) => {
           const body = response?.data;
           if (cancelled || body?.status !== "success" || !body?.data) return;
@@ -139,7 +141,7 @@ function SalesOrder({
     return () => {
       cancelled = true;
     };
-  }, [isLegacyMode, canSelectSoType, callId]);
+  }, [isLegacyMode, canSelectSoType, callId, cardId]);
 
   const handlePanelClick = (key) => {
     if (key === activeKey) {
@@ -259,7 +261,10 @@ function SalesOrder({
   const [isDraftOpen, setIsDraftOpen] = useState(false);
   const [isDraftExpanded, setIsDraftExpanded] = useState(true);
   const draftHeadRef = useRef(null);
-  const canAddSalesOrder = !isSimplifiedMode && Boolean(callId) && !isSourcePending;
+  // No new sales order once the card is past "Sailed" (both the Operator and the DA board).
+  const sailedStepIndex = Array.isArray(stepLabels) ? stepLabels.findIndex(isSailedColumnTitle) : -1;
+  const isPastSailed = sailedStepIndex >= 0 && currentStep != null && currentStep - 1 > sailedStepIndex;
+  const canAddSalesOrder = !isSimplifiedMode && Boolean(callId) && !isSourcePending && !isPastSailed;
   const portId = sharedCallDetail?.detail?.port_id ?? card?.port_id ?? card?.portId ?? null;
 
   useEffect(() => {

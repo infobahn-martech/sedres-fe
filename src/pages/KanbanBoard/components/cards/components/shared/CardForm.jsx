@@ -2298,6 +2298,9 @@ function CardForm({
     !show || isAddMode || isTaxiBoatVariant || isGroTaskCardView
       ? ""
       : normalizeCallId(card?.call_id ?? card?.callId);
+  // A call split per sales order has several cards: the card id makes the API return this card's sales orders only.
+  const snapshotCardId = snapshotCallId ? normalizeCallId(card?.id ?? card?.card_id) : "";
+  const snapshotDetailParams = useMemo(() => (snapshotCardId ? { card_id: snapshotCardId } : undefined), [snapshotCardId]);
   const [callDetailState, setCallDetailState] = useState(EMPTY_CALL_DETAIL_STATE);
 
   useEffect(() => {
@@ -2309,22 +2312,23 @@ function CardForm({
     let cancelled = false;
     // Same call (re-sync): keep showing its detail while refreshing. New call: start empty.
     setCallDetailState((prev) =>
-      prev.callId === snapshotCallId
+      prev.callId === snapshotCallId && prev.cardId === snapshotCardId
         ? { ...prev, loading: true, error: "" }
-        : { callId: snapshotCallId, detail: null, loading: true, error: "" }
+        : { callId: snapshotCallId, cardId: snapshotCardId, detail: null, loading: true, error: "" }
     );
 
     callFileService
-      .getCallDetail(snapshotCallId)
+      .getCallDetail(snapshotCallId, snapshotDetailParams)
       .then(({ data }) => {
         if (!cancelled) {
-          setCallDetailState({ callId: snapshotCallId, detail: data?.data ?? null, loading: false, error: "" });
+          setCallDetailState({ callId: snapshotCallId, cardId: snapshotCardId, detail: data?.data ?? null, loading: false, error: "" });
         }
       })
       .catch((error) => {
         if (!cancelled) {
           setCallDetailState({
             callId: snapshotCallId,
+            cardId: snapshotCardId,
             detail: null,
             loading: false,
             error: error?.message || "Unable to load call details.",
@@ -2335,9 +2339,10 @@ function CardForm({
     return () => {
       cancelled = true;
     };
-  }, [snapshotCallId, cardFormSyncKey]);
+  }, [snapshotCallId, snapshotCardId, snapshotDetailParams, cardFormSyncKey]);
 
-  const isCallDetailCurrent = Boolean(snapshotCallId) && callDetailState.callId === snapshotCallId;
+  const isCallDetailCurrent =
+    Boolean(snapshotCallId) && callDetailState.callId === snapshotCallId && callDetailState.cardId === snapshotCardId;
   const rawCallDetail = isCallDetailCurrent ? callDetailState.detail : null;
   // Launch Hire needs both the board and the call on Rastanura; otherwise every tab sees launch_hire = 0.
   const launchHireBoardId = String(boardId || card?.board_id || card?.boardId || card?.raw?.board_id || "");
@@ -2361,20 +2366,20 @@ function CardForm({
   const refetchCallDetailSnapshot = useCallback(async () => {
     if (!snapshotCallId) return;
     setCallDetailState((prev) =>
-      prev.callId === snapshotCallId ? { ...prev, loading: true, error: "" } : prev
+      prev.callId === snapshotCallId && prev.cardId === snapshotCardId ? { ...prev, loading: true, error: "" } : prev
     );
     try {
-      const { data } = await callFileService.getCallDetail(snapshotCallId);
+      const { data } = await callFileService.getCallDetail(snapshotCallId, snapshotDetailParams);
       setCallDetailState((prev) =>
-        prev.callId === snapshotCallId
-          ? { callId: snapshotCallId, detail: data?.data ?? null, loading: false, error: "" }
+        prev.callId === snapshotCallId && prev.cardId === snapshotCardId
+          ? { callId: snapshotCallId, cardId: snapshotCardId, detail: data?.data ?? null, loading: false, error: "" }
           : prev
       );
     } catch (error) {
       // Keep whatever snapshot is already displayed rather than blanking it
       // out on a transient refetch failure; only a call with no detail shows the error.
       setCallDetailState((prev) =>
-        prev.callId === snapshotCallId
+        prev.callId === snapshotCallId && prev.cardId === snapshotCardId
           ? {
             ...prev,
             loading: false,
@@ -2383,7 +2388,7 @@ function CardForm({
           : prev
       );
     }
-  }, [snapshotCallId]);
+  }, [snapshotCallId, snapshotCardId, snapshotDetailParams]);
 
   const callDetailContextValue = useMemo(
     () => ({
@@ -2668,7 +2673,7 @@ function CardForm({
   const isSalesOrderSourcePending = Boolean(snapshotCallId) && !callDetailSnapshot && isCallDetailLoading;
   const activeSalesOrderKey = formValues?.soActiveKey ?? "";
 
-  const loadSalesOrder = useCallback((callId, { markKey, silent = false, soType } = {}) => {
+  const loadSalesOrder = useCallback((callId, { markKey, silent = false, soType, cardId } = {}) => {
     if (!callId) {
       if (silent) return Promise.resolve();
       setSalesOrderApiError("No call identifier available for this card.");
@@ -2682,7 +2687,7 @@ function CardForm({
     }
 
     return salesOrderService
-      .getSoItemsByCall(callId, soType)
+      .getSoItemsByCall(callId, soType, { cardId })
       .then((response) => {
         const body = response?.data;
         if (body?.status !== "success" || !body?.data) {
@@ -2742,7 +2747,7 @@ function CardForm({
     const key = `${card?.id ?? ""}:${callId}:${salesOrderSoType ?? ""}`;
     if (lastSalesOrderFetchKeyRef.current === key) return;
 
-    loadSalesOrder(callId, { markKey: key, soType: salesOrderSoType });
+    loadSalesOrder(callId, { markKey: key, soType: salesOrderSoType, cardId: card?.id });
   }, [
     show,
     activeTopTab,
@@ -2796,7 +2801,7 @@ function CardForm({
     const callIdRaw = card?.call_id ?? card?.callId;
     const callId = callIdRaw === undefined || callIdRaw === null ? "" : String(callIdRaw).trim();
     const key = `${card?.id ?? ""}:${callId}:${salesOrderSoType ?? ""}`;
-    return loadSalesOrder(callId, { markKey: key, silent, soType: salesOrderSoType });
+    return loadSalesOrder(callId, { markKey: key, silent, soType: salesOrderSoType, cardId: card?.id });
   }, [
     card?.call_id,
     card?.callId,

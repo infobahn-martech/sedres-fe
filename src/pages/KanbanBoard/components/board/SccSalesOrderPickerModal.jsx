@@ -8,7 +8,7 @@ import "@/design/scss/pages/kanban-board/seReviewMoveModal.scss";
 /* A SO can be sent only when all its lines are verified and it has not been sent already. */
 const isSendable = (so) => so.lines_verified !== false && !so.sent;
 
-/* Step before the SCC approval email: staff tick which sales orders of each multi-SO card to send. */
+/* Step before the SCC approval email: staff tick which sales orders of each ticked card to send. */
 const SccSalesOrderPickerModal = ({ show, cards, isLoading, onClose, onConfirm }) => {
   // { [card_id]: number[] } of ticked sales_order_ids.
   const [selected, setSelected] = useState({});
@@ -28,7 +28,7 @@ const SccSalesOrderPickerModal = ({ show, cards, isLoading, onClose, onConfirm }
       return { ...prev, [cardId]: current.includes(soId) ? current.filter((id) => id !== soId) : [...current, soId] };
     });
 
-  const canContinue = cards.every((card) => (selected[card.card_id] || []).length > 0);
+  const canContinue = cards.some((card) => (selected[card.card_id] || []).length > 0);
 
   const header = (
     <div className="blockers-modal-header">

@@ -1800,18 +1800,17 @@ export default function KanbanBoardPage() {
             .catch(() => null)
         )
       );
-      const multiSoCards = sccCards
-        .map((card, index) => ({
-          card_id: Number(card.id),
-          title: card.title || card.name || `Card ${card.id}`,
-          sales_orders: states[index]?.per_so ? states[index].sales_orders || [] : [],
-        }))
-        .filter((card) => card.sales_orders.length >= 2);
+      const pickerCards = sccCards.map((card, index) => ({
+        card_id: Number(card.id),
+        title: card.title || card.name || `Card ${card.id}`,
+        sales_orders: states[index]?.sales_orders ?? [],
+      }));
       const requestCards = sccCards.map((card) => ({ call_id: Number(card.callId), card_id: Number(card.id) }));
-      if (multiSoCards.length) {
+      // One card with 2+ sales orders opens the picker, and it then lists every ticked card.
+      if (pickerCards.some((card) => card.sales_orders.length >= 2)) {
         setSelectedSccApprovalCards(sccCards);
         setSccApprovalRequestCards(requestCards);
-        setSccPickerCards(multiSoCards);
+        setSccPickerCards(pickerCards);
         return;
       }
       await openSccApprovalDraft(sccCards, requestCards);
@@ -1828,17 +1827,18 @@ export default function KanbanBoardPage() {
     async (selectedBySoCard) => {
       setIsLoadingSccDraft(true);
       try {
-        const requestCards = sccApprovalRequestCards.map((card) => {
-          const picked = selectedBySoCard[card.card_id];
-          const isMultiSo = sccPickerCards.some((c) => c.card_id === card.card_id);
-          return isMultiSo ? { ...card, sales_order_ids: picked } : card;
-        });
-        if (await openSccApprovalDraft(selectedSccApprovalCards, requestCards)) setSccPickerCards([]);
+        // A card with nothing ticked is left out of this email.
+        const requestCards = sccApprovalRequestCards
+          .filter((card) => selectedBySoCard[card.card_id]?.length)
+          .map((card) => ({ ...card, sales_order_ids: selectedBySoCard[card.card_id] }));
+        const requestIds = requestCards.map((card) => card.card_id);
+        const sccCards = selectedSccApprovalCards.filter((card) => requestIds.includes(Number(card.id)));
+        if (await openSccApprovalDraft(sccCards, requestCards)) setSccPickerCards([]);
       } finally {
         setIsLoadingSccDraft(false);
       }
     },
-    [sccApprovalRequestCards, sccPickerCards, selectedSccApprovalCards, openSccApprovalDraft]
+    [sccApprovalRequestCards, selectedSccApprovalCards, openSccApprovalDraft]
   );
 
   const handleCloseSccApprovalEmail = useCallback(() => {
