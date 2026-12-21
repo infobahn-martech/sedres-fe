@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { FiX } from 'react-icons/fi';
 import InlineTextDropdown from './InlineTextDropdown';
@@ -17,14 +17,9 @@ function CreateCardActionCard({ action, catalog, defaultBoardId, copyable = true
   const [showCopyDetails, setShowCopyDetails] = useState(false);
   const [showCardDetails, setShowCardDetails] = useState(false);
 
-  // Custom fields come in their own lists (custom_fields, copy_custom_fields); skip any card_fields already carries.
-  // Memoized: CardDetailsModal re-runs its option loading whenever this array changes identity.
-  const cardFields = useMemo(() => {
-    const base = catalog?.cardFields ?? EMPTY_LIST;
-    const extra = [...(catalog?.customFields ?? EMPTY_LIST), ...(catalog?.copyCustomFields ?? EMPTY_LIST)];
-    const seen = new Set(base.map(getGenericFieldKey));
-    return [...base, ...extra.filter((c) => !seen.has(getGenericFieldKey(c)) && seen.add(getGenericFieldKey(c)))];
-  }, [catalog?.cardFields, catalog?.customFields, catalog?.copyCustomFields]);
+  // Card details lists regular fields only: the backend does not save custom field values on create.
+  // Custom fields are copied via Copy card details.
+  const cardFields = catalog?.cardFields ?? EMPTY_LIST;
   const copyFields = catalog?.copyFields ?? EMPTY_LIST;
 
   const titleCopyKey = copyFields.find((f) => String(f.field_label).trim().toLowerCase() === 'title')?.field_key;
