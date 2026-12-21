@@ -217,7 +217,7 @@ function DefaultLineItemsModal({
 
   // Sales order no. column: only for lines that carry one (service saves on an existing call).
   const showSoNo = !isDraft && items.some((item) => item.sales_order_no);
-  const columnCount = 7 + (showSoNo ? 1 : 0) + (readOnly ? 0 : 1);
+  const columnCount = 6 + (showSoNo ? 1 : 0) + (readOnly ? 0 : 1);
   // Items that came with the save response (fromSave) are already recorded by that save.
   const isPendingAdd = (item) => item.so_item_id == null && !item.fromSave;
 
@@ -575,13 +575,12 @@ function DefaultLineItemsModal({
           <table className="dli-modal-table">
             <thead>
               <tr>
-                <th className="dli-col-idx">#</th>
                 {showSoNo && <th className="dli-col-so">Sales Order No</th>}
                 <th className="dli-col-code">Item Code</th>
                 <th>Description</th>
                 <th className="dli-col-num">Unit Price</th>
                 <th className="dli-col-num dli-col-qty">Qty</th>
-                <th className="dli-col-num">Tax %</th>
+                <th className="dli-col-num dli-col-tax">Tax %</th>
                 <th className="dli-col-num">Total</th>
                 {!readOnly && <th className="dli-col-action" aria-label="Actions" />}
               </tr>
@@ -600,7 +599,7 @@ function DefaultLineItemsModal({
                   </td>
                 </tr>
               ) : (
-                items.map((item, index) => {
+                items.map((item) => {
                   const isEditing = editingItem === item;
                   const rowTotal = isEditing
                     ? computeTotal(item.unit_price, editForm.quantity, editForm.taxPercentage)
@@ -614,7 +613,6 @@ function DefaultLineItemsModal({
                       key={`${item.tariff_id ?? item.item_code}-${item.so_item_id ?? "new"}`}
                       className={isEditing ? "dli-row--editing" : undefined}
                     >
-                      <td className="dli-col-idx">{index + 1}</td>
                       {showSoNo && (
                         <td className="dli-col-so">
                           {isEditing ? (
@@ -669,7 +667,7 @@ function DefaultLineItemsModal({
                           getQuantity(item)
                         )}
                       </td>
-                      <td className="dli-col-num">
+                      <td className="dli-col-num dli-col-tax">
                         {isEditing ? (
                           <select
                             className="dli-row-input dli-row-select"

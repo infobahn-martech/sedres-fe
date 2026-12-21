@@ -381,8 +381,18 @@ $dli-primary-hover: #002a6d;
   background: rgba(0, 54, 140, 0.03);
 }
 
+// Qty and Tax stay narrow so the Sales Order No column gets the room.
 .dli-col-qty {
-  width: 72px;
+  width: 64px;
+}
+
+.dli-col-tax {
+  width: 84px;
+}
+
+.dli-col-so {
+  width: 200px;
+  min-width: 200px;
 }
 
 .dli-row-input {
@@ -409,6 +419,10 @@ $dli-primary-hover: #002a6d;
   padding: 0 4px 0 8px;
   text-align: left;
   cursor: pointer;
+}
+
+.dli-col-so .dli-row-select {
+  width: 100%;
 }
 
 .dli-table-empty {
