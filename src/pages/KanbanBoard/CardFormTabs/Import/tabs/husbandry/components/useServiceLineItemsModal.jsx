@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
 import DefaultLineItemsModal from "../../appointment/DefaultLineItemsModal";
+import { useCallDetail } from "@/pages/KanbanBoard/CardFormTabs/shared/callDetailContext";
 
 const asArray = (value) => (Array.isArray(value) ? value : value && typeof value === "object" ? [value] : []);
 
@@ -58,6 +59,9 @@ export const extractSavedLineItems = (response) => {
  */
 export function useServiceLineItemsModal(callId, { onClosed } = {}) {
   const [saved, setSaved] = useState(null);
+  // Billing entity for the Add Item form, same source the Sales Order tab uses.
+  const { detail: callDetail } = useCallDetail(callId);
+  const entityId = callDetail?.entity_id ?? callDetail?.template?.billing_entity_id ?? callDetail?.main_billing_entity_id;
 
   /** Opens the modal when the response carries a sales order line; returns whether it opened. */
   const showSavedLineItems = useCallback(
@@ -79,6 +83,7 @@ export function useServiceLineItemsModal(callId, { onClosed } = {}) {
   const lineItemsModal = saved ? (
     <DefaultLineItemsModal
       callId={callId}
+      entityId={entityId}
       initialItems={saved.items}
       title="Sales Order Line Items"
       subtitle={
