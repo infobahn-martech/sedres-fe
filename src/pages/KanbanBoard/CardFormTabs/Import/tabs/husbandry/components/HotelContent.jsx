@@ -276,16 +276,6 @@ const HotelContent = ({ formValues, handleChange, cardColor, onRequestCountChang
       formValues.hotelCheckOutTime
     );
 
-    if (!checkinDatetime) {
-      notify("Check-in date and time are required.", "error", "top-center");
-      return;
-    }
-
-    if (!checkoutDatetime) {
-      notify("Check-out date and time are required.", "error", "top-center");
-      return;
-    }
-
     let launchHireBookingDatetime = "";
     if (isLaunchHire) {
       if (!formValues.hotelLaunchHireLocation) {
