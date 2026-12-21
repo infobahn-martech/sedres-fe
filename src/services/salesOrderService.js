@@ -161,6 +161,9 @@ const getDefaultLineItems = ({ entity_id, port_id, call_type_id }) =>
  */
 const addCallLineItem = (payload) => Gateway.post("sales_order/add_call_line_item", payload);
 
+/** Sales order numbers of a call, for the line-item sales order dropdown. */
+const getSalesOrderNumbers = (callId) => Gateway.get(`sales_order/get_sales_order_numbers/${callId}`);
+
 /**
  * Header fields for a new sales order on a call (template-driven).
  * @param {string|number} callId
@@ -187,6 +190,7 @@ export default {
   createSalesOrder,
   getDefaultLineItems,
   addCallLineItem,
+  getSalesOrderNumbers,
   getSoItemsByCall,
   generateWorkOrder,
   getWorkOrder,

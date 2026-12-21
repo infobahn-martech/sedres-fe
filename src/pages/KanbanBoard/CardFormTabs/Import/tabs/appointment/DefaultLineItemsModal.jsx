@@ -72,7 +72,9 @@ function DefaultLineItemsModal({
   const [items, setItems] = useState([]);
   // Row being edited inline (quantity / tax %); the change is applied to the sales order on Confirm.
   const [editingItem, setEditingItem] = useState(null);
-  const [editForm, setEditForm] = useState({ quantity: "", taxPercentage: "" });
+  const [editForm, setEditForm] = useState({ quantity: "", taxPercentage: "", salesOrderId: "" });
+  // Sales order numbers of the call (sales_order/get_sales_order_numbers), loaded when a row is first edited.
+  const [soNumberOptions, setSoNumberOptions] = useState([]);
   const [editError, setEditError] = useState("");
   const [isSavingEdit, setIsSavingEdit] = useState(false);
   const [isApplying, setIsApplying] = useState(false);
@@ -208,7 +210,9 @@ function DefaultLineItemsModal({
     [items]
   );
 
-  const columnCount = 7 + (readOnly ? 0 : 1);
+  // Sales order no. column: only for lines that carry one (service saves on an existing call).
+  const showSoNo = !isDraft && items.some((item) => item.sales_order_no);
+  const columnCount = 7 + (showSoNo ? 1 : 0) + (readOnly ? 0 : 1);
   // Items that came with the save response (fromSave) are already recorded by that save.
   const isPendingAdd = (item) => item.so_item_id == null && !item.fromSave;
 
@@ -291,8 +295,18 @@ function DefaultLineItemsModal({
 
   const startEdit = (item) => {
     setEditingItem(item);
-    setEditForm({ quantity: String(getQuantity(item)), taxPercentage: String(toNumber(item.tax_percentage)) });
+    setEditForm({
+      quantity: String(getQuantity(item)),
+      taxPercentage: String(toNumber(item.tax_percentage)),
+      salesOrderId: item.sales_order_id == null ? "" : String(item.sales_order_id),
+    });
     setEditError("");
+    if (showSoNo && soNumberOptions.length === 0) {
+      salesOrderService
+        .getSalesOrderNumbers(callId)
+        .then((response) => setSoNumberOptions(Array.isArray(response?.data?.data) ? response.data.data : []))
+        .catch(() => setEditError("Could not load sales order numbers."));
+    }
   };
 
   const cancelEdit = () => {
@@ -315,18 +329,24 @@ function DefaultLineItemsModal({
     const item = editingItem;
     const originalQuantity = item.originalQuantity ?? getQuantity(item);
     const originalTax = item.originalTax ?? toNumber(item.tax_percentage);
-    if (quantity === getQuantity(item) && taxPercentage === toNumber(item.tax_percentage)) {
+    const salesOrderChanged = showSoNo && editForm.salesOrderId !== String(item.sales_order_id ?? "");
+    if (quantity === getQuantity(item) && taxPercentage === toNumber(item.tax_percentage) && !salesOrderChanged) {
       cancelEdit();
       return;
     }
+    const newSalesOrder = salesOrderChanged
+      ? soNumberOptions.find((option) => String(option.sales_order_id) === editForm.salesOrderId)
+      : null;
     const updated = {
       ...item,
+      ...(newSalesOrder ? { sales_order_id: newSalesOrder.sales_order_id, sales_order_no: newSalesOrder.sales_order_no } : {}),
+      salesOrderChanged: salesOrderChanged || item.salesOrderChanged,
       quantity,
       tax_percentage: taxPercentage,
       total_price: computeTotal(item.unit_price, quantity, taxPercentage),
       originalQuantity,
       originalTax,
-      isEdited: quantity !== originalQuantity || taxPercentage !== originalTax,
+      isEdited: quantity !== originalQuantity || taxPercentage !== originalTax || salesOrderChanged || Boolean(item.salesOrderChanged),
     };
 
     // A default item not yet on the sales order has nothing to update yet — it is added on Confirm,
@@ -347,12 +367,13 @@ function DefaultLineItemsModal({
         so_item_id: Number(resolved.so_item_id) || resolved.so_item_id,
         quantity,
         tax_percentage: taxPercentage,
+        ...(salesOrderChanged ? { sales_order_id: Number(editForm.salesOrderId) || editForm.salesOrderId } : {}),
       });
       const body = response?.data;
       if (body?.status && body.status !== "success") {
         throw new Error(body?.message || "Could not update the line item.");
       }
-      const saved = { ...updated, so_item_id: resolved.so_item_id, isEdited: false, isUpdated: true };
+      const saved = { ...updated, so_item_id: resolved.so_item_id, isEdited: false, isUpdated: true, salesOrderChanged: false };
       setItems((prev) => prev.map((row) => (row === item ? saved : row)));
       cancelEdit();
       notify("Line item updated.", "success");
@@ -439,6 +460,7 @@ function DefaultLineItemsModal({
               so_item_id: Number(item.so_item_id) || item.so_item_id,
               quantity: toNumber(item.quantity),
               tax_percentage: toNumber(item.tax_percentage),
+              ...(item.salesOrderChanged ? { sales_order_id: Number(item.sales_order_id) || item.sales_order_id } : {}),
             })
       )
     );
@@ -547,6 +569,7 @@ function DefaultLineItemsModal({
             <thead>
               <tr>
                 <th className="dli-col-idx">#</th>
+                {showSoNo && <th className="dli-col-so">Sales Order No</th>}
                 <th className="dli-col-code">Item Code</th>
                 <th>Description</th>
                 <th className="dli-col-num">Unit Price</th>
@@ -585,6 +608,30 @@ function DefaultLineItemsModal({
                       className={isEditing ? "dli-row--editing" : undefined}
                     >
                       <td className="dli-col-idx">{index + 1}</td>
+                      {showSoNo && (
+                        <td className="dli-col-so">
+                          {isEditing ? (
+                            <select
+                              className="dli-row-input dli-row-select"
+                              value={editForm.salesOrderId}
+                              onChange={(e) => setEditForm((prev) => ({ ...prev, salesOrderId: e.target.value }))}
+                              onKeyDown={handleEditKeyDown}
+                              aria-label="Sales order number"
+                            >
+                              {!soNumberOptions.some((o) => String(o.sales_order_id) === editForm.salesOrderId) && (
+                                <option value={editForm.salesOrderId}>{item.sales_order_no || "—"}</option>
+                              )}
+                              {soNumberOptions.map((option) => (
+                                <option key={option.sales_order_id} value={String(option.sales_order_id)}>
+                                  {option.sales_order_no}
+                                </option>
+                              ))}
+                            </select>
+                          ) : (
+                            item.sales_order_no || "—"
+                          )}
+                        </td>
+                      )}
                       <td className="dli-col-code">
                         <span className="dli-code-pill">{item.item_code || "—"}</span>
                       </td>

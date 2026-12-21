@@ -7,9 +7,11 @@ const asArray = (value) => (Array.isArray(value) ? value : value && typeof value
 // service wrapper; find the level that carries a non-empty `sales_order`. No sales_order → the modal
 // is not shown. `so_line_item` is optional (it adds so_item_id / sales order no. when present).
 const hasValue = (value) => asArray(value).some((entry) => entry && Object.keys(entry).length > 0);
+// Hotel / transport / medical saves return the lines as `line_items` instead of `sales_order`.
+const orderLines = (level) => (hasValue(level.sales_order) ? level.sales_order : level.line_items);
 const findSalesOrderPayload = (response) =>
   [response, response?.data, response?.data?.data, response?.data?.data?.data].find(
-    (level) => level && typeof level === "object" && hasValue(level.sales_order)
+    (level) => level && typeof level === "object" && (hasValue(level.sales_order) || hasValue(level.line_items))
   ) || null;
 
 /**
@@ -19,7 +21,7 @@ const findSalesOrderPayload = (response) =>
 export const extractSavedLineItems = (response) => {
   const payload = findSalesOrderPayload(response);
   if (!payload) return null;
-  const salesOrders = asArray(payload.sales_order).filter(Boolean);
+  const salesOrders = asArray(orderLines(payload)).filter(Boolean);
   const soLines = asArray(payload.so_line_item);
   const items = salesOrders
     .map((line, index) => {
@@ -30,6 +32,8 @@ export const extractSavedLineItems = (response) => {
         // Created by the save itself: never re-added on Confirm. If removed and the response had no
         // so_item_id, the modal finds the line on the call's sales order by item code to cancel it.
         fromSave: true,
+        sales_order_id: line.sales_order_id ?? soLine.sales_order_id,
+        sales_order_no: line.sales_order_no ?? soLine.sales_order_no,
         tariff_id: line.tariff_id ?? soLine.tariff_id,
         item_code: line.item_code ?? soLine.item_code ?? "",
         item_name: line.item_name ?? line.item_code ?? soLine.item_code ?? "",
@@ -41,7 +45,7 @@ export const extractSavedLineItems = (response) => {
     })
     .filter((item) => item.item_code || item.item_name);
   if (items.length === 0) return null;
-  return { items, salesOrderNo: soLines[0]?.sales_order_no ?? "" };
+  return { items, salesOrderNo: soLines[0]?.sales_order_no ?? salesOrders[0]?.sales_order_no ?? "" };
 };
 
 /**
