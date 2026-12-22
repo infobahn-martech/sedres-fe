@@ -3,11 +3,11 @@ import PropTypes from "prop-types";
 import { notify } from "@/components/Toaster";
 import useCommonReducer from "@/store/CommonReducer";
 import PremiumSelect from "@/components/form/PremiumSelect";
-import { CREW_ENTRY_COLUMNS, createEmptyCrewRow as createEmptyRow, normalizeCrewEntryCell } from "./Husbandry.constants";
+import { CREW_ENTRY_COLUMNS, createEmptyCrewRow, normalizeCrewEntryCell } from "./Husbandry.constants";
 
 // Select columns always hold a default, so only typed (text) cells decide whether a row has data.
-const isRowEmpty = (row) =>
-  CREW_ENTRY_COLUMNS.filter((column) => column.type !== "select").every((column) => !String(row[column.key] ?? "").trim());
+const isRowEmpty = (row, columns) =>
+  columns.filter((column) => column.type !== "select").every((column) => !String(row[column.key] ?? "").trim());
 
 // A pasted first row whose first cell reads like a "name" header is a copied header row, not crew data.
 const isHeaderRow = (cells) => /name/i.test(cells[0] ?? "") && cells.length > 1;
@@ -18,7 +18,8 @@ const isHeaderRow = (cells) => /name/i.test(cells[0] ?? "") && cells.length > 1;
  * Rows are controlled by the parent so they survive toggling views. Rows already saved (`_saved`)
  * stay visible but locked; only new rows are submitted, so the same crew is never saved twice.
  */
-const CrewEntryGrid = ({ rows, onRowsChange: setRows, onSubmit, onDeleteSaved, submitting = false }) => {
+const CrewEntryGrid = ({ rows, onRowsChange: setRows, onSubmit, onDeleteSaved, submitting = false, columns = CREW_ENTRY_COLUMNS }) => {
+  const createEmptyRow = () => createEmptyCrewRow(columns);
   const nationalities = useCommonReducer((state) => state.nationalities);
   const nationalitiesLoading = useCommonReducer((state) => state.nationalitiesLoading);
   const fetchAllNationalities = useCommonReducer((state) => state.fetchAllNationalities);
@@ -73,7 +74,7 @@ const CrewEntryGrid = ({ rows, onRowsChange: setRows, onSubmit, onDeleteSaved, s
         if (next[targetIndex]?._saved) targetIndex = next.length; // never overwrite saved crew
         const row = { ...(next[targetIndex] ?? createEmptyRow()) };
         cells.forEach((cell, cellOffset) => {
-          const column = CREW_ENTRY_COLUMNS[columnIndex + cellOffset];
+          const column = columns[columnIndex + cellOffset];
           if (column) row[column.key] = normalizeCell(column, cell);
         });
         next[targetIndex] = row;
@@ -109,14 +110,14 @@ const CrewEntryGrid = ({ rows, onRowsChange: setRows, onSubmit, onDeleteSaved, s
     }
   };
 
-  const filledRows = rows.filter((row) => !row._saved && !isRowEmpty(row));
+  const filledRows = rows.filter((row) => !row._saved && !isRowEmpty(row, columns));
 
   const handleSubmit = async () => {
     if (filledRows.length === 0) {
       notify("Enter at least one crew member.", "error");
       return;
     }
-    const missingRequired = CREW_ENTRY_COLUMNS.filter(
+    const missingRequired = columns.filter(
       (column) => column.required && filledRows.some((row) => !String(row[column.key] ?? "").trim())
     );
     if (missingRequired.length > 0) {
@@ -125,12 +126,12 @@ const CrewEntryGrid = ({ rows, onRowsChange: setRows, onSubmit, onDeleteSaved, s
       return;
     }
     const submittedRows = filledRows;
-    const saved = await onSubmit(submittedRows.map((row) => Object.fromEntries(CREW_ENTRY_COLUMNS.map(({ key }) => [key, row[key]]))));
+    const saved = await onSubmit(submittedRows.map((row) => Object.fromEntries(columns.map(({ key }) => [key, row[key]]))));
     if (!saved) return;
     // Keep the saved crew in the grid (locked), drop leftover blank rows, and leave one empty row for more.
     setRows((prev) => [
       ...prev
-        .filter((row) => !isRowEmpty(row))
+        .filter((row) => !isRowEmpty(row, columns))
         .map((row) => (submittedRows.includes(row) ? { ...row, _saved: true } : row)),
       createEmptyRow(),
     ]);
@@ -143,7 +144,7 @@ const CrewEntryGrid = ({ rows, onRowsChange: setRows, onSubmit, onDeleteSaved, s
           <thead>
             <tr>
               <th className="husb-crew-grid__index">#</th>
-              {CREW_ENTRY_COLUMNS.map((column) => (
+              {columns.map((column) => (
                 <th key={column.key} className={`husb-crew-grid__col--${column.key}`}>
                   {column.header}
                   {column.required && <span className="text-danger">*</span>}
@@ -162,7 +163,7 @@ const CrewEntryGrid = ({ rows, onRowsChange: setRows, onSubmit, onDeleteSaved, s
                     rowIndex + 1
                   )}
                 </td>
-                {CREW_ENTRY_COLUMNS.map((column, columnIndex) => (
+                {columns.map((column, columnIndex) => (
                   <td key={column.key}>
                     {column.type === "nationality" ? (
                       <div title={row[column.key] || undefined}>
@@ -260,6 +261,7 @@ CrewEntryGrid.propTypes = {
   /** Deletes a saved row's crew from the backend; resolves truthy when the row can be removed from the grid. */
   onDeleteSaved: PropTypes.func,
   submitting: PropTypes.bool,
+  columns: PropTypes.arrayOf(PropTypes.object),
 };
 
 export default CrewEntryGrid;

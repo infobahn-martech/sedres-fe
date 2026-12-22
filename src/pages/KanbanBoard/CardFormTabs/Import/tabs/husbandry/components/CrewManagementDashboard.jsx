@@ -7,6 +7,7 @@ import { HusbIcon } from "./Husbandry.components";
 import { getApiMessage } from "./apiMessage";
 import CrewServiceSelectPage from "./CrewServiceSelectPage";
 import CrewUploadHub from "./CrewUploadHub";
+import CrewPasteModal from "./CrewPasteModal";
 import LaunchHireInlineForm from "./LaunchHireInlineForm";
 import useCrewReducer from "@/store/CrewReducer";
 import useCommonReducer from "@/store/CommonReducer";
@@ -231,6 +232,7 @@ const CrewManagementDashboard = ({ card, formValues, handleChange, cardColor, on
     visa: canUploadVisa,
   };
   const importCrewFile = useCrewReducer((state) => state.importCrewFile);
+  const saveCrewData = useCrewReducer((state) => state.saveCrewData);
   const fetchCallCrewList = useCrewReducer((state) => state.fetchCallCrewList);
   const uploadPassportCopies = useCrewReducer((state) => state.uploadPassportCopies);
   const uploadIqamaCopies = useCrewReducer((state) => state.uploadIqamaCopies);
@@ -259,6 +261,7 @@ const CrewManagementDashboard = ({ card, formValues, handleChange, cardColor, on
   const [selectedServiceForCrew, setSelectedServiceForCrew] = useState(null);
   const [selectedCrewIds, setSelectedCrewIds] = useState([]);
   const [showCrewSelectView, setShowCrewSelectView] = useState(false);
+  const [showPasteModal, setShowPasteModal] = useState(false);
 
   // { [tabName]: [crewIds] } — seeded from formValues so a saved selection
   // survives this component remounting (e.g. after navigating away and back).
@@ -589,6 +592,28 @@ const CrewManagementDashboard = ({ card, formValues, handleChange, cardColor, on
       },
     ]);
     notify(getApiMessage(importResponse, `Crew list uploaded — ${idsForThisType.length} crew member(s) loaded.`), "success");
+  };
+
+  // "Paste from Excel" rows are saved via crew/save_crew (the store resolves vessel_id), then the summary is refreshed.
+  const handleSavePastedCrew = async (rows) => {
+    const { resolvedCallId } = await resolveCallAndVesselIds();
+    if (!resolvedCallId) {
+      notify("Unable to save: missing call information.", "error");
+      return false;
+    }
+    try {
+      const response = await saveCrewData({ payload: { call_id: resolvedCallId, crew: rows.map((row) => Object.fromEntries(Object.entries(row).map(([k, v]) => [k, String(v ?? "").trim()]))) } });
+      const list = await fetchCallCrewList({ payload: { call_id: resolvedCallId, page: 1, limit: 1000 } });
+      const refreshedList = Array.isArray(list) ? list : [];
+      setUploadedCrewList(refreshedList);
+      handleChange("crewList")({ target: { value: refreshedList } });
+      handleChange("crewCount")({ target: { value: refreshedList.length } });
+      setSummaryRefreshTick((tick) => tick + 1);
+      notify(getApiMessage(response, `${rows.length} crew member(s) saved.`), "success");
+      return true;
+    } catch {
+      return false; // error already surfaced by the store
+    }
   };
 
   // Passport/Iqama dropzones — crew/upload_passport_copies + passports[] +
@@ -1112,6 +1137,10 @@ const CrewManagementDashboard = ({ card, formValues, handleChange, cardColor, on
     }
   };
 
+  const pasteModal = showPasteModal && (
+    <CrewPasteModal show onSave={handleSavePastedCrew} onClose={() => setShowPasteModal(false)} />
+  );
+
   if (showCrewSelectView && selectedServiceForCrew) {
     return (
       <CrewServiceSelectPage
@@ -1128,6 +1157,7 @@ const CrewManagementDashboard = ({ card, formValues, handleChange, cardColor, on
 
   return (
     <div className="husbandry-service-selection crew-management-dashboard" style={{ "--card-color": cardColor }}>
+      {pasteModal}
       <div className="husbandry-service-selection-content">
         <div className="husbandry-service-hero">
           <CrewUploadHub
@@ -1136,6 +1166,7 @@ const CrewManagementDashboard = ({ card, formValues, handleChange, cardColor, on
             totalCrew={uploadedCrewList.length}
             canUploadCrewList={canUploadCrewList}
             onUploadCrewList={handleCrewListFiles}
+            onPasteCrew={() => setShowPasteModal(true)}
             docSteps={uploadSteps}
             docVisibleKeys={Object.keys(canUploadDocKind).filter((kind) => canUploadDocKind[kind])}
             onSelectPassportFiles={handlePassportFiles}

@@ -6,6 +6,7 @@ import {
   FiArrowUpRight,
   FiCheckCircle,
   FiChevronLeft,
+  FiClipboard,
   FiClock,
   FiFileText,
   FiLock,
@@ -254,6 +255,7 @@ const CrewUploadHub = ({
   totalCrew,
   canUploadCrewList,
   onUploadCrewList,
+  onPasteCrew,
   docSteps,
   docVisibleKeys,
   onSelectPassportFiles,
@@ -300,6 +302,19 @@ const CrewUploadHub = ({
             <span className="crew-hub__step-num">1</span>
             <span className="crew-hub__step-title">Crew lists</span>
             <span className="crew-hub__step-hint">Excel or CSV · multiple files supported</span>
+            {onPasteCrew && (
+              <button
+                type="button"
+                className="crew-hub__paste-btn"
+                onClick={onPasteCrew}
+                disabled={!canUploadCrewList}
+                title="Copy crew rows from Excel and paste them here"
+                aria-label="Paste from Excel"
+              >
+                <FiClipboard size={13} aria-hidden="true" />
+                Paste from Excel
+              </button>
+            )}
           </div>
           <div className="crew-hub__tiles">
             {movementOptions.map((option) => (
@@ -346,6 +361,7 @@ CrewUploadHub.propTypes = {
   totalCrew: PropTypes.number,
   canUploadCrewList: PropTypes.bool,
   onUploadCrewList: PropTypes.func.isRequired,
+  onPasteCrew: PropTypes.func,
   docSteps: PropTypes.shape({
     crewList: stepPropType,
     passport: stepPropType,
