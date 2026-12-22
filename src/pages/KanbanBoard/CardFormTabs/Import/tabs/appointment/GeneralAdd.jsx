@@ -397,6 +397,8 @@ function GeneralAdd({
   // Selecting a template swaps the form fields for that template's first-tab fields.
   const getTemplateFirstTab = useFormTemplateReducer((state) => state.getTemplateFirstTab);
   const [templateFields, setTemplateFields] = useState(null);
+  // first_tab's tab.email_preview flag ("1" / "0"): a template only shows the Email Preview panel when it is on.
+  const [templateEmailPreviewEnabled, setTemplateEmailPreviewEnabled] = useState(false);
   const [templateFieldValues, setTemplateFieldValues] = useState({});
   const [templateFieldErrors, setTemplateFieldErrors] = useState({});
   const templateRefetchRequestIdRef = useRef(0);
@@ -443,6 +445,7 @@ function GeneralAdd({
 
   useEffect(() => {
     setTemplateFields(null);
+    setTemplateEmailPreviewEnabled(false);
     setTemplateFieldValues({});
     setTemplateFieldErrors({});
     // A new template starts from a clean email preview.
@@ -467,6 +470,7 @@ function GeneralAdd({
       cb: (data) => {
         if (cancelled) return;
         setTemplateFields(mapTemplateTabFields(data?.tab?.fields));
+        setTemplateEmailPreviewEnabled(Number(data?.tab?.email_preview) === 1);
         setTemplateFieldValues(extractTemplateFieldValues(data?.tab?.fields, data));
         applyTemplateEmailPreview(data?.email_preview);
         // Preselect the template's card type in the topbar; the topbar resolves its name / icon.
@@ -2859,7 +2863,7 @@ function GeneralAdd({
                   </div>
                 )}
 
-                {canViewEmail && (
+                {canViewEmail && (!isTemplateMode || templateEmailPreviewEnabled) && (
                   <div className="general-info-right">
                     <EmailPreviewPanel
                       ownerOptions={ownerOptions}
