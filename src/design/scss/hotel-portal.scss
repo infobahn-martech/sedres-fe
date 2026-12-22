@@ -86,3 +86,17 @@
     color: var(--text-primary);
   }
 }
+
+.hotel-auto-saved {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  font-size: 13px;
+  color: #047857;
+
+  svg {
+    width: 15px;
+    height: 15px;
+  }
+}

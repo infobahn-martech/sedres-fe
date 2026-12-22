@@ -8,7 +8,6 @@ import {
     FiLogOut,
     FiCheck,
     FiX,
-    FiSave,
     FiUpload,
 } from 'react-icons/fi';
 import PortalDashboard from '../../../components/PortalDashboard';
@@ -86,6 +85,10 @@ function HotelDashboard() {
     // Room edits and stay edits are keyed by hotel_request_crew_id; untouched crew fall back to the API values.
     const [roomEdits, setRoomEdits] = useState({});
     const [stayEdits, setStayEdits] = useState({});
+    // Crew whose room was autosaved this session; opens check-out without waiting for a reload.
+    const [savedRooms, setSavedRooms] = useState({});
+    // Request id whose last autosave succeeded; drives the inline "Auto saved" note instead of a popup.
+    const [autoSavedRequestId, setAutoSavedRequestId] = useState(null);
     const saveTimersRef = useRef({});
 
     // Invoice upload modal: showUploadModal (open flag) + selectedUploadRow (the order being invoiced).
@@ -117,9 +120,38 @@ function HotelDashboard() {
 
     const getRoomValue = (crew, field) => roomEdits[crew.hotel_request_crew_id]?.[field] ?? crew[field] ?? '';
 
-    const handleRoomChange = (crew, field, value) => {
+    // Reserved rows autosave a crew member's room once both room no and type are filled.
+    const handleRoomChange = (row, crew, field, value) => {
         const id = crew.hotel_request_crew_id;
         setRoomEdits((prev) => ({ ...prev, [id]: { ...prev[id], [field]: value } }));
+        if (statusOf(row) !== 'reserved') return;
+
+        const timerKey = `room-${id}`;
+        window.clearTimeout(saveTimersRef.current[timerKey]);
+        const room = { room_no: getRoomValue(crew, 'room_no'), room_type: getRoomValue(crew, 'room_type'), [field]: value };
+        const roomNo = String(room.room_no).trim();
+        const checkIn = toApiDateTime(getStayValue(row, crew, 'checkin_datetime'));
+        const checkOut = toApiDateTime(getStayValue(row, crew, 'checkout_datetime'));
+        if (!roomNo || !room.room_type) return;
+        saveTimersRef.current[timerKey] = window.setTimeout(async () => {
+            delete saveTimersRef.current[timerKey];
+            const saved = await updateConfirmationDetails({
+                hotel_request_id: Number(row.hotelRequestId) || row.hotelRequestId,
+                rooms: [
+                    {
+                        hotel_request_crew_id: Number(id) || id,
+                        room_no: roomNo,
+                        room_type: room.room_type,
+                        ...(checkIn ? { checkin_datetime: checkIn } : {}),
+                        ...(checkOut ? { checkout_datetime: checkOut } : {}),
+                    },
+                ],
+            });
+            if (saved) {
+                setSavedRooms((prev) => ({ ...prev, [id]: true }));
+                setAutoSavedRequestId(row.hotelRequestId);
+            }
+        }, 800);
     };
 
     const getStayValue = (row, crew, field) =>
@@ -162,7 +194,7 @@ function HotelDashboard() {
                     },
                 ],
             });
-            if (saved) useAlertReducer.getState().success('Stay dates updated.');
+            if (saved) setAutoSavedRequestId(row.hotelRequestId);
             else dropStayEdit(crewId);
         }, 600);
     };
@@ -440,7 +472,7 @@ function HotelDashboard() {
                                                         type="text"
                                                         className="form-control hotel-crew-input"
                                                         value={getRoomValue(crew, 'room_no')}
-                                                        onChange={(e) => handleRoomChange(crew, 'room_no', e.target.value)}
+                                                        onChange={(e) => handleRoomChange(row, crew, 'room_no', e.target.value)}
                                                         placeholder="Room no"
                                                     />
                                                 </td>
@@ -448,7 +480,7 @@ function HotelDashboard() {
                                                     <PremiumSelect
                                                         className="hotel-crew-input"
                                                         value={getRoomValue(crew, 'room_type')}
-                                                        onChange={(e) => handleRoomChange(crew, 'room_type', e.target.value)}
+                                                        onChange={(e) => handleRoomChange(row, crew, 'room_type', e.target.value)}
                                                         options={ROOM_TYPES.map((type) => ({ value: type, label: type }))}
                                                         placeholder="Select room type"
                                                         searchPlaceholder="Search room type..."
@@ -456,7 +488,7 @@ function HotelDashboard() {
                                                 </td>
                                                 {/* Check-out opens only once the room no is saved on the server. */}
                                                 <td className="vendor-crew-datetime-cell">
-                                                    {isReserved && crew.room_no ? (
+                                                    {isReserved && (crew.room_no || savedRooms[crew.hotel_request_crew_id]) ? (
                                                         <DateTimePickerField
                                                             dateValue={checkOut.date}
                                                             timeValue={checkOut.time}
@@ -467,7 +499,7 @@ function HotelDashboard() {
                                                             placeholder="Select check-out"
                                                         />
                                                     ) : (
-                                                        <span className="hotel-muted">{isReserved ? 'Save the room first' : '—'}</span>
+                                                        <span className="hotel-muted">{isReserved ? 'Enter the room first' : '—'}</span>
                                                     )}
                                                 </td>
                                             </>
@@ -484,17 +516,10 @@ function HotelDashboard() {
                         )}
                     </tbody>
                 </table>
-                {isReserved && !!row.crew.length && (
-                    <div className="hotel-row-actions">
-                        <button
-                            type="button"
-                            className="hotel-action-btn hotel-action-btn--primary"
-                            disabled={isResponding}
-                            onClick={() => handleSubmitRooms(row)}
-                        >
-                            <FiSave />
-                            Save Room Details
-                        </button>
+                {isReserved && autoSavedRequestId === row.hotelRequestId && (
+                    <div className="hotel-auto-saved">
+                        <FiCheckCircle />
+                        Auto saved
                     </div>
                 )}
             </div>
@@ -569,7 +594,7 @@ function HotelDashboard() {
                                                 type="text"
                                                 className="form-control"
                                                 value={getRoomValue(crew, 'room_no')}
-                                                onChange={(e) => handleRoomChange(crew, 'room_no', e.target.value)}
+                                                onChange={(e) => handleRoomChange(selectedConfirmRow, crew, 'room_no', e.target.value)}
                                                 placeholder="Enter room no"
                                             />
                                         </div>
@@ -579,7 +604,7 @@ function HotelDashboard() {
                                             </label>
                                             <PremiumSelect
                                                 value={getRoomValue(crew, 'room_type')}
-                                                onChange={(e) => handleRoomChange(crew, 'room_type', e.target.value)}
+                                                onChange={(e) => handleRoomChange(selectedConfirmRow, crew, 'room_type', e.target.value)}
                                                 options={ROOM_TYPES.map((type) => ({ value: type, label: type }))}
                                                 placeholder="Select room type"
                                                 searchPlaceholder="Search room type..."
