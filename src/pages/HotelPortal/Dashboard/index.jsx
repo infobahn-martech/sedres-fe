@@ -6,18 +6,26 @@ import {
     FiCheckCircle,
     FiLogIn,
     FiLogOut,
+    FiCheck,
+    FiX,
+    FiSave,
     FiUpload,
 } from 'react-icons/fi';
 import PortalDashboard from '../../../components/PortalDashboard';
 import UploadInvoiceModal from '../../../components/UploadInvoiceModal';
+import CustomModal from '../../../components/CustomModal';
+import PremiumSelect from '../../../components/form/PremiumSelect';
 import useVendorReducer from '../../../store/VendorReducer';
-import vendorService from '../../../services/vendorService';
-import { notify } from '../../../components/Toaster';
+import useHotelPortalReducer from '../../../store/HotelPortalReducer';
+import useAlertReducer from '../../../store/AlertReducer';
 import '../../../design/scss/prospect-modal.scss';
 import '../../../design/scss/modal-designs.scss';
 import '../../../design/scss/form-designs.scss';
 import '../../../design/scss/general.scss';
+import '../../../design/scss/hotel-portal.scss';
 import DateTimePickerField from '../../KanbanBoard/CardFormTabs/shared/components/DateTimePickerField';
+
+const ROOM_TYPES = ['Single', 'Twin', 'Double', 'Triple'];
 
 const formatDate = (value) => {
     if (!value) return '—';
@@ -33,14 +41,28 @@ const toDateTimeParts = (value) => {
         : { date: '', time: '' };
 };
 
-// { date, time } parts -> "YYYY-MM-DD HH:mm:ss" for update_hotel_request_dates; "" when incomplete.
+// { date, time } parts -> "YYYY-MM-DD HH:mm:ss"; "" when incomplete.
 const toApiDateTime = (parts) =>
     parts?.date && parts?.time ? `${parts.date} ${parts.time}:00` : '';
 
-const isUploadDisabled = (status) => {
-    const s = (status || '').toLowerCase();
-    return s === 'closed' || s === 'completed' || s === 'paid';
-};
+const statusOf = (row) => (row.status || '').toLowerCase();
+
+const isUploadDisabled = (row) => ['closed', 'completed', 'paid'].includes(statusOf(row));
+
+// Invoice upload opens once every crew member has a saved check-out (the server value, not the order's date).
+const allCrewCheckedOut = (row) =>
+    statusOf(row) === 'reserved' && row.crew.length > 0 && row.crew.every((crew) => !!crew.checkout_datetime);
+
+// Attachments arrive as strings or objects; accept the common key names.
+const toAttachments = (list) =>
+    (Array.isArray(list) ? list : [])
+        .map((item) => {
+            if (typeof item === 'string') return { name: item.split('/').pop(), url: item };
+            const url = item?.url || item?.file_url || item?.file_path || item?.path || '';
+            const name = item?.file_name || item?.name || item?.document_name || String(url).split('/').pop();
+            return url ? { name, url } : null;
+        })
+        .filter(Boolean);
 
 // Invoice Status Overview is hidden for now; flip to true to show it again.
 const SHOW_INVOICE_STATUS = false;
@@ -55,77 +77,167 @@ function HotelDashboard() {
         getHotelOrders,
         uploadInvoice,
     } = useVendorReducer();
+    const {
+        isResponding,
+        respondHotelRequest,
+        updateConfirmationDetails,
+    } = useHotelPortalReducer();
 
-    const [uploadOrder, setUploadOrder] = useState(null);
-    const [showUploadModal, setShowUploadModal] = useState(false);
-    // Check-in / check-out belong to the hotel request (hotel/update_hotel_request_dates), so every
-    // crew row of an order shares them. Edits are keyed by hotel_request_id as { date, time } parts;
-    // untouched orders fall back to the API's checkin_datetime / checkout_datetime.
+    // Room edits and stay edits are keyed by hotel_request_crew_id; untouched crew fall back to the API values.
+    const [roomEdits, setRoomEdits] = useState({});
     const [stayEdits, setStayEdits] = useState({});
     const saveTimersRef = useRef({});
-    // Last values the server accepted per request, used to roll back a failed save.
-    const savedStayRef = useRef({});
+
+    // Invoice upload modal: showUploadModal (open flag) + selectedUploadRow (the order being invoiced).
+    const [showUploadModal, setShowUploadModal] = useState(false);
+    const [selectedUploadRow, setSelectedUploadRow] = useState(null);
+
+    // Confirm modal: showConfirmModal (open flag) + selectedConfirmRow (the pending order being confirmed).
+    const [showConfirmModal, setShowConfirmModal] = useState(false);
+    const [selectedConfirmRow, setSelectedConfirmRow] = useState(null);
+
+    // Reject modal: showRejectModal (open flag) + selectedRejectRow (the order being rejected).
+    const [showRejectModal, setShowRejectModal] = useState(false);
+    const [selectedRejectRow, setSelectedRejectRow] = useState(null);
+    const [rejectReason, setRejectReason] = useState('');
 
     useEffect(() => () => {
         Object.values(saveTimersRef.current).forEach((timer) => window.clearTimeout(timer));
     }, []);
 
-    const getStayValue = (row, field) =>
-        stayEdits[row.hotelRequestId]?.[field] ?? toDateTimeParts(row[field]);
-
-    const saveStayDates = async (row, stay) => {
-        const requestId = row.hotelRequestId;
-        try {
-            await vendorService.updateHotelRequestDates({
-                hotel_request_id: Number(requestId) || requestId,
-                checkin_datetime: toApiDateTime(stay.checkin_datetime),
-                checkout_datetime: toApiDateTime(stay.checkout_datetime),
-            });
-            savedStayRef.current[requestId] = stay;
-            notify('Stay dates updated.', 'success');
-        } catch (error) {
-            const message =
-                error?.response?.data?.message || error?.message || 'Could not update stay dates.';
-            notify(typeof message === 'string' ? message : 'Could not update stay dates.', 'error');
-            const lastSaved = savedStayRef.current[requestId];
-            setStayEdits((prev) => {
-                const next = { ...prev };
-                if (lastSaved) next[requestId] = lastSaved;
-                else delete next[requestId];
-                return next;
-            });
-        }
-    };
-
-    const handleStayChange = (row, field, parts) => {
-        const requestId = row.hotelRequestId;
-        if (requestId == null) return;
-        const stay = {
-            checkin_datetime: getStayValue(row, 'checkin_datetime'),
-            checkout_datetime: getStayValue(row, 'checkout_datetime'),
-            [field]: parts,
-        };
-        setStayEdits((prev) => ({ ...prev, [requestId]: stay }));
-
-        window.clearTimeout(saveTimersRef.current[requestId]);
-        const checkIn = toApiDateTime(stay.checkin_datetime);
-        const checkOut = toApiDateTime(stay.checkout_datetime);
-        if (!checkIn || !checkOut) return;
-        if (!dayjs(checkOut).isAfter(dayjs(checkIn))) {
-            notify('Check-out must be after check-in.', 'error');
-            return;
-        }
-        // Typing into the field emits on each segment; save once the user pauses.
-        saveTimersRef.current[requestId] = window.setTimeout(() => {
-            delete saveTimersRef.current[requestId];
-            void saveStayDates(row, stay);
-        }, 600);
-    };
-
     useEffect(() => {
         getHotelDashboard();
         getHotelOrders();
     }, [getHotelDashboard, getHotelOrders]);
+
+    const reload = () => {
+        getHotelDashboard();
+        getHotelOrders();
+    };
+
+    const getRoomValue = (crew, field) => roomEdits[crew.hotel_request_crew_id]?.[field] ?? crew[field] ?? '';
+
+    const handleRoomChange = (crew, field, value) => {
+        const id = crew.hotel_request_crew_id;
+        setRoomEdits((prev) => ({ ...prev, [id]: { ...prev[id], [field]: value } }));
+    };
+
+    const getStayValue = (row, crew, field) =>
+        stayEdits[crew.hotel_request_crew_id]?.[field] ?? toDateTimeParts(crew[field] ?? row[field]);
+
+    const dropStayEdit = (crewId) =>
+        setStayEdits((prev) => {
+            const next = { ...prev };
+            delete next[crewId];
+            return next;
+        });
+
+    const handleStayChange = (row, crew, field, parts) => {
+        const crewId = crew.hotel_request_crew_id;
+        const stay = {
+            checkin_datetime: getStayValue(row, crew, 'checkin_datetime'),
+            checkout_datetime: getStayValue(row, crew, 'checkout_datetime'),
+            [field]: parts,
+        };
+        setStayEdits((prev) => ({ ...prev, [crewId]: stay }));
+
+        window.clearTimeout(saveTimersRef.current[crewId]);
+        const checkIn = toApiDateTime(stay.checkin_datetime);
+        const checkOut = toApiDateTime(stay.checkout_datetime);
+        if (!(field === 'checkin_datetime' ? checkIn : checkOut)) return;
+        if (checkIn && checkOut && !dayjs(checkOut).isAfter(dayjs(checkIn))) {
+            useAlertReducer.getState().error('Check-out must be after check-in.');
+            return;
+        }
+        // The picker emits on each segment; save once the user pauses.
+        saveTimersRef.current[crewId] = window.setTimeout(async () => {
+            delete saveTimersRef.current[crewId];
+            const saved = await updateConfirmationDetails({
+                hotel_request_id: Number(row.hotelRequestId) || row.hotelRequestId,
+                rooms: [
+                    {
+                        hotel_request_crew_id: Number(crewId) || crewId,
+                        ...(checkIn ? { checkin_datetime: checkIn } : {}),
+                        ...(checkOut ? { checkout_datetime: checkOut } : {}),
+                    },
+                ],
+            });
+            if (saved) useAlertReducer.getState().success('Stay dates updated.');
+            else dropStayEdit(crewId);
+        }, 600);
+    };
+
+    // The back end needs a room for every crew member on each confirm, so both confirming a pending
+    // request and updating a reserved one go through here.
+    const handleSubmitRooms = async (row) => {
+        if (isResponding) return;
+        if (!row.crew.length) {
+            useAlertReducer.getState().error('This request has no crew members.');
+            return;
+        }
+        const isReserved = statusOf(row) === 'reserved';
+        const rooms = [];
+        for (const crew of row.crew) {
+            const roomNo = String(getRoomValue(crew, 'room_no')).trim();
+            const roomType = getRoomValue(crew, 'room_type');
+            if (!roomNo || !roomType) {
+                useAlertReducer
+                    .getState()
+                    .error(`Enter room no and room type for ${crew.crew_name || 'every crew member'}.`);
+                return;
+            }
+            rooms.push({
+                hotel_request_crew_id: Number(crew.hotel_request_crew_id) || crew.hotel_request_crew_id,
+                room_no: roomNo,
+                room_type: roomType,
+            });
+        }
+        const payload = {
+            hotel_request_id: Number(row.hotelRequestId) || row.hotelRequestId,
+            rooms,
+        };
+        // respond_hotel_request only confirms a Pending request; a Reserved one is updated per crew.
+        const ok = isReserved
+            ? await updateConfirmationDetails(payload)
+            : await respondHotelRequest({ ...payload, action: 'confirm' });
+        if (ok) {
+            if (isReserved) useAlertReducer.getState().success('Room details updated.');
+            setShowConfirmModal(false);
+            setSelectedConfirmRow(null);
+            setRoomEdits({});
+            reload();
+        }
+    };
+
+    const closeConfirmModal = () => {
+        if (isResponding) return;
+        setShowConfirmModal(false);
+        setSelectedConfirmRow(null);
+        setRoomEdits({});
+    };
+
+    const closeRejectModal = () => {
+        if (isResponding) return;
+        setShowRejectModal(false);
+        setSelectedRejectRow(null);
+        setRejectReason('');
+    };
+
+    const handleReject = async () => {
+        const reason = rejectReason.trim();
+        if (!reason || !selectedRejectRow || isResponding) return;
+        const ok = await respondHotelRequest({
+            hotel_request_id: Number(selectedRejectRow.hotelRequestId) || selectedRejectRow.hotelRequestId,
+            action: 'reject',
+            rejection_reason: reason,
+        });
+        if (ok) {
+            setShowRejectModal(false);
+            setSelectedRejectRow(null);
+            setRejectReason('');
+            reload();
+        }
+    };
 
     const summaryCards = useMemo(() => {
         const requests = hotelDashboardData?.requests ?? {};
@@ -174,32 +286,83 @@ function HotelDashboard() {
     );
 
     const tableColumns = [
-        { label: 'Subject', key: 'subject' },
-        { label: 'Company', key: 'company' },
         { label: 'Order Date', key: 'orderDate' },
-        { label: 'Purchaser', key: 'purchaser' },
-        { label: 'Amount', key: 'amount' },
-        { label: 'Currency', key: 'currency' },
+        { label: 'Company', key: 'company' },
         {
-            label: 'Upload Invoice',
-            key: 'uploadInvoice',
-            render: (row) => (
-                <button
-                    type="button"
-                    className="vendor-upload-btn"
-                    disabled={isUploadDisabled(row.status)}
-                    onClick={(e) => {
-                        e.stopPropagation();
-                        setUploadOrder(row);
-                        setShowUploadModal(true);
-                    }}
-                >
-                    <FiUpload />
-                    Upload
-                </button>
-            ),
+            label: 'Attachments',
+            key: 'attachments',
+            render: (row) =>
+                row.attachments.length ? (
+                    row.attachments.map((file, i) => (
+                        <a
+                            key={`${file.url}-${i}`}
+                            className="hotel-attachment-link"
+                            href={file.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            onClick={(e) => e.stopPropagation()}
+                        >
+                            {file.name}
+                        </a>
+                    ))
+                ) : (
+                    '—'
+                ),
         },
         { label: 'Status', key: 'status', isStatus: true },
+        {
+            label: 'Action',
+            key: 'action',
+            render: (row) =>
+                statusOf(row) === 'pending' ? (
+                    <div className="hotel-row-actions">
+                        <button
+                            type="button"
+                            className="hotel-action-btn hotel-action-btn--primary"
+                            disabled={isResponding}
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                setSelectedConfirmRow(row);
+                                setShowConfirmModal(true);
+                            }}
+                        >
+                            <FiCheck />
+                            Confirm Reservation
+                        </button>
+                        <button
+                            type="button"
+                            className="hotel-action-btn hotel-action-btn--danger"
+                            disabled={isResponding}
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                setSelectedRejectRow(row);
+                                setShowRejectModal(true);
+                            }}
+                        >
+                            <FiX />
+                            Reject
+                        </button>
+                    </div>
+                ) : allCrewCheckedOut(row) ? (
+                    <div className="hotel-row-actions">
+                        <button
+                            type="button"
+                            className="hotel-action-btn hotel-action-btn--primary"
+                            disabled={isUploadDisabled(row)}
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                setSelectedUploadRow(row);
+                                setShowUploadModal(true);
+                            }}
+                        >
+                            <FiUpload />
+                            Upload Invoice
+                        </button>
+                    </div>
+                ) : (
+                    '—'
+                ),
+        },
     ];
 
     const tableRows = useMemo(
@@ -209,19 +372,134 @@ function HotelDashboard() {
                 checkin_datetime: order.checkin_datetime,
                 checkout_datetime: order.checkout_datetime,
                 poNo: order.po_number,
-                woNo: order.wo_number,
-                subject: `${order.hotel_name || 'Hotel'} - Accommodation`,
                 company: order.company,
-                orderDate: formatDate(order.order_date),
-                purchaser: order.requested_by,
                 amount: order.amount,
-                currency: order.currency,
-                status: order.status,
                 purchaseOrderId: order.purchase_order_id,
+                orderDate: formatDate(order.order_date),
+                status: order.status,
+                attachments: toAttachments(order.attachments),
                 crew: order.crew || [],
             })),
         [hotelOrdersData]
     );
+
+    const renderCrewTable = (row) => {
+        const isReserved = statusOf(row) === 'reserved';
+        const showRooms = isReserved;
+        const colCount = showRooms ? 8 : 5;
+        return (
+            <div className="vendor-table-scroll">
+                <table className="vendor-table hotel-crew-table">
+                    <thead>
+                        <tr>
+                            <th>Crew Name</th>
+                            <th>Rank</th>
+                            <th>Nationality</th>
+                            <th>Passport No</th>
+                            <th>Check In</th>
+                            {showRooms && (
+                                <>
+                                    <th>Room No</th>
+                                    <th>Room Type</th>
+                                    <th>Check Out</th>
+                                </>
+                            )}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {row.crew.length ? (
+                            row.crew.map((crew, i) => {
+                                const checkIn = getStayValue(row, crew, 'checkin_datetime');
+                                const checkOut = getStayValue(row, crew, 'checkout_datetime');
+                                return (
+                                    <tr key={crew.hotel_request_crew_id ?? `${row.hotelRequestId}-${i}`}>
+                                        <td>{crew.crew_name || '—'}</td>
+                                        <td>{crew.rank || '—'}</td>
+                                        <td>{crew.nationality || '—'}</td>
+                                        <td>{crew.passport_no || '—'}</td>
+                                        {isReserved ? (
+                                            <td className="vendor-crew-datetime-cell">
+                                                <DateTimePickerField
+                                                    dateValue={checkIn.date}
+                                                    timeValue={checkIn.time}
+                                                    onDateTimeChange={(next) =>
+                                                        handleStayChange(row, crew, 'checkin_datetime', next)
+                                                    }
+                                                    placeholder="Select check-in"
+                                                />
+                                            </td>
+                                        ) : (
+                                            <td>
+                                                {checkIn.date ? `${formatDate(checkIn.date)} ${checkIn.time}` : '—'}
+                                            </td>
+                                        )}
+                                        {showRooms && (
+                                            <>
+                                                <td>
+                                                    <input
+                                                        type="text"
+                                                        className="form-control hotel-crew-input"
+                                                        value={getRoomValue(crew, 'room_no')}
+                                                        onChange={(e) => handleRoomChange(crew, 'room_no', e.target.value)}
+                                                        placeholder="Room no"
+                                                    />
+                                                </td>
+                                                <td>
+                                                    <PremiumSelect
+                                                        className="hotel-crew-input"
+                                                        value={getRoomValue(crew, 'room_type')}
+                                                        onChange={(e) => handleRoomChange(crew, 'room_type', e.target.value)}
+                                                        options={ROOM_TYPES.map((type) => ({ value: type, label: type }))}
+                                                        placeholder="Select room type"
+                                                        searchPlaceholder="Search room type..."
+                                                    />
+                                                </td>
+                                                {/* Check-out opens only once the room no is saved on the server. */}
+                                                <td className="vendor-crew-datetime-cell">
+                                                    {isReserved && crew.room_no ? (
+                                                        <DateTimePickerField
+                                                            dateValue={checkOut.date}
+                                                            timeValue={checkOut.time}
+                                                            minDate={checkIn.date || undefined}
+                                                            onDateTimeChange={(next) =>
+                                                                handleStayChange(row, crew, 'checkout_datetime', next)
+                                                            }
+                                                            placeholder="Select check-out"
+                                                        />
+                                                    ) : (
+                                                        <span className="hotel-muted">{isReserved ? 'Save the room first' : '—'}</span>
+                                                    )}
+                                                </td>
+                                            </>
+                                        )}
+                                    </tr>
+                                );
+                            })
+                        ) : (
+                            <tr>
+                                <td colSpan={colCount} className="hotel-muted">
+                                    No crew details available
+                                </td>
+                            </tr>
+                        )}
+                    </tbody>
+                </table>
+                {isReserved && !!row.crew.length && (
+                    <div className="hotel-row-actions">
+                        <button
+                            type="button"
+                            className="hotel-action-btn hotel-action-btn--primary"
+                            disabled={isResponding}
+                            onClick={() => handleSubmitRooms(row)}
+                        >
+                            <FiSave />
+                            Save Room Details
+                        </button>
+                    </div>
+                )}
+            </div>
+        );
+    };
 
     return (
         <>
@@ -238,94 +516,137 @@ function HotelDashboard() {
                 emptyMessage="No orders found"
                 expandable
                 rowKey={(row) => row.hotelRequestId ?? row.poNo}
-                renderExpandedRow={(row) => (
-                    <div className="vendor-table-scroll">
-                        <table className="vendor-table" style={{ marginBottom: 0, minWidth: 960 }}>
-                            <thead>
-                                <tr>
-                                    <th>Crew Name</th>
-                                    <th>Rank</th>
-                                    <th>Nationality</th>
-                                    <th>Passport No</th>
-                                    <th>CheckIn</th>
-                                    <th>CheckOut</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {row.crew.length ? (
-                                    row.crew.map((crew, i) => (
-                                        <tr key={crew.hotel_request_crew_id ?? `${row.hotelRequestId}-${i}`}>
-                                            <td>{crew.crew_name || '—'}</td>
-                                            <td>{crew.rank || '—'}</td>
-                                            <td>{crew.nationality || '—'}</td>
-                                            <td>{crew.passport_no || '—'}</td>
-                                            {(() => {
-                                                const checkIn = getStayValue(row, 'checkin_datetime');
-                                                const checkOut = getStayValue(row, 'checkout_datetime');
-                                                return (
-                                                    <>
-                                                        <td className="vendor-crew-datetime-cell">
-                                                            <DateTimePickerField
-                                                                dateValue={checkIn.date}
-                                                                timeValue={checkIn.time}
-                                                                onDateTimeChange={(next) =>
-                                                                    handleStayChange(row, 'checkin_datetime', next)
-                                                                }
-                                                                placeholder="Select check-in"
-                                                            />
-                                                        </td>
-                                                        <td className="vendor-crew-datetime-cell">
-                                                            <DateTimePickerField
-                                                                dateValue={checkOut.date}
-                                                                timeValue={checkOut.time}
-                                                                minDate={checkIn.date || undefined}
-                                                                onDateTimeChange={(next) =>
-                                                                    handleStayChange(row, 'checkout_datetime', next)
-                                                                }
-                                                                placeholder="Select check-out"
-                                                            />
-                                                        </td>
-                                                    </>
-                                                );
-                                            })()}
-                                        </tr>
-                                    ))
-                                ) : (
-                                    <tr>
-                                        <td colSpan={6} style={{ color: '#6b7280' }}>
-                                            No crew details available
-                                        </td>
-                                    </tr>
-                                )}
-                            </tbody>
-                        </table>
-                    </div>
-                )}
+                renderExpandedRow={renderCrewTable}
             />
 
             {!!showUploadModal && (
                 <UploadInvoiceModal
                     show={showUploadModal}
-                    orderNo={uploadOrder?.poNo}
+                    orderNo={selectedUploadRow?.poNo}
                     closeModal={() => {
                         setShowUploadModal(false);
-                        setUploadOrder(null);
+                        setSelectedUploadRow(null);
                     }}
                     onUploadComplete={async (files) => {
-                        if (!uploadOrder) return;
+                        if (!selectedUploadRow) return;
                         await uploadInvoice({
-                            purchaseOrderId: uploadOrder.purchaseOrderId,
-                            invoiceAmount: uploadOrder.amount,
+                            purchaseOrderId: selectedUploadRow.purchaseOrderId,
+                            invoiceAmount: selectedUploadRow.amount,
                             invoiceDate: dayjs().format('YYYY-MM-DD'),
                             files,
                         });
                         setShowUploadModal(false);
-                        setUploadOrder(null);
-                        getHotelDashboard();
-                        getHotelOrders();
+                        setSelectedUploadRow(null);
+                        reload();
                     }}
                 />
             )}
+
+            <CustomModal
+                className="invoice-modal-sm"
+                dialgName="modal-dialog modal-dialog-centered modal-lg"
+                show={showConfirmModal}
+                closeModal={closeConfirmModal}
+                header={<h1 className="modal-title">Confirm Reservation</h1>}
+                body={
+                    <div className="modal-body">
+                        <div className="lead-form">
+                            <p className="hotel-muted">
+                                Enter the room details for every crew member, then confirm this reservation.
+                            </p>
+                            {(selectedConfirmRow?.crew || []).map((crew) => (
+                                <div key={crew.hotel_request_crew_id} className="hotel-confirm-crew">
+                                    <div className="hotel-confirm-crew__head">
+                                        <span className="hotel-confirm-crew__name">{crew.crew_name || '—'}</span>
+                                        {!!crew.rank && <span className="hotel-muted">{crew.rank}</span>}
+                                    </div>
+                                    <div className="row">
+                                        <div className="col-md-6 mb-3">
+                                            <label className="form-label">
+                                                Room No <span className="text-danger">*</span>
+                                            </label>
+                                            <input
+                                                type="text"
+                                                className="form-control"
+                                                value={getRoomValue(crew, 'room_no')}
+                                                onChange={(e) => handleRoomChange(crew, 'room_no', e.target.value)}
+                                                placeholder="Enter room no"
+                                            />
+                                        </div>
+                                        <div className="col-md-6 mb-3">
+                                            <label className="form-label">
+                                                Room Type <span className="text-danger">*</span>
+                                            </label>
+                                            <PremiumSelect
+                                                value={getRoomValue(crew, 'room_type')}
+                                                onChange={(e) => handleRoomChange(crew, 'room_type', e.target.value)}
+                                                options={ROOM_TYPES.map((type) => ({ value: type, label: type }))}
+                                                placeholder="Select room type"
+                                                searchPlaceholder="Search room type..."
+                                            />
+                                        </div>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                }
+                footer={
+                    <div className="modal-footer">
+                        <button type="button" className="btn btn-outline" onClick={closeConfirmModal} disabled={isResponding}>
+                            Cancel
+                        </button>
+                        <button
+                            type="button"
+                            className="btn btn-primary"
+                            onClick={() => handleSubmitRooms(selectedConfirmRow)}
+                            disabled={isResponding}
+                        >
+                            Confirm
+                        </button>
+                    </div>
+                }
+            />
+
+            <CustomModal
+                className="invoice-modal-sm"
+                dialgName="modal-dialog modal-dialog-centered modal-lg"
+                show={showRejectModal}
+                closeModal={closeRejectModal}
+                header={<h1 className="modal-title">Reject Request</h1>}
+                body={
+                    <div className="modal-body">
+                        <div className="lead-form">
+                            <label className="form-label" htmlFor="hotel-reject-reason">
+                                Reason <span className="text-danger">*</span>
+                            </label>
+                            <textarea
+                                id="hotel-reject-reason"
+                                className="form-control"
+                                rows={3}
+                                value={rejectReason}
+                                onChange={(e) => setRejectReason(e.target.value)}
+                                placeholder="e.g. Fully booked for these dates"
+                            />
+                        </div>
+                    </div>
+                }
+                footer={
+                    <div className="modal-footer">
+                        <button type="button" className="btn btn-outline" onClick={closeRejectModal} disabled={isResponding}>
+                            Close
+                        </button>
+                        <button
+                            type="button"
+                            className="btn btn-primary"
+                            onClick={handleReject}
+                            disabled={!rejectReason.trim() || isResponding}
+                        >
+                            Reject
+                        </button>
+                    </div>
+                }
+            />
         </>
     );
 }
