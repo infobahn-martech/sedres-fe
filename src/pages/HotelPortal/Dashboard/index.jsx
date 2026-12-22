@@ -3,8 +3,9 @@ import dayjs from 'dayjs';
 import {
     FiHome,
     FiClock,
-    FiFileText,
-    FiDollarSign,
+    FiCheckCircle,
+    FiLogIn,
+    FiLogOut,
     FiUpload,
 } from 'react-icons/fi';
 import PortalDashboard from '../../../components/PortalDashboard';
@@ -40,6 +41,9 @@ const isUploadDisabled = (status) => {
     const s = (status || '').toLowerCase();
     return s === 'closed' || s === 'completed' || s === 'paid';
 };
+
+// Invoice Status Overview is hidden for now; flip to true to show it again.
+const SHOW_INVOICE_STATUS = false;
 
 function HotelDashboard() {
     const {
@@ -123,35 +127,41 @@ function HotelDashboard() {
         getHotelOrders();
     }, [getHotelDashboard, getHotelOrders]);
 
-    const summaryCards = useMemo(
-        () => [
+    const summaryCards = useMemo(() => {
+        const requests = hotelDashboardData?.requests ?? {};
+        return [
             {
-                title: 'Total Orders',
-                value: String(hotelDashboardData?.total_orders ?? 0),
+                title: 'Total Bookings',
+                value: String(requests.total ?? 0),
                 icon: <FiHome />,
                 color: '#00368c',
             },
             {
-                title: 'Submitted Invoices',
-                value: String(hotelDashboardData?.invoices_submitted ?? 0),
-                icon: <FiFileText />,
-                color: '#3b82f6',
-            },
-            {
-                title: 'Pending Invoices',
-                value: String(hotelDashboardData?.pending_invoices ?? 0),
+                title: 'Awaiting Confirmation',
+                value: String(requests.awaiting_confirmation ?? 0),
                 icon: <FiClock />,
                 color: '#f59e0b',
             },
             {
-                title: 'Paid Amount',
-                value: String(hotelDashboardData?.paid_amount ?? 0),
-                icon: <FiDollarSign />,
+                title: 'Confirmed Bookings',
+                value: String(requests.confirmed ?? 0),
+                icon: <FiCheckCircle />,
+                color: '#3b82f6',
+            },
+            {
+                title: 'Checked In',
+                value: String(requests.checked_in ?? 0),
+                icon: <FiLogIn />,
                 color: '#10b981',
             },
-        ],
-        [hotelDashboardData]
-    );
+            {
+                title: 'Checked Out',
+                value: String(requests.checked_out ?? 0),
+                icon: <FiLogOut />,
+                color: '#6b7280',
+            },
+        ];
+    }, [hotelDashboardData]);
 
     const statusCards = useMemo(
         () => [
@@ -220,7 +230,7 @@ function HotelDashboard() {
                 subtitle="Overview of bookings, check-ins, and guest requests."
                 summaryCards={summaryCards}
                 statusTitle="Invoice Status Overview"
-                statusCards={statusCards}
+                statusCards={SHOW_INVOICE_STATUS ? statusCards : []}
                 tableTitle="Recent Orders"
                 tableColumns={tableColumns}
                 tableRows={tableRows}
