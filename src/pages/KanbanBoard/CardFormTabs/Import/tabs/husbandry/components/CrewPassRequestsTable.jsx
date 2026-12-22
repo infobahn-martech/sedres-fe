@@ -156,6 +156,7 @@ const CrewPassRequestsTable = ({
   getGroupSearchText,
   getCrewMeta,
   getCrewDetails,
+  renderGroupActions,
   searchPlaceholder = "Search crew name, passport or WO no.",
 }) => {
   const groups = useMemo(() => {
@@ -339,6 +340,19 @@ const CrewPassRequestsTable = ({
                     const crewListId = `cpr-crew-${String(group.woId)}`;
                     const groupDocUrl = getGroupDocumentUrl ? getGroupDocumentUrl(group) : "";
 
+                    const docButton = groupDocUrl ? (
+                      <button
+                        type="button"
+                        className="crew-pass-requests-table__doc-btn cpr-request__doc"
+                        onClick={() => openDocument(groupDocUrl)}
+                        title="View request email"
+                        aria-label="View request email"
+                      >
+                        <FiEye size={15} />
+                      </button>
+                    ) : null;
+                    const groupActions = renderGroupActions ? renderGroupActions(group) : null;
+
                     return (
                       <li key={`wo-${group.woId}`} className={`cpr-request${isOpen ? " is-open" : ""}`}>
                         <div className="cpr-request__head">
@@ -382,18 +396,9 @@ const CrewPassRequestsTable = ({
                             )}
                           </div>
                         </button>
-                        {groupDocUrl && (
-                          <button
-                            type="button"
-                            className="crew-pass-requests-table__doc-btn cpr-request__doc"
-                            onClick={() => openDocument(groupDocUrl)}
-                            title="View request email"
-                            aria-label="View request email"
-                          >
-                            <FiEye size={15} />
-                          </button>
-                        )}
+                        {docButton}
                         </div>
+                        {groupActions}
 
                         {isOpen && (
                           <ul className="cpr-crew-list" id={crewListId}>
@@ -472,6 +477,8 @@ CrewPassRequestsTable.propTypes = {
   getCrewMeta: PropTypes.func,
   /** Extra labelled columns shown beside each crew name: [{ label, value }]. */
   getCrewDetails: PropTypes.func,
+  /** Extra node under a card's header (e.g. a Reassign action). */
+  renderGroupActions: PropTypes.func,
   searchPlaceholder: PropTypes.string,
 };
 
