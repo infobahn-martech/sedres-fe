@@ -1,0 +1,57 @@
+// Action strip under a rejected hotel request card (Husbandry > Hotel).
+.hotel-reassign {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 16px;
+  border-top: 1px solid #fde2e4;
+  background: #fff7f7;
+
+  &__note {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: #b42318;
+  }
+
+  // Doubled selector outranks the global button styles that were turning this into a pale pill.
+  &__btn.hotel-reassign__btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 16px;
+    border: 1px solid #00368c;
+    border-radius: 8px;
+    background: #00368c;
+    color: #fff;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.2;
+    cursor: pointer;
+    box-shadow: 0 1px 2px rgba(0, 54, 140, 0.2);
+    transition: background 0.15s ease, box-shadow 0.15s ease;
+
+    &:hover {
+      background: #002a6e;
+      border-color: #002a6e;
+      box-shadow: 0 3px 8px rgba(0, 54, 140, 0.3);
+    }
+
+    &:focus-visible {
+      outline: 2px solid #93a9d6;
+      outline-offset: 2px;
+    }
+  }
+}
+
+// Hotel request cards: keep the eye (document) button on the same line as the chevron, i.e. the title row,
+// instead of vertically centred across the title + facts rows. 12px matches .cpr-request__header's top padding.
+.hotel-form .cpr-request__head {
+  align-items: flex-start;
+
+  .cpr-request__doc {
+    margin-top: 12px;
+  }
+}

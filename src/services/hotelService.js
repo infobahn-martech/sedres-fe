@@ -13,6 +13,9 @@ const createHotelRequest = (formData) =>
 const getHotelRequests = (callId) =>
   Gateway.get(`/hotel/get_hotel_requests/${encodeURIComponent(String(callId))}`);
 
+// FormData: hotel_request_id, hotel_id, checkin_datetime, checkout_datetime, remarks, remove_attachment_ids, attachments[]
+const reassignHotelRequest = (formData) => Gateway.post('/hotel/reassign_hotel_request', formData);
+
 /**
  * Normalize hotel requests from axios response.
  */
@@ -84,4 +87,5 @@ export default {
   deleteHotel,
   createHotelRequest,
   getHotelRequests,
+  reassignHotelRequest,
 };

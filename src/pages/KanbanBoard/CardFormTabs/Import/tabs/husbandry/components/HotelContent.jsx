@@ -1,4 +1,6 @@
 import { useState, useRef, useEffect, useCallback, useMemo } from "react";
+import { FiAlertCircle, FiRefreshCw } from "react-icons/fi";
+import "@/design/scss/pages/kanban-board/hotelReassign.scss";
 import PropTypes from "prop-types";
 import GroupSettingsIcon from "@/assets/images/cv.png";
 import { notify } from "@/components/Toaster";
@@ -11,6 +13,7 @@ import hotelService, {
 } from "@/services/hotelService";
 import { useCallDetail } from "@/pages/KanbanBoard/CardFormTabs/shared/callDetailContext";
 import { buildPickupDateTime } from "@/store/TransportContent";
+import { splitApiDateTimeValue } from "../../appointment/generalHelpers";
 import CrewPassRequestsTable from "./CrewPassRequestsTable";
 import { buildRequestCardGroups, formatCardDate, crewRankMeta } from "./requestCardGroups";
 import CrewSelectionField from "./CrewSelectionField";
@@ -25,6 +28,7 @@ const buildHotelRequestGroups = (requests) =>
     getId: (r) => r?.hotel_request_id ?? r?.id,
     getCrewStatus: (crew, r) => crew?.stay_status ?? crew?.status ?? r?.status,
     getDetails: (r) => ({
+      hotelId: r?.hotel_id ?? "",
       hotelName: r?.hotel_name ?? r?.hotelName ?? "",
       checkIn: r?.checkin_datetime ?? r?.check_in ?? r?.check_in_date ?? "",
       checkOut: r?.checkout_datetime ?? r?.check_out ?? r?.check_out_date ?? "",
@@ -41,6 +45,16 @@ const getHotelFacts = (group) => [
   group.checkIn ? `Check-in ${formatCardDate(group.checkIn, { withTime: true })}` : "Check-in not set",
   group.checkOut ? `Check-out ${formatCardDate(group.checkOut, { withTime: true })}` : "Check-out not set",
 ];
+
+const isStatus = (status, value) => String(status ?? "").trim().toLowerCase() === value;
+
+const getHotelCrewDetails = (row) =>
+  isStatus(row?.status, "reserved")
+    ? [
+        { label: "Room No", value: row?.room_no },
+        { label: "Room Type", value: row?.room_type },
+      ]
+    : [];
 
 const REQUEST_EMAIL_ACCEPT_ATTR = ".msg,.eml,.pdf,.doc,.docx";
 const REQUEST_EMAIL_EXT_RE = /\.(msg|eml|pdf|doc|docx)$/i;
@@ -65,6 +79,11 @@ const HotelContent = ({ formValues, handleChange, cardColor, onRequestCountChang
   const [hotelRequests, setHotelRequests] = useState([]);
   const hotelRequestGroups = useMemo(() => buildHotelRequestGroups(hotelRequests), [hotelRequests]);
   const [loadingHotelRequests, setLoadingHotelRequests] = useState(false);
+
+  // Kept in formValues (not local state) so it survives the form re-render when the fields are prefilled.
+  const selectedReassignRequest = formValues.hotelReassignRequest || null;
+  const setSelectedReassignRequest = (value) => handleChange("hotelReassignRequest")({ target: { value } });
+  const isReassignMode = Boolean(selectedReassignRequest);
 
   const callId = formValues.call_id || formValues.callId || formValues.card_call_id;
   const { errors: fieldErrors, validate, resetValidation } = useRequestEmailCrewValidation(formValues, {
@@ -127,6 +146,72 @@ const HotelContent = ({ formValues, handleChange, cardColor, onRequestCountChang
     value: String(h.hotel_id ?? h._id ?? ""),
     label: h.hotel_name ?? "",
   }));
+
+  const resetStayFields = () => {
+    ["hotelId", "hotelName", "hotelCheckInDate", "hotelCheckInTime", "hotelCheckOutDate", "hotelCheckOutTime", "hotelDescription"].forEach(
+      (field) => handleChange(field)({ target: { value: "" } })
+    );
+    handleChange("hotelDocuments")({ target: { value: [] } });
+  };
+
+  const cancelReassign = () => {
+    setSelectedReassignRequest(null);
+    resetStayFields();
+  };
+
+  // Reassign reuses the left form (like edit): hotel is cleared, dates come from the rejected request.
+  const startReassign = (group) => {
+    resetStayFields();
+    const checkIn = splitApiDateTimeValue(group.checkIn);
+    const checkOut = splitApiDateTimeValue(group.checkOut);
+    handleChange("hotelCheckInDate")({ target: { value: checkIn.date } });
+    handleChange("hotelCheckInTime")({ target: { value: checkIn.time } });
+    handleChange("hotelCheckOutDate")({ target: { value: checkOut.date } });
+    handleChange("hotelCheckOutTime")({ target: { value: checkOut.time } });
+    setSelectedReassignRequest(group);
+  };
+
+  const handleReassign = async () => {
+    if (!formValues.hotelId) {
+      notify("Select a hotel to reassign to.", "error", "top-center");
+      return;
+    }
+    const formData = new FormData();
+    formData.append("hotel_request_id", String(selectedReassignRequest.woId));
+    formData.append("hotel_id", formValues.hotelId);
+    formData.append("checkin_datetime", buildPickupDateTime(formValues.hotelCheckInDate, formValues.hotelCheckInTime));
+    formData.append("checkout_datetime", buildPickupDateTime(formValues.hotelCheckOutDate, formValues.hotelCheckOutTime));
+    formData.append("remarks", formValues.hotelDescription || "");
+    (formValues.hotelDocuments || []).forEach((attachment) => {
+      const file = attachment?.file ?? attachment;
+      if (file instanceof File) formData.append("attachments[]", file);
+    });
+    setIsSavingHotel(true);
+    try {
+      const response = await hotelService.reassignHotelRequest(formData);
+      notify(getApiMessage(response, "Hotel request reassigned"), "success", "top-center");
+      cancelReassign();
+      await fetchHotelRequests();
+    } catch (error) {
+      notify(error?.response?.data?.message || "Failed to reassign hotel request", "error", "top-center");
+    } finally {
+      setIsSavingHotel(false);
+    }
+  };
+
+  const renderHotelActions = (group) =>
+    isStatus(group.woStatus, "rejected") ? (
+      <div className="hotel-reassign">
+        <span className="hotel-reassign__note">
+          <FiAlertCircle size={14} aria-hidden />
+          This hotel rejected the request
+        </span>
+        <button type="button" className="hotel-reassign__btn" onClick={() => startReassign(group)}>
+          <FiRefreshCw size={13} aria-hidden />
+          Reassign hotel
+        </button>
+      </div>
+    ) : null;
 
   const handleHotelChange = (e) => {
     handleChange("hotelId")(e);
@@ -369,12 +454,13 @@ const HotelContent = ({ formValues, handleChange, cardColor, onRequestCountChang
               <div className={`crew-pass-request-details-card husb-accent-${HOTEL_ACCENT}`}>
                 <PremiumCardHeader
                   icon="hotel"
-                  title="New hotel request"
-                  subtitle="Book a stay for crew accommodation"
+                  title={isReassignMode ? "Reassign hotel request" : "New hotel request"}
+                  subtitle={isReassignMode ? `Rejected by ${selectedReassignRequest.hotelName || "the hotel"}. Choose a hotel` : "Book a stay for crew accommodation"}
                   headerClassName="crew-pass-request-details-card__header"
                   titleClassName="crew-pass-request-details-card__title"
                 />
                 <div className="crew-pass-request-details-card__body crew-pass-form-fields crew-pass-thin-scrollbar">
+                {!isReassignMode && (
                 <FormGroup icon="mail" label="Request Email *" accent={HOTEL_ACCENT} error={fieldErrors.requestEmail}>
                   <FormField>
                     <div className="transport-upload-box">
@@ -397,7 +483,9 @@ const HotelContent = ({ formValues, handleChange, cardColor, onRequestCountChang
                     </div>
                   </FormField>
                 </FormGroup>
+                )}
 
+                {!isReassignMode && (
                 <CrewSelectionField
                   callId={callId}
                   selected={formValues.hotelSelectedCrew || []}
@@ -410,6 +498,7 @@ const HotelContent = ({ formValues, handleChange, cardColor, onRequestCountChang
                   uploadMode={crewUploadMode}
                   error={fieldErrors.crew}
                 />
+                )}
 
                 <FormGroup icon="calendar" label="Stay Details" accent={HOTEL_ACCENT}>
                   <FormField label="Hotel Name">
@@ -453,7 +542,7 @@ const HotelContent = ({ formValues, handleChange, cardColor, onRequestCountChang
                   </FieldRow>
                 </FormGroup>
 
-                {launchHireEnabled && (
+                {launchHireEnabled && !isReassignMode && (
                   <FormGroup icon="LAUNCH_HIRE" label="Launch Hire" accent={HOTEL_ACCENT}>
                     <FormField>
                       <label style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "13px", fontWeight: 500, cursor: "pointer" }}>
@@ -529,13 +618,18 @@ const HotelContent = ({ formValues, handleChange, cardColor, onRequestCountChang
 
                 </div>
                 <div className="form-save-button-wrapper cgpass-save-footer">
+                  {isReassignMode && (
+                    <button type="button" className="btn btn-outline-secondary rounded-pill me-2" onClick={cancelReassign} disabled={isSavingHotel}>
+                      Cancel
+                    </button>
+                  )}
                   <button
                     type="button"
                     className="form-save-button"
-                    onClick={handleSave}
+                    onClick={isReassignMode ? handleReassign : handleSave}
                     disabled={isSavingHotel}
                   >
-                    {isSavingHotel ? "Saving..." : "Save"}
+                    {isSavingHotel ? "Saving..." : isReassignMode ? "Reassign" : "Save"}
                   </button>
                 </div>
               </div>
@@ -556,6 +650,8 @@ const HotelContent = ({ formValues, handleChange, cardColor, onRequestCountChang
                 getGroupDocumentUrl={(group) => group.requestDocumentUrl}
                 getGroupSearchText={(group) => group.hotelName}
                 getCrewMeta={crewRankMeta}
+                getCrewDetails={getHotelCrewDetails}
+                renderGroupActions={renderHotelActions}
                 searchPlaceholder="Search crew or hotel"
               />
             </div>
