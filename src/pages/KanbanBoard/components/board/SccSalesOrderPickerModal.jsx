@@ -42,26 +42,53 @@ const SccSalesOrderPickerModal = ({ show, cards, isLoading, onClose, onConfirm }
     </div>
   );
 
+  // Same markup as the shared CustomTable (table-common.scss): one row per sales order, so the striping stays even.
   const body = (
-    <div>
-      {cards.map((card) => (
-        <div key={card.card_id} className="mb-3">
-          <div className="fw-semibold mb-2">{card.title}</div>
-          {card.sales_orders.map((so) => (
-            <label key={so.sales_order_id} className="d-flex align-items-center gap-2 mb-1">
-              <input
-                type="checkbox"
-                disabled={!isSendable(so)}
-                checked={(selected[card.card_id] || []).includes(so.sales_order_id)}
-                onChange={() => toggle(card.card_id, so.sales_order_id)}
-              />
-              <span>{so.sales_order_no}</span>
-              {so.sent && <span className="text-muted">(already sent)</span>}
-              {!so.sent && so.lines_verified === false && <span className="text-muted">(lines not verified)</span>}
-            </label>
-          ))}
-        </div>
-      ))}
+    <div className="custom-table">
+      <div className="table-wrapper table-responsive">
+        <table className="table table-striped">
+          <thead>
+            <tr>
+              <th>Card name</th>
+              <th>SO no</th>
+              <th>Verified</th>
+            </tr>
+          </thead>
+          <tbody>
+            {cards.map((card) =>
+              card.sales_orders.map((so) => (
+                <tr key={so.sales_order_id}>
+                  <td>
+                    <div className="table-content">{card.title}</div>
+                  </td>
+                  <td>
+                    <label className="table-content gap-2 mb-0">
+                      <input
+                        type="checkbox"
+                        disabled={!isSendable(so)}
+                        checked={(selected[card.card_id] || []).includes(so.sales_order_id)}
+                        onChange={() => toggle(card.card_id, so.sales_order_id)}
+                      />
+                      <span>{so.sales_order_no}</span>
+                    </label>
+                  </td>
+                  <td>
+                    <div className="table-content">
+                      {so.sent ? (
+                        <span className="text-muted">Already sent</span>
+                      ) : so.lines_verified === false ? (
+                        <span className="text-danger">Not verified</span>
+                      ) : (
+                        <span className="text-success">Verified</span>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 

@@ -1889,7 +1889,8 @@ const SalesOrderList = ({
   // da/assign_da_team call, which replaces the whole team. In "Approval Received" the backend then moves the card
   // on (cards_positions can hold 2 cards), so the card closes and the board reloads.
   const daCardId = formValues.soDaCardId || card?.card_id || card?.cardId || "";
-  const isDaBoardCard = ["1", "true"].includes(String(card?.da_board ?? card?.raw?.da_board ?? "").trim());
+  // Not the card's da_board flag: operator cards carry it from "Sailed" on (it only enables the DA tab).
+  const isDaBoardCard = isDaCardContext;
   const toApiUserId = (id) => (/^\d+$/.test(String(id)) ? Number(id) : id);
   const [showDaTeamModal, setShowDaTeamModal] = useState(false);
   const [selectedDaSupervisorIds, setSelectedDaSupervisorIds] = useState([]);
