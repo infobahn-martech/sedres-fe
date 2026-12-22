@@ -92,6 +92,10 @@ function HotelDashboard() {
     const [showUploadModal, setShowUploadModal] = useState(false);
     const [selectedUploadRow, setSelectedUploadRow] = useState(null);
 
+    // Confirm modal: showConfirmModal (open flag) + selectedConfirmRow (the pending order being confirmed).
+    const [showConfirmModal, setShowConfirmModal] = useState(false);
+    const [selectedConfirmRow, setSelectedConfirmRow] = useState(null);
+
     // Reject modal: showRejectModal (open flag) + selectedRejectRow (the order being rejected).
     const [showRejectModal, setShowRejectModal] = useState(false);
     const [selectedRejectRow, setSelectedRejectRow] = useState(null);
@@ -179,7 +183,7 @@ function HotelDashboard() {
             if (!roomNo || !roomType) {
                 useAlertReducer
                     .getState()
-                    .error(`Expand the row and enter room no and room type for ${crew.crew_name || 'every crew member'}.`);
+                    .error(`Enter room no and room type for ${crew.crew_name || 'every crew member'}.`);
                 return;
             }
             rooms.push({
@@ -198,9 +202,18 @@ function HotelDashboard() {
             : await respondHotelRequest({ ...payload, action: 'confirm' });
         if (ok) {
             if (isReserved) useAlertReducer.getState().success('Room details updated.');
+            setShowConfirmModal(false);
+            setSelectedConfirmRow(null);
             setRoomEdits({});
             reload();
         }
+    };
+
+    const closeConfirmModal = () => {
+        if (isResponding) return;
+        setShowConfirmModal(false);
+        setSelectedConfirmRow(null);
+        setRoomEdits({});
     };
 
     const closeRejectModal = () => {
@@ -309,7 +322,8 @@ function HotelDashboard() {
                             disabled={isResponding}
                             onClick={(e) => {
                                 e.stopPropagation();
-                                handleSubmitRooms(row);
+                                setSelectedConfirmRow(row);
+                                setShowConfirmModal(true);
                             }}
                         >
                             <FiCheck />
@@ -371,7 +385,7 @@ function HotelDashboard() {
 
     const renderCrewTable = (row) => {
         const isReserved = statusOf(row) === 'reserved';
-        const showRooms = isReserved || statusOf(row) === 'pending';
+        const showRooms = isReserved;
         const colCount = showRooms ? 8 : 5;
         return (
             <div className="vendor-table-scroll">
@@ -527,6 +541,72 @@ function HotelDashboard() {
                     }}
                 />
             )}
+
+            <CustomModal
+                className="invoice-modal-sm"
+                dialgName="modal-dialog modal-dialog-centered modal-lg"
+                show={showConfirmModal}
+                closeModal={closeConfirmModal}
+                header={<h1 className="modal-title">Confirm Reservation</h1>}
+                body={
+                    <div className="modal-body">
+                        <div className="lead-form">
+                            <p className="hotel-muted">
+                                Enter the room details for every crew member, then confirm this reservation.
+                            </p>
+                            {(selectedConfirmRow?.crew || []).map((crew) => (
+                                <div key={crew.hotel_request_crew_id} className="hotel-confirm-crew">
+                                    <div className="hotel-confirm-crew__head">
+                                        <span className="hotel-confirm-crew__name">{crew.crew_name || '—'}</span>
+                                        {!!crew.rank && <span className="hotel-muted">{crew.rank}</span>}
+                                    </div>
+                                    <div className="row">
+                                        <div className="col-md-6 mb-3">
+                                            <label className="form-label">
+                                                Room No <span className="text-danger">*</span>
+                                            </label>
+                                            <input
+                                                type="text"
+                                                className="form-control"
+                                                value={getRoomValue(crew, 'room_no')}
+                                                onChange={(e) => handleRoomChange(crew, 'room_no', e.target.value)}
+                                                placeholder="Enter room no"
+                                            />
+                                        </div>
+                                        <div className="col-md-6 mb-3">
+                                            <label className="form-label">
+                                                Room Type <span className="text-danger">*</span>
+                                            </label>
+                                            <PremiumSelect
+                                                value={getRoomValue(crew, 'room_type')}
+                                                onChange={(e) => handleRoomChange(crew, 'room_type', e.target.value)}
+                                                options={ROOM_TYPES.map((type) => ({ value: type, label: type }))}
+                                                placeholder="Select room type"
+                                                searchPlaceholder="Search room type..."
+                                            />
+                                        </div>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                }
+                footer={
+                    <div className="modal-footer">
+                        <button type="button" className="btn btn-outline" onClick={closeConfirmModal} disabled={isResponding}>
+                            Cancel
+                        </button>
+                        <button
+                            type="button"
+                            className="btn btn-primary"
+                            onClick={() => handleSubmitRooms(selectedConfirmRow)}
+                            disabled={isResponding}
+                        >
+                            Confirm
+                        </button>
+                    </div>
+                }
+            />
 
             <CustomModal
                 className="invoice-modal-sm"

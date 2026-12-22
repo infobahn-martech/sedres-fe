@@ -68,3 +68,21 @@
     }
   }
 }
+
+.hotel-confirm-crew {
+  margin-bottom: 8px;
+
+  &__head {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    margin-bottom: 10px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--border-primary);
+  }
+
+  &__name {
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+}
