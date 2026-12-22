@@ -8,6 +8,7 @@ const STATUS_CLASS_MAP = {
     'approved': 'status-approved',
     'rejected': 'status-rejected',
     'paid': 'status-paid',
+    'reserved': 'status-paid',
     'completed': 'status-completed',
     'in progress': 'status-pending',
     'assigned': 'status-approved',
