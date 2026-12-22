@@ -264,7 +264,9 @@ function SalesOrder({
   // No new sales order once the card is past "Sailed" (both the Operator and the DA board).
   const sailedStepIndex = Array.isArray(stepLabels) ? stepLabels.findIndex(isSailedColumnTitle) : -1;
   const isPastSailed = sailedStepIndex >= 0 && currentStep != null && currentStep - 1 > sailedStepIndex;
-  const canAddSalesOrder = !isSimplifiedMode && Boolean(callId) && !isSourcePending && !isPastSailed;
+  // The DA board has no "Sailed" column, so it never takes a new sales order.
+  const isDaBoardCard = isDaCardContext || ["1", "true"].includes(String(card?.da_board ?? card?.raw?.da_board ?? "").trim());
+  const canAddSalesOrder = !isSimplifiedMode && Boolean(callId) && !isSourcePending && !isPastSailed && !isDaBoardCard;
   const portId = sharedCallDetail?.detail?.port_id ?? card?.port_id ?? card?.portId ?? null;
 
   useEffect(() => {

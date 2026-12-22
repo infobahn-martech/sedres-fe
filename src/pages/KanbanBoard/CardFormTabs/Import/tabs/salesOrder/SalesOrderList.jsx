@@ -1,7 +1,7 @@
 import React, { useEffect, useLayoutEffect, useState, useRef, useMemo, useCallback } from "react";
 import { createPortal } from "react-dom";
 import PropTypes from "prop-types";
-import { FiFilePlus, FiFileText, FiClipboard, FiTool, FiCheck, FiX, FiChevronLeft, FiChevronRight, FiRefreshCw, FiUpload, FiTrash2, FiCornerUpLeft, FiSend, FiXCircle, FiMail } from "react-icons/fi";
+import { FiFilePlus, FiFileText, FiClipboard, FiTool, FiCheck, FiX, FiChevronLeft, FiChevronRight, FiRefreshCw, FiUpload, FiTrash2, FiCornerUpLeft, FiSend, FiXCircle, FiMail, FiUsers } from "react-icons/fi";
 import { Tooltip } from "react-tooltip";
 import "react-tooltip/dist/react-tooltip.css";
 import "@/design/scss/salesOrder.scss";
@@ -1885,38 +1885,55 @@ const SalesOrderList = ({
     }
   };
 
-  // DA Supervisor / DA Coordinator selects: no blur event, so persist on every change via
-  // da/assign_da_team, which replaces the whole team — so each save sends both the supervisor and
-  // the coordinators. On success the sales order is reloaded. A failed save puts the previous
-  // ids back.
+  // "Assign DA team": one button for the whole card opens a popup (supervisor + coordinators). Save sends one
+  // da/assign_da_team call, which replaces the whole team. In "Approval Received" the backend then moves the card
+  // on (cards_positions can hold 2 cards), so the card closes and the board reloads.
   const daCardId = formValues.soDaCardId || card?.card_id || card?.cardId || "";
-  const toApiUserId = (id) => (/^d+$/.test(String(id)) ? Number(id) : id);
-  const handleDaUsersChange = (formKey) => async (e) => {
-    const ids = Array.isArray(e?.target?.value) ? e.target.value : [];
-    const previous = Array.isArray(formValues[formKey]) ? formValues[formKey] : [];
-    handleChange(formKey)({ target: { value: ids } });
+  const isDaBoardCard = ["1", "true"].includes(String(card?.da_board ?? card?.raw?.da_board ?? "").trim());
+  const toApiUserId = (id) => (/^\d+$/.test(String(id)) ? Number(id) : id);
+  const [showDaTeamModal, setShowDaTeamModal] = useState(false);
+  const [selectedDaSupervisorIds, setSelectedDaSupervisorIds] = useState([]);
+  const [selectedDaCoordinatorIds, setSelectedDaCoordinatorIds] = useState([]);
+  const [isSavingDaTeam, setIsSavingDaTeam] = useState(false);
+  const openDaTeamModal = () => {
+    setSelectedDaSupervisorIds(soDaSupervisorIds);
+    setSelectedDaCoordinatorIds(soDaCoordinatorIds);
+    setShowDaTeamModal(true);
+  };
+  const closeDaTeamModal = () => {
+    if (!isSavingDaTeam) setShowDaTeamModal(false);
+  };
+  const canSaveDaTeam = selectedDaSupervisorIds.filter(Boolean).length > 0 && selectedDaCoordinatorIds.length > 0;
+  const handleSaveDaTeam = async () => {
+    if (!canSaveDaTeam || isSavingDaTeam) return;
     if (!daCardId) {
-      handleChange(formKey)({ target: { value: previous } });
       useAlertReducer.getState().error("Unable to save the DA team: card id is missing.");
       return;
     }
-    const supervisorIds = formKey === "soDaSupervisorIds" ? ids : soDaSupervisorIds;
-    const coordinatorIds = formKey === "soDaCoordinatorIds" ? ids : soDaCoordinatorIds;
+    setIsSavingDaTeam(true);
     try {
-      await daService.assignDaTeam({
+      const { data } = await daService.assignDaTeam({
         card_id: toApiUserId(daCardId),
-        supervisor_id: supervisorIds[0] != null && supervisorIds[0] !== "" ? toApiUserId(supervisorIds[0]) : null,
-        coordinator_ids: coordinatorIds.map(toApiUserId),
+        supervisor_id: toApiUserId(selectedDaSupervisorIds[0]),
+        coordinator_ids: selectedDaCoordinatorIds.map(toApiUserId),
       });
-      // Reload get_so_items_by_call so the page reflects the saved da_team.
-      if (refreshSalesOrder) await refreshSalesOrder({ silent: true });
-      // "Approval Received" (L&T, Subsea 7): with both assigned the backend moves the card to the DA board, so close it.
-      if (isAtDaAssignApprovalReceived && supervisorIds.filter(Boolean).length && coordinatorIds.length) onCloseCard?.();
+      if (data?.status && data.status !== "success") {
+        useAlertReducer.getState().error(data?.message || "Failed to assign the DA team.");
+        return;
+      }
+      useAlertReducer.getState().success(data?.message || "DA team assigned.");
+      setShowDaTeamModal(false);
+      if (isAtDaAssignApprovalReceived) {
+        onCloseCard?.();
+      } else if (refreshSalesOrder) {
+        await refreshSalesOrder({ silent: true });
+      }
     } catch (err) {
-      handleChange(formKey)({ target: { value: previous } });
-      const msg =
-        err?.response?.data?.message || err?.response?.data?.error || err?.message || "Failed to update the sales order.";
-      useAlertReducer.getState().error(msg);
+      useAlertReducer
+        .getState()
+        .error(err?.response?.data?.message || err?.response?.data?.error || err?.message || "Failed to assign the DA team.");
+    } finally {
+      setIsSavingDaTeam(false);
     }
   };
 
@@ -3500,6 +3517,14 @@ const SalesOrderList = ({
             </button>
           )}
 
+          {/* One button for the whole card: Sent to DA, Approval Received, Rejected by DA and the DA board. */}
+          {(isAtSentToDaColumn || isAtDaAssignApprovalReceived || isAtRejectedByDa || isDaBoardCard) && !readOnly && (
+            <button type="button" className="sales-order-da-status-button" onClick={openDaTeamModal}>
+              <FiUsers />
+              Assign DA team
+            </button>
+          )}
+
           {isAtRejectedByDa && !readOnly && (
             <button
               type="button"
@@ -4154,46 +4179,6 @@ const SalesOrderList = ({
         </div>
       </div>
 
-      {/* DA Assignment — its own section, above the Accounting Summary; shown on the "Sent to DA", L&T "Approval Received" and "Rejected by DA" columns */}
-      {(isAtSentToDaColumn || isAtDaAssignApprovalReceived || isAtRejectedByDa) && (
-      <div className="so-summary-section so-da-assignment-section">
-        <h3 className="so-summary-section-title">DA Assignment</h3>
-        <div className="so-da-assignment-card">
-          <div className="so-summary-da-fields">
-            <div className="so-header-field">
-              <label className="so-header-label">DA Supervisor</label>
-              {/* Single select in the UI; kept as a one-item array in form state, sent as supervisor_id. */}
-              <PremiumSelect
-                value={soDaSupervisorIds[0] ?? ""}
-                options={daSupervisorOptions}
-                placeholder={daSupervisorsLoading ? "Loading users..." : "Select DA supervisor"}
-                noResultsText={daSupervisorsLoading ? "Loading users..." : "No DA supervisors found"}
-                disabled={readOnly}
-                onChange={(e) => {
-                  const id = e?.target?.value;
-                  handleDaUsersChange("soDaSupervisorIds")({
-                    target: { value: id === undefined || id === null || id === "" ? [] : [id] },
-                  });
-                }}
-              />
-            </div>
-            <div className="so-header-field">
-              <label className="so-header-label">DA Coordinator</label>
-              <PremiumSelect
-                isMulti
-                value={soDaCoordinatorIds}
-                options={daCoordinatorOptions}
-                placeholder={daCoordinatorsLoading ? "Loading users..." : "Select DA coordinators"}
-                noResultsText={daCoordinatorsLoading ? "Loading users..." : "No DA coordinators found"}
-                disabled={readOnly}
-                onChange={handleDaUsersChange("soDaCoordinatorIds")}
-              />
-            </div>
-          </div>
-        </div>
-      </div>
-      )}
-
       {/* Accounting Summary — always visible at the bottom of the page */}
       {(() => {
         const amountFromForm = (v) => {
@@ -4545,6 +4530,56 @@ const SalesOrderList = ({
           defaultBody={selectedPrEmailDraft?.body || ""}
           preLoadedDocuments={prEmailPreLoadedDocuments}
           callId={callId}
+        />
+      )}
+
+      {(isAtSentToDaColumn || isAtDaAssignApprovalReceived || isAtRejectedByDa || isDaBoardCard) && (
+        <CustomModal
+          createModal
+          className="modal change-pass fade employee-modal logout-modal gro-doc-action-modal"
+          show={showDaTeamModal}
+          closeModal={closeDaTeamModal}
+          body={
+            <div className="modal-body">
+              <div className="popup-title">Assign DA team</div>
+              <div className="gro-doc-action-modal__details">
+                <div className="so-header-field">
+                  <label className="so-header-label">DA Supervisor</label>
+                  <PremiumSelect
+                    value={selectedDaSupervisorIds[0] ?? ""}
+                    options={daSupervisorOptions}
+                    placeholder={daSupervisorsLoading ? "Loading users..." : "Select DA supervisor"}
+                    noResultsText={daSupervisorsLoading ? "Loading users..." : "No DA supervisors found"}
+                    disabled={isSavingDaTeam}
+                    onChange={(e) => {
+                      const id = e?.target?.value;
+                      setSelectedDaSupervisorIds(id === undefined || id === null || id === "" ? [] : [id]);
+                    }}
+                  />
+                </div>
+                <div className="so-header-field">
+                  <label className="so-header-label">DA Coordinators</label>
+                  <PremiumSelect
+                    isMulti
+                    value={selectedDaCoordinatorIds}
+                    options={daCoordinatorOptions}
+                    placeholder={daCoordinatorsLoading ? "Loading users..." : "Select DA coordinators"}
+                    noResultsText={daCoordinatorsLoading ? "Loading users..." : "No DA coordinators found"}
+                    disabled={isSavingDaTeam}
+                    onChange={(e) => setSelectedDaCoordinatorIds(Array.isArray(e?.target?.value) ? e.target.value : [])}
+                  />
+                </div>
+              </div>
+              <div className="two-btn logout-btn gro-doc-action-modal__footer">
+                <button type="button" className="btn-common close" onClick={closeDaTeamModal} disabled={isSavingDaTeam}>
+                  Cancel
+                </button>
+                <button type="button" className="save btn-common" onClick={handleSaveDaTeam} disabled={!canSaveDaTeam || isSavingDaTeam}>
+                  {isSavingDaTeam ? "Saving..." : "Save"}
+                </button>
+              </div>
+            </div>
+          }
         />
       )}
 
