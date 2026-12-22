@@ -31,20 +31,6 @@ function safeArray(value) {
 }
 
 /**
- * Invoice dispatch state of a DA card from `sales_orders[].invoice_sent`: "sent", "pending" (invoice there, not sent),
- * "partial" (some sent), or "" when no invoice exists yet.
- * @param {object} card - raw API card
- * @returns {"sent"|"pending"|"partial"|""}
- */
-function resolveInvoiceSentStatus(card) {
-  const invoiced = safeArray(card.sales_orders).filter((so) => so?.invoice_no);
-  if (!invoiced.length) return "";
-  const sentCount = invoiced.filter((so) => so.invoice_sent === true || so.invoice_sent === 1 || so.invoice_sent === "1").length;
-  if (sentCount === invoiced.length) return "sent";
-  return sentCount ? "partial" : "pending";
-}
-
-/**
  * Picks the reference number shown on a card: first invoice no, then PO no from
  * `sales_orders`, falling back to the sales order no.
  * @param {object} card - raw API card
@@ -403,10 +389,9 @@ export function mapBoardWorkflowFromApi(workflow) {
                 safeArray(card.sales_orders)
                   .map((so) => ({
                     no: String(so?.invoice_no || so?.po_number || so?.sales_order_no || "").trim(),
-                    color: "",
+                    color: normalizeHexColor(so?.color_code, ""),
                   }))
                   .filter((so) => so.no !== ""),
-            invoiceSentStatus: resolveInvoiceSentStatus(card),
             fullInvoice: resolveCardFullInvoice(card),
             card_type_id:
               card.card_type_id != null && String(card.card_type_id).trim() !== ""

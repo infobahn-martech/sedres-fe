@@ -8,7 +8,6 @@ import useDaReturnedStore from "@/store/daReturnedStore";
 import useSccReviewStore from "@/store/sccReviewStore";
 import useKanbanCardViewStore from "@/store/kanbanCardViewStore";
 import "@/design/scss/pages/kanban-board/signatureCheck.scss";
-import "@/design/scss/pages/kanban-board/invoiceSent.scss";
 import { Tooltip } from "react-tooltip";
 import "@/design/css/components/CardItem.css";
 // Company logos
@@ -1374,7 +1373,7 @@ function CardItem({
            unchanged; click / Enter opens the same card form. Hover text comes from the board-level
            shared tooltip (MINIMAL_CARD_TOOLTIP_ID) instead of one Tooltip per card. */
         <div
-          className={`kanban-card kanban-card--minimal ${snapshot.isDragging ? "dragging" : ""} ${card.priority ? "priority-blink" : ""} ${isSelectedForAction ? "kanban-card--selected-for-action" : ""} ${isSignatureMissing ? "kanban-card--signature-missing" : card?.invoiceSentStatus ? `kanban-card--invoice-${card.invoiceSentStatus}` : ""} ${checklistRejectedClass} ${card.blinkColor ? "kanban-card--rule-blink" : ""}`}
+          className={`kanban-card kanban-card--minimal ${snapshot.isDragging ? "dragging" : ""} ${card.priority ? "priority-blink" : ""} ${isSelectedForAction ? "kanban-card--selected-for-action" : ""} ${isSignatureMissing ? "kanban-card--signature-missing" : ""} ${checklistRejectedClass} ${card.blinkColor ? "kanban-card--rule-blink" : ""}`}
           ref={provided.innerRef}
           {...(KANBAN_DND_DISABLED ? {} : provided.draggableProps)}
           {...(KANBAN_DND_DISABLED ? {} : provided.dragHandleProps)}
@@ -1409,7 +1408,7 @@ function CardItem({
         </div>
       ) : (
         <div
-          className={`kanban-card kanban-card--level-${viewLevel} ${isApiCard ? "kanban-card--api" : ""} ${snapshot.isDragging ? "dragging" : ""} ${card.priority ? "priority-blink" : ""} ${isShrunk ? "card-shrunk" : ""} ${isDarkMode ? "kanban-card-dark" : ""} ${fixedBoardSizeStyle ? "kanban-card--fixed-board" : ""} ${isSelectedForAction ? "kanban-card--selected-for-action" : ""} ${isSignatureMissing ? "kanban-card--signature-missing" : card?.invoiceSentStatus ? `kanban-card--invoice-${card.invoiceSentStatus}` : ""} ${checklistRejectedClass} ${card.blinkColor ? "kanban-card--rule-blink" : ""}`}
+          className={`kanban-card kanban-card--level-${viewLevel} ${isApiCard ? "kanban-card--api" : ""} ${snapshot.isDragging ? "dragging" : ""} ${card.priority ? "priority-blink" : ""} ${isShrunk ? "card-shrunk" : ""} ${isDarkMode ? "kanban-card-dark" : ""} ${fixedBoardSizeStyle ? "kanban-card--fixed-board" : ""} ${isSelectedForAction ? "kanban-card--selected-for-action" : ""} ${isSignatureMissing ? "kanban-card--signature-missing" : ""} ${checklistRejectedClass} ${card.blinkColor ? "kanban-card--rule-blink" : ""}`}
           title={signatureTooltip}
           ref={provided.innerRef}
           {...(KANBAN_DND_DISABLED ? {} : provided.draggableProps)}

@@ -1961,6 +1961,8 @@ const SalesOrderList = ({
         call_id: Number(callId),
         card_id: Number(moveCardId),
         reason,
+        // Only this panel's SO goes back; the back end splits the card when other SOs stay.
+        ...(formValues.salesOrderId ? { sales_order_ids: [Number(formValues.salesOrderId)] } : {}),
       });
       if (data?.status !== "success") {
         useAlertReducer.getState().error(data?.message || "Failed to move the card back to operations.");
