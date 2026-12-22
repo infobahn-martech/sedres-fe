@@ -205,6 +205,18 @@ export const CREW_ENTRY_COLUMNS = [
   { key: "iqama_no", header: "Iqama No", placeholder: "Iqama no." },
 ];
 
+/** Columns of the dashboard's "Paste from Excel" grid: the base columns plus DOB and movement type. */
+export const CREW_PASTE_COLUMNS = [
+  CREW_ENTRY_COLUMNS[0],
+  CREW_ENTRY_COLUMNS[1],
+  CREW_ENTRY_COLUMNS[3],
+  CREW_ENTRY_COLUMNS[2],
+  { key: "date_of_birth", header: "Date of Birth", placeholder: "YYYY-MM-DD" },
+  CREW_ENTRY_COLUMNS[4],
+  CREW_ENTRY_COLUMNS[5],
+  { key: "movement_type", header: "Movement Type", type: "select", options: ["Sign On", "Sign Off"], defaultValue: "Sign On" },
+];
+
 /** Maps typed/pasted text ("sign off", "OFF", "Sign-On"…) to a select column's option; unknown → default. */
 export const normalizeCrewEntryCell = (column, raw) => {
   const value = String(raw ?? "").trim();
@@ -218,9 +230,10 @@ export const normalizeCrewEntryCell = (column, raw) => {
 };
 
 export const CREW_ENTRY_INITIAL_ROW_COUNT = 3;
-export const createEmptyCrewRow = () =>
-  Object.fromEntries(CREW_ENTRY_COLUMNS.map((column) => [column.key, column.defaultValue ?? ""]));
-export const createEmptyCrewRows = (count = CREW_ENTRY_INITIAL_ROW_COUNT) => Array.from({ length: count }, createEmptyCrewRow);
+export const createEmptyCrewRow = (columns = CREW_ENTRY_COLUMNS) =>
+  Object.fromEntries(columns.map((column) => [column.key, column.defaultValue ?? ""]));
+export const createEmptyCrewRows = (count = CREW_ENTRY_INITIAL_ROW_COUNT, columns = CREW_ENTRY_COLUMNS) =>
+  Array.from({ length: count }, () => createEmptyCrewRow(columns));
 
 // Blank values for every service request form (stored in the card's shared formValues).
 // Applied when a service is picked from the "What services do you need?" overview so each

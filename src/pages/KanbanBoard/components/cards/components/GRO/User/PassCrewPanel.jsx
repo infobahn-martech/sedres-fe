@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import PropTypes from "prop-types";
-import { FiCheckCircle, FiRefreshCw, FiSearch, FiShield, FiUpload, FiUploadCloud, FiUsers, FiX } from "react-icons/fi";
+import { FiCheckCircle, FiCopy, FiRefreshCw, FiSearch, FiShield, FiUpload, FiUploadCloud, FiUsers, FiX } from "react-icons/fi";
 import { notify } from "@/components/Toaster";
 import TabEmptyState from "@/components/TabEmptyState";
 import DocumentPreview from "@/pages/KanbanBoard/CardFormTabs/Import/tabs/appointment/documentLibrary/DocumentPreview";
@@ -58,6 +58,31 @@ const toLibraryDocument = (crew, id, fallbackName) => {
     previewUrl: url,
   };
 };
+
+// Copies a crew detail to the clipboard; nothing to copy for the "-" placeholder.
+function CopyButton({ value, label }) {
+  if (!value || value === "-") return null;
+  const copy = () => {
+    if (!navigator?.clipboard?.writeText) return;
+    navigator.clipboard
+      .writeText(value)
+      .then(() => notify(`${label} copied`, "success"))
+      .catch(() => notify(`Could not copy ${label.toLowerCase()}`, "error"));
+  };
+  return (
+    <button
+      type="button"
+      className="btn btn-link p-0 border-0 flex-shrink-0 lh-1 text-muted"
+      onClick={copy}
+      title={`Copy ${label}`}
+      aria-label={`Copy ${label}`}
+    >
+      <FiCopy size={13} aria-hidden />
+    </button>
+  );
+}
+
+CopyButton.propTypes = { value: PropTypes.string, label: PropTypes.string.isRequired };
 
 const statusBadge = (status) => (
   <span className={`gro-pass-status-badge gro-pass-status-badge--${groPassStatusBadgeTone(status)}`}>{status}</span>
@@ -190,8 +215,10 @@ export default function PassCrewPanel({ variant, callId, passCrew, loading = fal
     ? []
     : perCrew
       ? [
-          { label: "Passport", value: selectedFields.passport },
-          { label: "Nationality", value: selectedFields.nationality },
+          { label: "Date of Birth", value: firstNonEmptyGroDisplay(paneCrew.date_of_birth), copy: true },
+          { label: "Passport", value: selectedFields.passport, copy: true },
+          { label: "Nationality", value: selectedFields.nationality, copy: true },
+          { label: "Iqama / Visa No", value: firstNonEmptyGroDisplay(paneCrew.iqama_no, paneCrew.visa_no), copy: true },
           { label: "Rank", value: selectedFields.rank },
           { label: "Movement", value: selectedFields.movementType },
           { label: "Pass No", value: firstNonEmptyGroDisplay(paneCrew.pass_no) },
@@ -379,8 +406,9 @@ export default function PassCrewPanel({ variant, callId, passCrew, loading = fal
                     {perCrew ? initials(paneTitle) : <FiShield />}
                   </span>
                   <div className="gro-zawil-crew-detail-title">
-                    <p className="gro-zawil-crew-detail-name" title={paneTitle}>
-                      {paneTitle}
+                    <p className="gro-zawil-crew-detail-name d-flex align-items-center gap-2" title={paneTitle}>
+                      <span className="text-truncate">{paneTitle}</span>
+                      {perCrew ? <CopyButton value={paneTitle} label="Crew name" /> : null}
                     </p>
                     <span className="gro-zawil-crew-detail-sub">
                       {statusBadge(paneStatus)}
@@ -400,10 +428,13 @@ export default function PassCrewPanel({ variant, callId, passCrew, loading = fal
                 </div>
 
                 <dl className="gro-zawil-crew-facts">
-                  {facts.map(({ label, value }) => (
+                  {facts.map(({ label, value, copy }) => (
                     <div key={label} className="gro-zawil-crew-fact">
                       <dt>{label}</dt>
-                      <dd title={value}>{value}</dd>
+                      <dd title={value} className="d-flex align-items-center gap-2">
+                        <span className="text-truncate">{value}</span>
+                        {copy ? <CopyButton value={value} label={label} /> : null}
+                      </dd>
                     </div>
                   ))}
                 </dl>
