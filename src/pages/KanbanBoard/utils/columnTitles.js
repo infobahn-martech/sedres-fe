@@ -260,3 +260,6 @@ export const isPoshOneCardColumn = (workflow, columnTitle) => {
     (isDaDefaultWorkflow(workflow) && DEFAULT_DA_ONE_CARD_COLUMN_PATTERN.test(title))
   );
 };
+
+// Centralized DA board id (kanban_board/get_full_board board_id). Any other board is an Operations board.
+export const DA_BOARD_ID = "29";

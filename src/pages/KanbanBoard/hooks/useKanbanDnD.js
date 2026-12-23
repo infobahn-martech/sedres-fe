@@ -1,4 +1,5 @@
 import { useCallback } from "react";
+import { DA_BOARD_ID } from "@/pages/KanbanBoard/utils/columnTitles";
 import { notify } from "../../../components/Toaster";
 import { userHasDeskStartTaskRole } from "../../../shared/helpers/groUserRoles";
 import taskCardService from "../../../services/taskCardService";
@@ -36,14 +37,14 @@ const dragApiErrorMessage = (err, fallback) => {
   return typeof msg === "string" && msg.trim() ? msg.trim() : fallback;
 };
 
-// Centralized DA Desk board (kanban_board/get_full_board board_id "3") — same id CardForm.jsx's
+// Centralized DA Desk board (kanban_board/get_full_board board_id 29) — same id CardForm.jsx's
 // isDABoard check uses (via the route boardId prop, the id this board was actually fetched with).
 // Column moves here must persist via api/da/advance_stage so the card's DA modal (footer step /
 // status timeline) reflects the board move on reopen. Prefer the route boardId (authoritative,
 // matches CardForm.jsx exactly); fall back to the per-workflow board_id echoed by the API in case
 // a caller doesn't have the route id handy.
 const isDABoardWorkflow = (workflow, routeBoardId) =>
-  String(routeBoardId ?? workflow?.boardId ?? "") === "3";
+  String(routeBoardId ?? workflow?.boardId ?? "") === DA_BOARD_ID;
 
 /** Matches WorkflowColumns / SwimlaneColumnCell droppable ids: `${laneId}::${columnStableId}` */
 export const parseSwimlaneDroppableId = (droppableId) => {

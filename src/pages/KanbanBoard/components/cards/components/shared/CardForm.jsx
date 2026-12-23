@@ -1,4 +1,5 @@
 import { useState, useMemo, useCallback, useEffect, useRef, useLayoutEffect } from "react";
+import { DA_BOARD_ID } from "@/pages/KanbanBoard/utils/columnTitles";
 import { createPortal } from "react-dom";
 import salesOrderService from "@/services/salesOrderService";
 import kanbanBoardService from "@/services/kanbanBoardService";
@@ -2068,7 +2069,7 @@ function CardForm({
   // kanban_board/get_full_board/{id} echoes board_id per workflow (data.js mapBoardWorkflowFromApi);
   // boardId here is the same id this board was fetched with, so board_id "3" identifies the
   // real Centralized DA Desk board — this replaces the old static/demo DA workflow injection.
-  const isDABoard = String(boardId ?? "") === "3";
+  const isDABoard = String(boardId ?? "") === DA_BOARD_ID;
   const isGROStyleView = isGROVariant || isCustomVariant;
   const isDriverStyleView = isDriverVariant || isHotelVariant;
   const isSubTaskCard = card?.isSubTask === true;
