@@ -220,16 +220,13 @@ export default function PassCrewPanel({ variant, callId, passCrew, loading = fal
           { label: "Nationality", value: selectedFields.nationality, copy: true },
           { label: "Iqama / Visa No", value: firstNonEmptyGroDisplay(paneCrew.iqama_no, paneCrew.visa_no), copy: true },
           { label: "Rank", value: selectedFields.rank },
-          { label: "Movement", value: selectedFields.movementType },
           { label: "Pass No", value: firstNonEmptyGroDisplay(paneCrew.pass_no) },
           { label: "Issue Date", value: formatGroDateTimeDisplay(paneCrew.issue_date) || "-" },
-          { label: "Work Order", value: firstNonEmptyGroDisplay(paneCrew.wo_number) },
           { label: "Requested", value: formatGroDateTimeDisplay(paneCrew.requested_date) || "-" },
         ]
       : [
           { label: "Pass No", value: firstNonEmptyGroDisplay(paneCrew.pass_no) },
           { label: "Issue Date", value: formatGroDateTimeDisplay(paneCrew.issue_date) || "-" },
-          { label: "Work Order", value: firstNonEmptyGroDisplay(paneCrew.wo_number) },
           { label: "Requested", value: formatGroDateTimeDisplay(paneCrew.requested_date) || "-" },
         ];
 
