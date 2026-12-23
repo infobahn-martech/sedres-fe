@@ -25,7 +25,7 @@ const isFailedResult = (result) =>
 const EMPTY_ADD_FORM = { itemCode: "", tariffId: "", itemName: "", unitPrice: "", quantity: "1", taxPercentage: "" };
 
 // Tax % choices for an edited row. An item whose current tax isn't one of them keeps it as an extra option.
-const TAX_PERCENTAGE_OPTIONS = ["15", "10", "5"];
+const TAX_PERCENTAGE_OPTIONS = ["15", "5", "0"];
 const getTaxOptions = (current) => {
   const value = String(current ?? "").trim();
   return value && !TAX_PERCENTAGE_OPTIONS.includes(value) ? [...TAX_PERCENTAGE_OPTIONS, value] : TAX_PERCENTAGE_OPTIONS;
@@ -258,7 +258,7 @@ function DefaultLineItemsModal({
                 ...prev,
                 itemName: itemDetails.item_name || prev.itemName,
                 unitPrice: itemDetails.price ?? itemDetails.default_price ?? prev.unitPrice,
-                taxPercentage: String(toNumber(itemDetails.tax_percentage ?? itemDetails.tax ?? prev.taxPercentage)),
+                taxPercentage: String(toNumber(itemDetails.tax_rate ?? itemDetails.tax_percentage ?? itemDetails.tax ?? prev.taxPercentage)),
               }
         );
       }
