@@ -72,7 +72,7 @@ function DefaultLineItemsModal({
   const [items, setItems] = useState([]);
   // Row being edited inline (quantity / tax %); the change is applied to the sales order on Confirm.
   const [editingItem, setEditingItem] = useState(null);
-  const [editForm, setEditForm] = useState({ quantity: "", taxPercentage: "", salesOrderId: "" });
+  const [editForm, setEditForm] = useState({ quantity: "", taxPercentage: "", salesOrderId: "", itemCode: "", tariffId: "", itemName: "", unitPrice: "" });
   // Sales order numbers of the call (sales_order/get_sales_order_numbers), loaded when a row is first edited.
   const [soNumberOptions, setSoNumberOptions] = useState([]);
   const [editError, setEditError] = useState("");
@@ -148,7 +148,7 @@ function DefaultLineItemsModal({
   // Item codes (sales_order/get_item_with_item_code) — loaded on first open
   // of the add form. item_code arrives as "OFM0014 - Description"; split into code + name.
   useEffect(() => {
-    if (!isAddOpen || itemCodeOptions.length) return;
+    if (!(isAddOpen || editingItem) || itemCodeOptions.length) return;
     let cancelled = false;
     setIsLoadingItemCodes(true);
     salesOrderService
@@ -180,7 +180,7 @@ function DefaultLineItemsModal({
     return () => {
       cancelled = true;
     };
-  }, [isAddOpen, itemCodeOptions.length]);
+  }, [isAddOpen, editingItem, itemCodeOptions.length]);
 
   // One option per item code; codes whose tariff is already listed are hidden.
   const itemCodeSelectOptions = useMemo(() => {
@@ -198,6 +198,20 @@ function DefaultLineItemsModal({
       return acc;
     }, []);
   }, [itemCodeOptions, items]);
+
+  // Edit row: same list, but the row's own code stays selectable.
+  const editItemCodeOptions = useMemo(() => {
+    if (!editingItem) return [];
+    const others = items.filter((row) => row !== editingItem);
+    const listed = new Set(others.map((row) => row.item_code).filter(Boolean));
+    const seen = new Set();
+    return itemCodeOptions.reduce((acc, option) => {
+      if (!option?.item_code || seen.has(option.item_code) || listed.has(option.item_code)) return acc;
+      seen.add(option.item_code);
+      acc.push({ value: option.item_code, label: option.label || option.item_code });
+      return acc;
+    }, []);
+  }, [itemCodeOptions, items, editingItem]);
 
   const totals = useMemo(
     () =>
@@ -309,6 +323,10 @@ function DefaultLineItemsModal({
       quantity: String(getQuantity(item)),
       taxPercentage: String(toNumber(item.tax_percentage)),
       salesOrderId: item.sales_order_id == null ? "" : String(item.sales_order_id),
+      itemCode: item.item_code ?? "",
+      tariffId: item.tariff_id ?? "",
+      itemName: item.item_name ?? "",
+      unitPrice: item.unit_price ?? 0,
     });
     setEditError("");
     if (showSoNo && soNumberOptions.length === 0) {
@@ -316,6 +334,36 @@ function DefaultLineItemsModal({
         .getSalesOrderNumbers(callId)
         .then((response) => setSoNumberOptions(Array.isArray(response?.data?.data) ? response.data.data : []))
         .catch(() => setEditError("Could not load sales order numbers."));
+    }
+  };
+
+  // Item code changed on a row: take the new item's name / price / tax from sales_order/get_item_details.
+  const handleEditItemCodeSelect = async (itemCode) => {
+    const option = itemCodeOptions.find((o) => o.item_code === itemCode);
+    if (!option) return;
+    setEditError("");
+    setEditForm((prev) => ({ ...prev, itemCode, tariffId: option.tariff_id ?? "", itemName: option.item_name || itemCode }));
+    if (!option.tariff_id) return;
+    setIsLoadingItemDetails(true);
+    try {
+      const body = (await salesOrderService.getItemDetails(option.tariff_id, entityId))?.data;
+      if (body?.status === "success" && body?.data) {
+        const d = body.data;
+        setEditForm((prev) =>
+          prev.itemCode !== itemCode
+            ? prev
+            : {
+                ...prev,
+                itemName: d.item_name || prev.itemName,
+                unitPrice: d.price ?? d.default_price ?? prev.unitPrice,
+                taxPercentage: String(toNumber(d.tax_rate ?? d.tax_percentage ?? d.tax ?? prev.taxPercentage)),
+              }
+        );
+      }
+    } catch (error) {
+      setEditError(getErrorMessage(error, "Failed to load item details."));
+    } finally {
+      setIsLoadingItemDetails(false);
     }
   };
 
@@ -340,7 +388,8 @@ function DefaultLineItemsModal({
     const originalQuantity = item.originalQuantity ?? getQuantity(item);
     const originalTax = item.originalTax ?? toNumber(item.tax_percentage);
     const salesOrderChanged = showSoNo && editForm.salesOrderId !== String(item.sales_order_id ?? "");
-    if (quantity === getQuantity(item) && taxPercentage === toNumber(item.tax_percentage) && !salesOrderChanged) {
+    const itemChanged = editForm.itemCode !== (item.item_code ?? "");
+    if (quantity === getQuantity(item) && taxPercentage === toNumber(item.tax_percentage) && !salesOrderChanged && !itemChanged) {
       cancelEdit();
       return;
     }
@@ -351,12 +400,21 @@ function DefaultLineItemsModal({
       ...item,
       ...(newSalesOrder ? { sales_order_id: newSalesOrder.sales_order_id, sales_order_no: newSalesOrder.sales_order_no } : {}),
       salesOrderChanged: salesOrderChanged || item.salesOrderChanged,
+      ...(itemChanged
+        ? {
+            item_code: editForm.itemCode,
+            tariff_id: editForm.tariffId,
+            item_name: editForm.itemName,
+            unit_price: toNumber(editForm.unitPrice),
+            itemChanged: true,
+          }
+        : {}),
       quantity,
       tax_percentage: taxPercentage,
-      total_price: computeTotal(item.unit_price, quantity, taxPercentage),
+      total_price: computeTotal(itemChanged ? editForm.unitPrice : item.unit_price, quantity, taxPercentage),
       originalQuantity,
       originalTax,
-      isEdited: quantity !== originalQuantity || taxPercentage !== originalTax || salesOrderChanged || Boolean(item.salesOrderChanged),
+      isEdited: quantity !== originalQuantity || taxPercentage !== originalTax || salesOrderChanged || itemChanged || Boolean(item.salesOrderChanged || item.itemChanged),
     };
 
     // A default item not yet on the sales order has nothing to update yet — it is added on Confirm,
@@ -378,12 +436,13 @@ function DefaultLineItemsModal({
         quantity,
         tax_percentage: taxPercentage,
         ...(salesOrderChanged ? { sales_order_id: Number(editForm.salesOrderId) || editForm.salesOrderId } : {}),
+        ...(itemChanged ? { tariff_id: Number(editForm.tariffId) || editForm.tariffId } : {}),
       });
       const body = response?.data;
       if (body?.status && body.status !== "success") {
         throw new Error(body?.message || "Could not update the line item.");
       }
-      const saved = { ...updated, so_item_id: resolved.so_item_id, isEdited: false, isUpdated: true, salesOrderChanged: false };
+      const saved = { ...updated, so_item_id: resolved.so_item_id, isEdited: false, isUpdated: true, salesOrderChanged: false, itemChanged: false };
       setItems((prev) => prev.map((row) => (row === item ? saved : row)));
       cancelEdit();
       notify("Line item updated.", "success");
@@ -473,6 +532,7 @@ function DefaultLineItemsModal({
               quantity: toNumber(item.quantity),
               tax_percentage: toNumber(item.tax_percentage),
               ...(item.salesOrderChanged ? { sales_order_id: Number(item.sales_order_id) || item.sales_order_id } : {}),
+              ...(item.itemChanged ? { tariff_id: Number(item.tariff_id) || item.tariff_id } : {}),
             })
       )
     );
@@ -637,7 +697,7 @@ function DefaultLineItemsModal({
                 items.map((item) => {
                   const isEditing = editingItem === item;
                   const rowTotal = isEditing
-                    ? computeTotal(item.unit_price, editForm.quantity, editForm.taxPercentage)
+                    ? computeTotal(editForm.unitPrice, editForm.quantity, editForm.taxPercentage)
                     : item.total_price;
                   const handleEditKeyDown = (e) => {
                     if (e.key === "Enter") saveEdit();
@@ -672,19 +732,32 @@ function DefaultLineItemsModal({
                           )}
                         </td>
                       )}
-                      <td className="dli-col-code">
-                        <span className="dli-code-pill">{item.item_code || "—"}</span>
+                      <td className={isEditing ? "dli-col-code dli-col-code--editing" : "dli-col-code"}>
+                        {isEditing ? (
+                          <PremiumSelect
+                            value={editForm.itemCode}
+                            onChange={(e) => handleEditItemCodeSelect(e.target.value)}
+                            options={editItemCodeOptions}
+                            placeholder={isLoadingItemCodes ? "Loading..." : "Select Item Code..."}
+                            searchPlaceholder="Search item code..."
+                            disabled={isLoadingItemCodes || isLoadingItemDetails || isSavingEdit}
+                            className="so-add-form-select"
+                            menuClassName="so-add-form-select-menu"
+                          />
+                        ) : (
+                          <span className="dli-code-pill">{item.item_code || "—"}</span>
+                        )}
                       </td>
                       <td>
                         <div className="dli-item-name">
-                          {item.item_name}
+                          {isEditing ? editForm.itemName : item.item_name}
                           {item.isNew && <span className="dli-badge">New</span>}
                           {item.isEdited && !isEditing && <span className="dli-badge dli-badge--edited">Edited</span>}
                           {item.isUpdated && !item.isEdited && !isEditing && <span className="dli-badge">Updated</span>}
                         </div>
                         {isEditing && editError && <span className="sales-order-add-form-error">{editError}</span>}
                       </td>
-                      <td className="dli-col-num">{formatAmount(item.unit_price)}</td>
+                      <td className="dli-col-num">{formatAmount(isEditing ? editForm.unitPrice : item.unit_price)}</td>
                       <td className="dli-col-num dli-col-qty">
                         {isEditing ? (
                           <input
@@ -764,7 +837,7 @@ function DefaultLineItemsModal({
                               className="dli-icon-btn dli-edit-btn"
                               onClick={() => startEdit(item)}
                               disabled={isApplying || Boolean(editingItem)}
-                              title="Edit quantity / tax"
+                              title="Edit item / quantity / tax"
                               aria-label={`Edit ${item.item_name}`}
                             >
                               <FiEdit2 />
