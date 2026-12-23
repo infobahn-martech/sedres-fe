@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import dayjs from 'dayjs';
+import { Tooltip } from 'react-tooltip';
 import {
     FiHome,
     FiClock,
@@ -11,7 +12,7 @@ import {
     FiUpload,
 } from 'react-icons/fi';
 import PortalDashboard from '../../../components/PortalDashboard';
-import UploadInvoiceModal from '../../../components/UploadInvoiceModal';
+import SeApprovalUploadModal from '../../KanbanBoard/components/board/SeApprovalUploadModal';
 import CustomModal from '../../../components/CustomModal';
 import PremiumSelect from '../../../components/form/PremiumSelect';
 import useVendorReducer from '../../../store/VendorReducer';
@@ -48,9 +49,11 @@ const statusOf = (row) => (row.status || '').toLowerCase();
 
 const isUploadDisabled = (row) => ['closed', 'completed', 'paid'].includes(statusOf(row));
 
-// Invoice upload opens once every crew member has a saved check-out (the server value, not the order's date).
+// Invoice upload opens once the request is completely checked out: status Checked Out, or every crew member
+// has a saved check-out (the status can still read Reserved / Checked In until the hotel closes the stay).
 const allCrewCheckedOut = (row) =>
-    statusOf(row) === 'reserved' && row.crew.length > 0 && row.crew.every((crew) => !!crew.checkout_datetime);
+    !['pending', 'rejected'].includes(statusOf(row)) &&
+    (statusOf(row) === 'checked out' || (row.crew.length > 0 && row.crew.every((crew) => !!crew.checkout_datetime)));
 
 // Attachments arrive as strings or objects; accept the common key names.
 const toAttachments = (list) =>
@@ -62,6 +65,10 @@ const toAttachments = (list) =>
             return url ? { name, url } : null;
         })
         .filter(Boolean);
+
+const INVOICE_UPLOAD_FIELDS = [
+    { name: 'files', label: 'Attach invoices', required: true, accept: '.pdf,.jpg,.jpeg,.jpe', formatsHint: 'PDF, JPG, JPEG', multiple: true },
+];
 
 // Invoice Status Overview is hidden for now; flip to true to show it again.
 const SHOW_INVOICE_STATUS = false;
@@ -75,6 +82,7 @@ function HotelDashboard() {
         getHotelDashboard,
         getHotelOrders,
         uploadInvoice,
+        isUploadingInvoice,
     } = useVendorReducer();
     const {
         isResponding,
@@ -94,6 +102,7 @@ function HotelDashboard() {
     // Invoice upload modal: showUploadModal (open flag) + selectedUploadRow (the order being invoiced).
     const [showUploadModal, setShowUploadModal] = useState(false);
     const [selectedUploadRow, setSelectedUploadRow] = useState(null);
+    const [uploadInvoiceError, setUploadInvoiceError] = useState('');
 
     // Confirm modal: showConfirmModal (open flag) + selectedConfirmRow (the pending order being confirmed).
     const [showConfirmModal, setShowConfirmModal] = useState(false);
@@ -112,6 +121,12 @@ function HotelDashboard() {
         getHotelDashboard();
         getHotelOrders();
     }, [getHotelDashboard, getHotelOrders]);
+
+    const closeUploadModal = () => {
+        setShowUploadModal(false);
+        setSelectedUploadRow(null);
+        setUploadInvoiceError('');
+    };
 
     const reload = () => {
         getHotelDashboard();
@@ -375,22 +390,23 @@ function HotelDashboard() {
                             Reject
                         </button>
                     </div>
-                ) : allCrewCheckedOut(row) ? (
-                    <div className="hotel-row-actions">
-                        <button
-                            type="button"
-                            className="hotel-action-btn hotel-action-btn--primary"
-                            disabled={isUploadDisabled(row)}
-                            onClick={(e) => {
-                                e.stopPropagation();
-                                setSelectedUploadRow(row);
-                                setShowUploadModal(true);
-                            }}
-                        >
-                            <FiUpload />
-                            Upload Invoice
-                        </button>
-                    </div>
+                ) : allCrewCheckedOut(row) && !isUploadDisabled(row) ? (
+                    <>
+                        <Tooltip id="upload-invoice" place="top" content="Upload Invoice" />
+                        <div className="actions">
+                            <span
+                                data-tooltip-id="upload-invoice"
+                                className="edit hotel-upload-invoice"
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    setSelectedUploadRow(row);
+                                    setShowUploadModal(true);
+                                }}
+                            >
+                                <FiUpload />
+                            </span>
+                        </div>
+                    </>
                 ) : (
                     '—'
                 ),
@@ -555,23 +571,33 @@ function HotelDashboard() {
             />
 
             {!!showUploadModal && (
-                <UploadInvoiceModal
+                <SeApprovalUploadModal
                     show={showUploadModal}
-                    orderNo={selectedUploadRow?.poNo}
-                    closeModal={() => {
-                        setShowUploadModal(false);
-                        setSelectedUploadRow(null);
-                    }}
-                    onUploadComplete={async (files) => {
+                    onClose={closeUploadModal}
+                    isSubmitting={isUploadingInvoice}
+                    batchTitle={selectedUploadRow?.poNo ? String(selectedUploadRow.poNo) : ''}
+                    contextCaption="Order:"
+                    title="Upload Invoice"
+                    subtitle="Attach the invoice for this order"
+                    submitLabel="Upload"
+                    fields={INVOICE_UPLOAD_FIELDS}
+                    submitError={uploadInvoiceError}
+                    onUpload={async ({ files }) => {
                         if (!selectedUploadRow) return;
-                        await uploadInvoice({
-                            purchaseOrderId: selectedUploadRow.purchaseOrderId,
-                            invoiceAmount: selectedUploadRow.amount,
-                            invoiceDate: dayjs().format('YYYY-MM-DD'),
-                            files,
-                        });
-                        setShowUploadModal(false);
-                        setSelectedUploadRow(null);
+                        setUploadInvoiceError('');
+                        try {
+                            await uploadInvoice({
+                                purchaseOrderId: selectedUploadRow.purchaseOrderId,
+                                invoiceNumber: selectedUploadRow.poNo,
+                                invoiceAmount: selectedUploadRow.amount,
+                                invoiceDate: dayjs().format('YYYY-MM-DD'),
+                                files,
+                            });
+                        } catch (err) {
+                            setUploadInvoiceError(err?.response?.data?.message || err?.message || 'Upload failed. Please try again.');
+                            return;
+                        }
+                        closeUploadModal();
                         reload();
                     }}
                 />

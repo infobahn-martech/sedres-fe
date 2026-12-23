@@ -138,12 +138,12 @@ const useVendorReducer = create((set, get) => ({
   uploadInvoiceError: '',
 
   // UPLOAD_INVOICE_REQUEST / SUCCESS / FAILURE
-  uploadInvoice: async ({ purchaseOrderId, invoiceAmount, invoiceDate, files }) => {
+  uploadInvoice: async ({ purchaseOrderId, invoiceNumber, invoiceAmount, invoiceDate, files }) => {
     try {
       set({ isUploadingInvoice: true, uploadInvoiceError: '' });
       const formData = new FormData();
       formData.append('purchase_order_id', purchaseOrderId ?? '');
-      formData.append('invoice_number', '');
+      formData.append('invoice_number', invoiceNumber ?? '');
       formData.append('invoice_amount', invoiceAmount ?? '');
       formData.append('invoice_date', invoiceDate ?? '');
       (files || []).forEach((file) => formData.append('file', file));
