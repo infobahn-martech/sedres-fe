@@ -15,6 +15,9 @@ const STATUS_CLASS_MAP = {
     'cancelled': 'status-rejected',
     'open': 'status-open',
     'closed': 'status-closed',
+    'confirmed': 'status-approved',
+    'checked in': 'status-paid',
+    'checked out': 'status-open',
 };
 
 function PortalDashboard({

@@ -417,7 +417,7 @@ function HotelDashboard() {
 
     const renderCrewTable = (row) => {
         const isReserved = statusOf(row) === 'reserved';
-        const showRooms = isReserved;
+        const showRooms = isReserved || ['checked in', 'checked out'].includes(statusOf(row));
         const colCount = showRooms ? 8 : 5;
         return (
             <div className="vendor-table-scroll">
@@ -466,6 +466,15 @@ function HotelDashboard() {
                                             </td>
                                         )}
                                         {showRooms && (
+                                            !isReserved ? (
+                                                <>
+                                                    <td>{crew.room_no || '—'}</td>
+                                                    <td>{crew.room_type || '—'}</td>
+                                                    <td>
+                                                        {checkOut.date ? `${formatDate(checkOut.date)} ${checkOut.time}` : '—'}
+                                                    </td>
+                                                </>
+                                            ) : (
                                             <>
                                                 <td>
                                                     <input
@@ -503,6 +512,7 @@ function HotelDashboard() {
                                                     )}
                                                 </td>
                                             </>
+                                            )
                                         )}
                                     </tr>
                                 );
