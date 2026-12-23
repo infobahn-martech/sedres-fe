@@ -781,7 +781,8 @@ const CoordinatorTransportCardView = ({ cardData, cardColor }) => {
     () =>
       inhouseDrivers.map((d) => ({
         value: String(d?.driver_id ?? ""),
-        label: d?.driver_name ?? "",
+        label: [d?.driver_name, d?.contact_no].filter(Boolean).join(" - "),
+        name: d?.driver_name ?? "",
       })),
     [inhouseDrivers]
   );
@@ -808,7 +809,10 @@ const CoordinatorTransportCardView = ({ cardData, cardColor }) => {
     setTransportForm((previous) => {
       const current = previous.inhouseDriverId;
       if (!current || inhouseDriverOptions.some((o) => o.value === current)) return previous;
-      const match = findOptionByLabel(inhouseDriverOptions, [detail.inhouse_driver_name]);
+      const match = findOptionByLabel(
+        inhouseDriverOptions.map((o) => ({ ...o, label: o.name })),
+        [detail.inhouse_driver_name]
+      );
       return match ? { ...previous, inhouseDriverId: match.value } : previous;
     });
   }, [detail, inhouseDriverOptions]);
