@@ -255,6 +255,29 @@ $dli-primary-hover: #002a6d;
   width: 130px;
 }
 
+// Edit row: the item code dropdown shows "CODE - Description", so it needs more room than the pill.
+.dli-col-code--editing {
+  width: 260px;
+  min-width: 260px;
+
+  // Same 30px height as the other edit inputs (quantity / tax / sales order no.).
+  .cf-multi-select-email-input {
+    height: 30px;
+    min-height: 30px;
+    padding: 0 8px;
+    box-sizing: border-box;
+    align-items: center;
+  }
+
+  .cf-multi-select-selected-value,
+  .cf-searchable-select-input,
+  .cf-multi-select-placeholder {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
 .dli-col-num {
   width: 120px;
   text-align: right !important;
