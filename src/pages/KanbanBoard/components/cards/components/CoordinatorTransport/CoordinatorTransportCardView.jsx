@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import PropTypes from "prop-types";
-import { format, isValid, parseISO } from "date-fns";
 import Skeleton from "react-loading-skeleton";
 import "react-loading-skeleton/dist/skeleton.css";
 import {
@@ -25,7 +24,6 @@ import {
   FormSelect,
   FieldRow,
   ReactQuillEditor,
-  CrewAvatar,
 } from "@/pages/KanbanBoard/CardFormTabs/Import/tabs/husbandry/components/Husbandry.components";
 import {
   CREW_MANAGEMENT_SUBTABS,
@@ -40,7 +38,14 @@ import {
 import LocationAutocomplete from "@/pages/KanbanBoard/CardFormTabs/Import/tabs/husbandry/components/LocationAutocomplete";
 import DateTimePickerField from "@/pages/KanbanBoard/CardFormTabs/shared/components/DateTimePickerField";
 import AttachmentsList from "@/pages/KanbanBoard/CardFormTabs/Import/tabs/appointment/AttachmentsList";
-import HusbandryServiceRequestsTable from "@/pages/KanbanBoard/CardFormTabs/Import/tabs/husbandry/components/HusbandryServiceRequestsTable";
+import CrewPassRequestsTable from "@/pages/KanbanBoard/CardFormTabs/Import/tabs/husbandry/components/CrewPassRequestsTable";
+import {
+  buildTransportRequestGroups,
+  renderTransportRoute,
+  getTransportFacts,
+  getTransportCrewMeta,
+  getTransportCrewDetails,
+} from "@/pages/KanbanBoard/CardFormTabs/Import/tabs/husbandry/components/transportRequestCards";
 import "./CoordinatorTransportCardView.scss";
 
 const TRANSPORT_ACCENT = SERVICE_ACCENT[CREW_MANAGEMENT_SUBTABS.TRANSPORT];
@@ -66,16 +71,6 @@ const EMPTY_TRANSPORT_FORM = {
   invoiceBranch: "",
   documents: [],
   remarks: "",
-};
-
-const STATUS_TONE_MAP = {
-  pending: "pending",
-  approved: "approved",
-  rejected: "rejected",
-  completed: "completed",
-  assigned: "assigned",
-  cancelled: "cancelled",
-  canceled: "cancelled",
 };
 
 const resolveCardId = (cardData) => cardData?.id ?? cardData?.card_id ?? null;
@@ -147,157 +142,6 @@ const fileToAttachment = (file) => ({
   size: file.size,
   type: file.type,
 });
-
-const flattenTransportRequestRows = (requests) => {
-  if (!Array.isArray(requests)) return [];
-
-  return requests.flatMap((request, requestIndex) => {
-    const crew = Array.isArray(request?.crew) ? request.crew : [];
-    const base = {
-      transport_request_id: request?.transport_request_id ?? request?.id,
-      wo_id: request?.wo_id ?? request?.wo_number,
-      from_location: request?.from_location,
-      from_location_det: request?.from_location_det,
-      to_location: request?.to_location,
-      to_location_det: request?.to_location_det,
-      pickup_datetime: request?.pickup_datetime,
-      request_email: request?.request_email,
-      request_email_url: request?.request_email_url,
-      request_type: request?.request_type,
-      transport_company: request?.transport_company,
-      inhouse_driver_name: request?.inhouse_driver_name,
-      third_party_driver_name: request?.third_party_driver_name,
-      third_party_driver_contact: request?.third_party_driver_contact,
-      remarks: request?.remarks,
-      status: request?.status,
-    };
-
-    if (crew.length === 0) {
-      return [
-        {
-          ...base,
-          id: base.transport_request_id ?? `request-${requestIndex}`,
-          crew_name: base.inhouse_driver_name || base.third_party_driver_name || EMPTY_DISPLAY,
-          crew_change_id: null,
-        },
-      ];
-    }
-
-    return crew.map((member, crewIndex) => ({
-      ...base,
-      id: member?.crew_change_id ?? `${base.transport_request_id ?? requestIndex}-${crewIndex}`,
-      crew_name: member?.crew_name ?? member?.crewName,
-      crew_change_id: member?.crew_change_id,
-      status: member?.pickup_status ?? member?.status ?? base.status,
-    }));
-  });
-};
-
-const parsePickupDateTime = (value) => {
-  if (!value) return null;
-  const parsed = parseISO(String(value).replace(" ", "T"));
-  return isValid(parsed) ? parsed : null;
-};
-
-const renderPickupDateTime = (value) => {
-  const parsed = parsePickupDateTime(value);
-  if (!parsed) return <span className="coordinator-transport-table__empty-cell">{EMPTY_DISPLAY}</span>;
-  return (
-    <span className="coordinator-transport-datetime">
-      <span className="coordinator-transport-datetime__date">{format(parsed, "dd/MM/yyyy")}</span>
-      <span className="coordinator-transport-datetime__time">{format(parsed, "HH:mm")}</span>
-    </span>
-  );
-};
-
-// Stable palette per name, so the same crew member keeps the same avatar color across pages.
-const getAvatarIndex = (name) =>
-  [...String(name)].reduce((sum, char) => sum + char.charCodeAt(0), 0);
-
-const renderCrewCell = (name) => {
-  if (!name || !String(name).trim()) {
-    return <span className="coordinator-transport-table__empty-cell">{EMPTY_DISPLAY}</span>;
-  }
-  return (
-    <span className="husb-crew-cell">
-      <CrewAvatar name={name} index={getAvatarIndex(name)} />
-      <span className="husb-crew-cell__name" title={name}>{name}</span>
-    </span>
-  );
-};
-
-const renderStatusBadge = (status) => {
-  const raw = String(status ?? "").trim();
-  if (!raw) return <span className="coordinator-transport-table__empty-cell">{EMPTY_DISPLAY}</span>;
-  const tone = STATUS_TONE_MAP[raw.toLowerCase()] || "default";
-  return (
-    <span className={`coordinator-transport-status-badge coordinator-transport-status-badge--${tone}`}>
-      {raw}
-    </span>
-  );
-};
-
-// Ticket-style route: origin and destination on one line, joined by a dashed
-// connector with a vehicle badge pointing toward the destination.
-const renderRouteCell = (from, to) => {
-  const fromText = String(from ?? "").trim();
-  const toText = String(to ?? "").trim();
-  if (!fromText && !toText) {
-    return <span className="coordinator-transport-table__empty-cell">{EMPTY_DISPLAY}</span>;
-  }
-  return (
-    <span className="coordinator-transport-route">
-      <span className="coordinator-transport-route__stop coordinator-transport-route__stop--from" title={fromText}>
-        {fromText || EMPTY_DISPLAY}
-      </span>
-      <span className="coordinator-transport-route__connector" aria-hidden="true">
-        <span className="coordinator-transport-route__vehicle">
-          <FiTruck size={11} />
-        </span>
-      </span>
-      <span className="coordinator-transport-route__stop coordinator-transport-route__stop--to" title={toText}>
-        {toText || EMPTY_DISPLAY}
-      </span>
-    </span>
-  );
-};
-
-const COORDINATOR_TRANSPORT_REQUEST_COLUMNS = [
-  { key: "crew_name", header: "Crew Name", render: (r) => renderCrewCell(r?.crew_name) },
-  {
-    key: "route",
-    header: "Route",
-    render: (r) =>
-      renderRouteCell(r?.from_location_det || r?.from_location, r?.to_location_det || r?.to_location),
-  },
-  {
-    key: "requested",
-    header: "Requested",
-    render: (r) => renderPickupDateTime(r?.pickup_datetime),
-  },
-  {
-    key: "status",
-    header: "Status",
-    render: (r) => renderStatusBadge(r?.status),
-  },
-  {
-    key: "document",
-    header: "Document",
-    render: (r) =>
-      r?.request_email_url ? (
-        <button
-          type="button"
-          className="crew-pass-requests-table__doc-btn"
-          onClick={() => window.open(r.request_email_url, "_blank", "noopener,noreferrer")}
-          aria-label="View document"
-        >
-          <FiEye size={15} />
-        </button>
-      ) : (
-        <span className="coordinator-transport-table__empty-cell">{EMPTY_DISPLAY}</span>
-      ),
-  },
-];
 
 const CoordinatorTransportSummaryCard = ({ icon, label, value, loading = false }) => (
   <div className="coordinator-transport-summary-card" aria-busy={loading || undefined}>
@@ -836,8 +680,9 @@ const CoordinatorTransportCardView = ({ cardData, cardColor }) => {
     transportForm.invoiceBranch
   );
 
-  const transportRequestRows = useMemo(
-    () => flattenTransportRequestRows(detail ? [detail] : []),
+  // Same request card list as the Husbandry > Transport tab (route, facts, crew inside).
+  const transportRequestGroups = useMemo(
+    () => buildTransportRequestGroups(detail ? [detail] : []),
     [detail]
   );
 
@@ -869,7 +714,7 @@ const CoordinatorTransportCardView = ({ cardData, cardColor }) => {
   const isCallTypeLoading = isFormLoading;
   // Keep existing rows visible during a background refresh (e.g. after save).
   const isTableLoading =
-    isFormLoading || (loadingTransportRequestDetail && transportRequestRows.length === 0);
+    isFormLoading || (loadingTransportRequestDetail && transportRequestGroups.length === 0);
   const isSaveBusy = isSubmitting || isSavingTransport;
 
   return (
@@ -1232,17 +1077,22 @@ const CoordinatorTransportCardView = ({ cardData, cardColor }) => {
           </section>
 
           <section className="coordinator-transport-table-card">
-            <HusbandryServiceRequestsTable
+            <CrewPassRequestsTable
               title="Transport requests"
               subtitle="All bookings for this job"
               icon="list"
-              requests={transportRequestRows}
+              groups={transportRequestGroups}
               loading={isTableLoading}
-              columns={COORDINATOR_TRANSPORT_REQUEST_COLUMNS}
               emptyMessage="No transport requests found"
-              serviceType="transport"
-              pageSize={TABLE_PAGE_SIZE}
+              passType="transport"
               accent={TRANSPORT_ACCENT}
+              renderGroupTitle={renderTransportRoute}
+              getGroupFacts={getTransportFacts}
+              getGroupDocumentUrl={(group) => group.requestEmailUrl}
+              getGroupSearchText={(group) => `${group.from} ${group.to} ${group.driver}`}
+              getCrewMeta={getTransportCrewMeta}
+              getCrewDetails={getTransportCrewDetails}
+              searchPlaceholder="Search crew, location or driver"
             />
           </section>
         </div>

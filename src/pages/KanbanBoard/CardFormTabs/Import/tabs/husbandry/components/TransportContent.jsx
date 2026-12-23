@@ -10,6 +10,13 @@ import { getApiMessage } from "./apiMessage";
   import transportContentService from "@/services/transportContentService";
   import { buildPickupDateTime } from "@/store/TransportContent";
   import CrewPassRequestsTable from "./CrewPassRequestsTable";
+  import {
+    buildTransportRequestGroups,
+    renderTransportRoute,
+    getTransportFacts,
+    getTransportCrewMeta,
+    getTransportCrewDetails,
+  } from "./transportRequestCards";
   import CrewSelectionField from "./CrewSelectionField";
   import { manualCrewIdsField, manualCrewIdsFromChange, buildCrewPayloadList } from "./crewPayloadIds";
   import { useRequestEmailCrewValidation } from "./useRequestEmailCrewValidation";
@@ -25,59 +32,6 @@ import { getApiMessage } from "./apiMessage";
     return [];
   };
 
-  const isBlankValue = (value) => value === undefined || value === null || String(value).trim() === "";
-
-  const formatPickup = (value) => {
-    if (isBlankValue(value)) return "";
-    const parsed = new Date(String(value).replace(" ", "T"));
-    if (Number.isNaN(parsed.getTime())) return String(value);
-    return parsed.toLocaleString("en-GB", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
-  };
-
-  // One card per transport request (same card list as CG / Zawil pass), crew listed inside.
-  const buildTransportRequestGroups = (requests) =>
-    (Array.isArray(requests) ? requests : []).map((request, index) => ({
-      woId: request.transport_request_id ?? request.wo_id ?? `transport-${index}`,
-      woNumber: "",
-      woStatus: request.status,
-      from: request.from_location || request.from_location_det || "",
-      to: request.to_location || request.to_location_det || "",
-      pickupDatetime: request.pickup_datetime,
-      driver: request.inhouse_driver_name || request.third_party_driver_name || "",
-      transportCompany: request.transport_company || "",
-      requestEmailUrl: request.request_email || "",
-      crew: (Array.isArray(request.crew) ? request.crew : []).map((member, crewIndex) => ({
-        ...member,
-        id: member.crew_change_id ?? `${request.transport_request_id ?? index}-${crewIndex}`,
-        status: member.pickup_status,
-      })),
-    }));
-
-  const renderTransportRoute = (group) => (
-    <span className="cpr-route" title={`${group.from || "—"} → ${group.to || "—"}`}>
-      <span>{group.from || "Not set"}</span>
-      <span className="cpr-route__arrow" aria-hidden="true">→</span>
-      <span>{group.to || "Not set"}</span>
-    </span>
-  );
-
-  const getTransportFacts = (group) => {
-    const facts = [group.pickupDatetime ? `Pickup ${formatPickup(group.pickupDatetime)}` : "Pickup time not set"];
-    if (group.driver) facts.push(`Driver: ${group.driver}`);
-    if (group.transportCompany) facts.push(`Company: ${group.transportCompany}`);
-    return facts;
-  };
-
-  // Rank moves into the details columns, so no second line under the name.
-  const getTransportCrewMeta = () => null;
-
-  const getTransportCrewDetails = (row) => [
-    { label: "Rank", value: row?.rank },
-    { label: "Nationality", value: row?.nationality },
-    { label: "Passport", value: row?.passport_no ?? row?.passport },
-    { label: "Pickup", value: formatPickup(row?.pickup_datetime) },
-    { label: "Drop-off", value: formatPickup(row?.drop_offdatetime ?? row?.dropoff_datetime) },
-  ];
 
   const REQUEST_EMAIL_ACCEPT_ATTR = ".msg,.eml,.pdf,.doc,.docx";
   const REQUEST_EMAIL_EXT_RE = /\.(msg|eml|pdf|doc|docx)$/i;
