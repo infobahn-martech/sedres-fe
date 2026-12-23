@@ -11,6 +11,7 @@ import CardForm from "../components/cards/components/shared/CardForm";
 import StatusConfirmationModal from "../../../components/StatusConfirmationModal";
 import confirmTickIcon from "../../../assets/images/toast-success.svg";
 import SeCreationEmailModal from "../components/board/SeCreationEmailModal";
+import InvoicePickerModal from "../components/board/InvoicePickerModal";
 import SccSalesOrderPickerModal from "../components/board/SccSalesOrderPickerModal";
 import SeApprovalUploadModal from "../components/board/SeApprovalUploadModal";
 import SeReviewMoveModal from "../components/board/SeReviewMoveModal";
@@ -1587,10 +1588,28 @@ export default function KanbanBoardPage() {
     (state) => state.fetchCombinedFinalInvoiceDraft
   );
 
-  const handleColumnSendInvoice = useCallback(async (card, { isFinalInvoice = false, isZamilCrew = false, isZamilMarine = false, queuedCards = [] } = {}) => {
+  /* Subsea 7 card with several pending invoices: { card, invoices } while staff choose which ones to send. */
+  const [invoicePicker, setInvoicePicker] = useState(null);
+  /* invoice_nos of the chosen invoices; null sends every pending invoice. */
+  const [selectedInvoiceNos, setSelectedInvoiceNos] = useState(null);
+
+  const handleColumnSendInvoice = useCallback(async (card, { isFinalInvoice = false, isZamilCrew = false, isZamilMarine = false, queuedCards = [], invoiceNos = null, skipInvoicePicker = false } = {}) => {
     if (!card?.callId) {
       notify("The selected card has no call to send the invoice for", "error");
       return;
+    }
+    if (isFinalInvoice && !isZamilCrew && !isZamilMarine && !skipInvoicePicker) {
+      try {
+        const { data } = await daService.getFinalInvoiceEmailInvoices(card.callId, card.id);
+        const invoices = data?.data?.cards?.find((item) => Number(item.card_id) === Number(card.id))?.invoices ?? [];
+        // Two or more pending invoices: staff choose. One pending invoice goes straight to the email.
+        if (invoices.filter((invoice) => !invoice.sent).length > 1) {
+          setInvoicePicker({ card, invoices });
+          return;
+        }
+      } catch {
+        /* The list is only a convenience: without it every pending invoice is sent, as before. */
+      }
     }
     let draft;
     let combinedCards = [];
@@ -1622,7 +1641,7 @@ export default function KanbanBoardPage() {
       let data;
       try {
         ({ data } = isFinalInvoice
-          ? await daService.getFinalInvoiceEmailDraft(card.callId, card.id)
+          ? await daService.getFinalInvoiceEmailDraft(card.callId, card.id, invoiceNos)
           : await daService.getInvoiceDispatchDraft(card.callId));
       } catch (error) {
         data = error?.response?.data;
@@ -1638,6 +1657,7 @@ export default function KanbanBoardPage() {
     setIsZamilCrewInvoiceDispatch(isZamilCrew);
     setIsZamilMarineInvoiceDispatch(isZamilMarine);
     setSelectedInvoiceDispatchCard(card);
+    setSelectedInvoiceNos(invoiceNos);
     setQueuedInvoiceDispatchCards(remainingCards);
     setCombinedInvoiceDispatchCards(combinedCards);
     setShowInvoiceDispatchEmailModal(true);
@@ -1676,6 +1696,7 @@ export default function KanbanBoardPage() {
         if (invoiceDispatchDraft?.stage_document_id != null) {
           formData.append("stage_document_id", invoiceDispatchDraft.stage_document_id);
         }
+        if (isFinalInvoiceDispatch && selectedInvoiceNos?.length) formData.append("invoice_nos", selectedInvoiceNos.join(","));
       }
       formData.append("to", emailData?.to ?? "");
       formData.append("cc", emailData?.cc ?? "");
@@ -1725,6 +1746,7 @@ export default function KanbanBoardPage() {
     [
       invoiceDispatchDraft,
       isFinalInvoiceDispatch,
+      selectedInvoiceNos,
       isZamilCrewInvoiceDispatch,
       sendZamilCrewFinalInvoice,
       isZamilMarineInvoiceDispatch,
@@ -1742,7 +1764,7 @@ export default function KanbanBoardPage() {
   /* The invoice PDF the backend already holds for the email, shown under its document name. */
   const invoiceDispatchDocuments = useMemo(
     () =>
-      combinedInvoiceDispatchCards.length > 1 && invoiceDispatchDraft?.attachments?.length
+      invoiceDispatchDraft?.attachments?.length
         ? invoiceDispatchDraft.attachments.map((attachment) => ({ name: attachment.name, url: attachment.url }))
         : invoiceDispatchDraft?.document_url
         ? [
@@ -1752,7 +1774,7 @@ export default function KanbanBoardPage() {
             },
           ]
         : [],
-    [invoiceDispatchDraft, combinedInvoiceDispatchCards]
+    [invoiceDispatchDraft]
   );
 
   /* "Send for SCC Approval" on L&T's "SO sent for SCC" column header, for the cards ticked there, opens one
@@ -3219,6 +3241,16 @@ export default function KanbanBoardPage() {
         allowTables
       />
 
+      <InvoicePickerModal
+        show={Boolean(invoicePicker)}
+        invoices={invoicePicker?.invoices ?? []}
+        onClose={() => setInvoicePicker(null)}
+        onConfirm={(invoiceNos) => {
+          const { card } = invoicePicker;
+          setInvoicePicker(null);
+          handleColumnSendInvoice(card, { isFinalInvoice: true, invoiceNos, skipInvoicePicker: true });
+        }}
+      />
       <SccSalesOrderPickerModal
         show={sccPickerCards.length > 0}
         cards={sccPickerCards}

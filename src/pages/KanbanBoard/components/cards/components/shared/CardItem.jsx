@@ -528,8 +528,10 @@ ApiCardChecklistRejectedBadge.propTypes = {
 
 /** Warning strip on a "Rejected by DA" card: why it was rejected. Clicking it opens the card. */
 function ApiCardDaRejectedBadge({ card, setSelectedCard }) {
-  const reason = useDaReturnedStore((state) => state.reasonByCardId[String(card.id)]);
-  if (!card.isRejectedByDa || !reason) return null;
+  const storedReason = useDaReturnedStore((state) => state.reasonByCardId[String(card.id)]);
+  // A sales order the client rejected sends the card back to Sailed with da_return.state "client_rejected".
+  const reason = card.clientRejectedReason || (card.isRejectedByDa ? storedReason : "");
+  if (!reason) return null;
 
   return (
     <button
@@ -552,6 +554,7 @@ ApiCardDaRejectedBadge.propTypes = {
   card: PropTypes.shape({
     callId: PropTypes.string,
     isRejectedByDa: PropTypes.bool,
+    clientRejectedReason: PropTypes.string,
   }).isRequired,
   setSelectedCard: PropTypes.func.isRequired,
 };
@@ -1274,9 +1277,12 @@ function CardItem({
   useEffect(() => {
     if (isRejectedByDa && card.callId) loadDaReturnedReason(card.callId, card.id);
   }, [isRejectedByDa, card.callId, card.id, loadDaReturnedReason]);
+  /* A client-rejected sales order (get_full_board da_return) pulses the card the same way until it is sent again. */
+  const clientRejectedReason =
+    isApiCard && card.daReturn?.state === "client_rejected" ? card.daReturn.reason || "Rejected by client" : "";
   const checklistRejectedClass =
-    hasChecklistRejected || hasDocsReuploaded || isRejectedByDa
-      ? `kanban-card--checklist-rejected ${isRejectedByDa ? "kanban-card--da-rejected" : ""}`
+    hasChecklistRejected || hasDocsReuploaded || isRejectedByDa || clientRejectedReason
+      ? `kanban-card--checklist-rejected ${isRejectedByDa || clientRejectedReason ? "kanban-card--da-rejected" : ""}`
       : "";
   const canSelectForAction =
     (isDaBoardCard ||
@@ -1457,7 +1463,7 @@ function CardItem({
               <ApiKanbanCardShrunk card={card} setSelectedCard={setSelectedCard} />
             ) : (
               <ApiKanbanCardFull
-                card={{ ...card, isRejectedByDa }}
+                card={{ ...card, isRejectedByDa, clientRejectedReason }}
                 setSelectedCard={setSelectedCard}
                 cardsById={cardsById}
                 transportOnlyIcons={isTransportCoordinatorWorkflow}

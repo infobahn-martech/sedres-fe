@@ -40,8 +40,11 @@ const sendActionEmail = (formData) =>
  * confirmed via a live response 2026-09-15; feed it back into sendActionEmail's FormData.
  * document_url (added to the response 2026-09-15) is that same document's file URL — lets the
  * pre-loaded attachment actually be opened/previewed instead of only shown by name. */
-const getActionEmailDraft = (callId, cardId) =>
-  Gateway.get(`/da/da_action_email_draft/${callId}`, cardId ? { params: { card_id: cardId } } : undefined);
+const getActionEmailDraft = (callId, cardId, salesOrderId) =>
+  Gateway.get(
+    `/da/da_action_email_draft/${callId}`,
+    cardId ? { params: { card_id: cardId, ...(salesOrderId ? { sales_order_id: salesOrderId } : {}) } } : undefined
+  );
 /** @param {FormData} formData - call_id + invoice file(s), multipart/form-data */
 const uploadInvoice = (formData) =>
   Gateway.post('/da/da_upload_invoice', formData, {
@@ -54,7 +57,7 @@ const uploadSoApprovalProof = (formData) =>
   Gateway.post('/da/da_upload_so_approval_proof', formData, {
     headers: { 'Content-Type': 'multipart/form-data' },
   });
-/** @param {{ call_id: string|number, decision: 1|0 }} payload - decision: 1 = approved, 0 = rejected */
+/** @param {{ call_id: string|number, card_id?: number, sales_order_id?: number, decision: 1|0 }} payload - decision: 1 = approved, 0 = rejected */
 const recordClientDecision = (payload) => Gateway.post('/da/da_record_client_decision', payload);
 /** @returns {Promise<{ data: { status: string, data?: { button_state: 'send'|'awaiting_approval'|'approved', last_email_sent_date: string|null, last_decision: string|null, last_decision_date: string|null, approval_proof_uploaded?: boolean, approved_by?: string|null, approved_date?: string|null, srt_flow?: boolean }, message?: string } }>}
  * Authoritative Sales Order operator/supervisor workflow button state — replaces the old
@@ -333,8 +336,17 @@ const sendInvoiceDispatch = (formData) =>
     headers: { 'Content-Type': 'multipart/form-data' },
   });
 
-const getFinalInvoiceEmailDraft = (callId, cardId) =>
-  Gateway.get('/da/final_invoice_email_draft', { params: { call_id: callId, card_id: cardId } });
+/** @returns {Promise<{ data: { status: 'success', data: { cards: { call_id: number, card_id: number,
+ *   invoices: { invoice_no: string, sales_order_no: string, amount: string, sent: boolean, sent_date: string|null }[] }[] } } }>}
+ * The invoices of one card with their sent state, for choosing which ones to send. */
+const getFinalInvoiceEmailInvoices = (callId, cardId) =>
+  Gateway.get('/da/final_invoice_email_invoices', { params: { call_ids: callId, card_ids: cardId } });
+
+/** invoiceNos (optional) limits the draft to those invoices; omitted = every pending invoice. */
+const getFinalInvoiceEmailDraft = (callId, cardId, invoiceNos) =>
+  Gateway.get('/da/final_invoice_email_draft', {
+    params: { call_id: callId, card_id: cardId, ...(invoiceNos?.length ? { invoice_nos: invoiceNos.join(',') } : {}) },
+  });
 
 /** @param {FormData} formData - call_id, card_id, stage_document_id, to, cc, subject, body, attachments[]?,
  *   multipart/form-data.
@@ -457,6 +469,7 @@ export default {
   saveFinalInvoice,
   getInvoiceDispatchDraft,
   sendInvoiceDispatch,
+  getFinalInvoiceEmailInvoices,
   getFinalInvoiceEmailDraft,
   sendFinalInvoiceEmail,
   getSccApprovalEmailDraft,

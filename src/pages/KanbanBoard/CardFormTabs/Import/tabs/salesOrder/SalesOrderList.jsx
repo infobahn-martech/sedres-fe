@@ -922,6 +922,21 @@ const SalesOrderList = ({
     isCardAtSoApprovalColumn && !isOperatorSrtApprovalFlow && soActionState?.button_state === "approved" && !didApproveSoInSession
       ? "send"
       : soActionState?.button_state;
+  // Subsea 7 operator cards can hold several sales orders: this panel's own SO and its state from action_state
+  // (lines_verified, sent, decision). Null when the backend sends no per-SO list.
+  const openSalesOrderId = isOperatorSrtApprovalFlow && formValues?.salesOrderId ? Number(formValues.salesOrderId) : null;
+  const openSoState =
+    openSalesOrderId != null
+      ? (soActionState?.sales_orders ?? []).find((so) => Number(so.sales_order_id) === openSalesOrderId) ?? null
+      : null;
+  // The SRT request and the client's decision are recorded for this SO only.
+  const soScopeFields = openSoState ? { sales_order_id: openSalesOrderId } : {};
+  // Per-SO send: this SO's lines are verified and it was not sent. Without a per-SO state the whole card decides.
+  const canSendOpenSo = openSoState ? openSoState.lines_verified === true && !openSoState.sent : hasVerifiedAllItems;
+  // Per-SO decision: sent and no decision yet.
+  const isOpenSoAwaitingDecision = openSoState
+    ? openSoState.sent === true && openSoState.decision == null
+    : effectiveSoButtonState === "awaiting_approval";
   // The Sales Order tab's own "Action" column (Verify + Delete, further below) needs a
   // different, column-POSITION-driven flag rather than isCardAtSoApprovalColumn's text match —
   // each department/client swimlane on the multi-workflow board runs its own column set (see
@@ -1201,7 +1216,7 @@ const SalesOrderList = ({
       return;
     }
     try {
-      const { data } = await daService.getActionEmailDraft(callId, boardCardId);
+      const { data } = await daService.getActionEmailDraft(callId, boardCardId, soScopeFields.sales_order_id);
       // The SRT request has no manual fallback: the backend refuses the draft until the SO Confirmation exists.
       if (isSrtFlow && data?.status === "error") {
         useAlertReducer.getState().error(data.message || "Failed to load the SRT request email draft.");
@@ -1404,6 +1419,7 @@ const SalesOrderList = ({
       const formData = new FormData();
       formData.append("call_id", callId);
     if (boardCardId) formData.append("card_id", boardCardId);
+      if (soScopeFields.sales_order_id) formData.append("sales_order_id", soScopeFields.sales_order_id);
       formData.append("to", emailData?.to ?? "");
       formData.append("cc", emailData?.cc ?? "");
       formData.append("subject", emailData?.subject ?? "");
@@ -1477,7 +1493,12 @@ const SalesOrderList = ({
     }
     setIsRecordingDaClientDecision(true);
     try {
-      const { data } = await daService.recordClientDecision({ call_id: callId, card_id: boardCardId, decision });
+      const { data } = await daService.recordClientDecision({
+        call_id: callId,
+        card_id: boardCardId,
+        ...soScopeFields,
+        decision,
+      });
       if (!data || data.status === "error" || data.status === false) {
         useAlertReducer.getState().error(data?.message || "Failed to record the client's decision.");
         return null;
@@ -1532,8 +1553,11 @@ const SalesOrderList = ({
       // ahead in one Approve click.
       // Operator Subsea 7: the card stays open so the SRT can be uploaded, unless the backend moved it.
       if (isOperatorSrtApprovalFlow) {
-        const movedTo = data.card_positions?.[0]?.column_name;
-        if (movedTo && !isApprovalRequestedColumnTitle(movedTo)) onCloseCard?.();
+        // card_positions can list the card that stayed too: the SO moved when any entry left "Approval Requested".
+        const moved = (data.card_positions ?? []).some(
+          (p) => p.column_name && !isApprovalRequestedColumnTitle(p.column_name)
+        );
+        if (moved) onCloseCard?.();
         return;
       }
       // Other operator swimlanes: the backend moves the card itself; closing refetches the board to show it.
@@ -3357,7 +3381,7 @@ const SalesOrderList = ({
               ) : isSrtFlow ? (
                 // DA board: no Approve / Reject. The signed SRT upload belongs to "SRT Received"
                 // only; "Awaiting SRT" with every item verified offers the request.
-                isOperatorSrtApprovalFlow && effectiveSoButtonState === "awaiting_approval" ? (
+                isOperatorSrtApprovalFlow && isOpenSoAwaitingDecision ? (
                   <div className="sales-order-da-status-group">
                     <span className="sales-order-da-status-button sales-order-da-status-button--label">
                       <FiClipboard />
@@ -3393,7 +3417,7 @@ const SalesOrderList = ({
                     <FiUpload />
                     {isOperatorSrtFlow ? "Upload SRT / Documents" : "Upload SRT"}
                   </button>
-                ) : !isAtSrtReceivedColumn && effectiveSoButtonState === "send" && hasVerifiedAllItems ? (
+                ) : !isAtSrtReceivedColumn && (openSoState ? canSendOpenSo : effectiveSoButtonState === "send" && hasVerifiedAllItems) ? (
                   <button
                     type="button"
                     className="sales-order-da-status-button"
