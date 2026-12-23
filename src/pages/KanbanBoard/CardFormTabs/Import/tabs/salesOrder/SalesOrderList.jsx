@@ -869,6 +869,10 @@ const SalesOrderList = ({
       currentStep != null &&
       isApprovalReceivedColumnTitle(stepLabels[currentStep - 1])) ||
     (isOperatorSrtReceivedFlow && !isSrtResubmit);
+  // Operations boards (any client): "Assign DA team" from "Approval Received" onwards.
+  const approvalReceivedStepIndex = Array.isArray(stepLabels) ? stepLabels.findIndex(isApprovalReceivedColumnTitle) : -1;
+  const isAtOrPastApprovalReceived =
+    approvalReceivedStepIndex >= 0 && currentStep != null && currentStep - 1 >= approvalReceivedStepIndex;
   const isSrtApprovalContext = isDaVerifyContext || isOperatorApprovalFlow;
   // Operator board: a card of those swimlanes on "Approval Received" takes the signed SO the client sent and,
   // optionally, the client's approval email (da/da_upload_so_approval_proof); the backend then moves the
@@ -3521,7 +3525,7 @@ const SalesOrderList = ({
           )}
 
           {/* One button for the whole card: Sent to DA, Approval Received, Rejected by DA and the DA board. */}
-          {(isAtSentToDaColumn || isAtDaAssignApprovalReceived || isAtRejectedByDa || isDaBoardCard) && !readOnly && (
+          {(isAtSentToDaColumn || isAtDaAssignApprovalReceived || isAtRejectedByDa || isAtOrPastApprovalReceived || isDaBoardCard) && !readOnly && (
             <button type="button" className="sales-order-da-status-button" onClick={openDaTeamModal}>
               <FiUsers />
               Assign DA team
@@ -4536,7 +4540,7 @@ const SalesOrderList = ({
         />
       )}
 
-      {(isAtSentToDaColumn || isAtDaAssignApprovalReceived || isAtRejectedByDa || isDaBoardCard) && (
+      {(isAtSentToDaColumn || isAtDaAssignApprovalReceived || isAtRejectedByDa || isAtOrPastApprovalReceived || isDaBoardCard) && (
         <CustomModal
           createModal
           className="modal change-pass fade employee-modal logout-modal gro-doc-action-modal"
