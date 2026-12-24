@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useForm, useFieldArray, Controller } from "react-hook-form";
+import { useForm, useFieldArray, useWatch, Controller, get } from "react-hook-form";
 import searchIcon from "../../../assets/images/search-normal.svg";
+import deleteIcon from "../../../assets/images/delete.svg";
 import PremiumSelect from "../../../components/form/PremiumSelect";
 import CustomModal from "../../../components/CustomModal";
 import useCustomerPricingInfobhanReducer from "../../../store/CustomerPricingInfobhanReducer";
@@ -43,6 +44,9 @@ export function AddEditCustomerPricingInfobhan({ showModal, closeModal, onSucces
         register,
         control,
         handleSubmit,
+        setValue,
+        getValues,
+        trigger,
         formState: { errors },
     } = useForm({
         defaultValues: isEdit
@@ -55,11 +59,10 @@ export function AddEditCustomerPricingInfobhan({ showModal, closeModal, onSucces
                 entities: [],
             }
             : {
-                service_code_id: "",
-                port_id: "",
                 item_code: "",
                 item_name: "",
-                default_price: "",
+                ports: [],
+                same_for_all: false,
                 entities: [],
             },
     });
@@ -69,18 +72,44 @@ export function AddEditCustomerPricingInfobhan({ showModal, closeModal, onSucces
         name: "entities",
     });
 
-    const [clientSearch, setClientSearch] = useState("");
+    const {
+        fields: portFields,
+        append: appendPort,
+        remove: removePort,
+        replace: replacePorts,
+    } = useFieldArray({ control, name: "ports" });
 
-    const visibleEntityRows = fields
-        .map((field, index) => ({ field, index }))
-        .filter(({ field }) => {
+    const watchedPorts = useWatch({ control, name: "ports" });
+    const sameForAll = useWatch({ control, name: "same_for_all" });
+
+    const [clientSearch, setClientSearch] = useState("");
+    const [activePortIndex, setActivePortIndex] = useState(0);
+
+    // Client price grid is bound to the top-level entities (edit, or "same for all"),
+    // otherwise to the entities of the active port tab.
+    const entitiesPrefix =
+        isEdit || sameForAll ? "entities" : `ports.${activePortIndex}.entities`;
+
+    const visibleEntityRows = (billingEntities ?? [])
+        .map((be, index) => ({ be, index }))
+        .filter(({ be }) => {
             const term = clientSearch.trim().toLowerCase();
             if (!term) return true;
             return (
-                (field.billing_entity ?? "").toLowerCase().includes(term) ||
-                (field.customer_code ?? "").toLowerCase().includes(term)
+                (be.billing_entity ?? "").toLowerCase().includes(term) ||
+                (be.customer_code ?? "").toLowerCase().includes(term)
             );
         });
+
+    const emptyPort = () => ({
+        port_id: "",
+        service_code_id: "",
+        default_price: "",
+        entities: (billingEntities ?? []).map(() => ({
+            custom_price: "",
+            default_line_item: false,
+        })),
+    });
 
     const clientTariffMap = useMemo(() => {
         const map = new Map();
@@ -114,16 +143,67 @@ export function AddEditCustomerPricingInfobhan({ showModal, closeModal, onSucces
                 };
             })
         );
+        if (!isEdit) {
+            replacePorts([
+                {
+                    port_id: "",
+                    service_code_id: "",
+                    default_price: "",
+                    entities: billingEntities.map(() => ({ custom_price: "", default_line_item: false })),
+                },
+            ]);
+        }
         hasInitializedEntities.current = true;
-    }, [billingEntities, replace, clientTariffMap]);
+    }, [billingEntities, replace, replacePorts, clientTariffMap, isEdit]);
 
-    const serviceCodeOptions = (serviceCodes ?? []).map((s) => {
+    const toServiceCodeOption = (s) => {
         const id = s.id ?? s.service_code_id;
         return {
             value: id != null ? String(id) : "",
             label: `${s.service_code ?? ""} - ${s.service_name ?? ""}`,
         };
-    });
+    };
+
+    const serviceCodeOptions = (serviceCodes ?? []).map(toServiceCodeOption);
+
+    // A port only offers its own service codes. Codes with no port info are listed for every port.
+    const serviceCodeOptionsForPort = (portId) =>
+        !portId
+            ? []
+            : (serviceCodes ?? [])
+                .filter((s) => {
+                    const linked = [s.port_id, ...(Array.isArray(s.port_ids) ? s.port_ids : [])]
+                        .filter((v) => v != null)
+                        .map(String);
+                    return linked.length === 0 || linked.includes(String(portId));
+                })
+                .map(toServiceCodeOption);
+
+    const portLabel = (portId) =>
+        portOptions.find((o) => o.value === String(portId))?.label ?? "";
+    const serviceCodeLabel = (id) =>
+        serviceCodeOptions.find((o) => o.value === String(id))?.label ?? "";
+
+    // Re-check rows already showing a duplicate error, so fixing one row clears the other.
+    const revalidateDuplicateRows = () =>
+        trigger(
+            portFields
+                .map((_, j) => `ports.${j}.service_code_id`)
+                .filter((_, j) => errors.ports?.[j]?.service_code_id)
+        );
+
+    const handleAddPort = () => {
+        appendPort(emptyPort());
+        setActivePortIndex(portFields.length);
+    };
+
+    const handleRemovePort = (index) => {
+        removePort(index);
+        setActivePortIndex((cur) => {
+            if (index < cur) return cur - 1;
+            return Math.min(cur, portFields.length - 2);
+        });
+    };
 
     const portOptions = (ports ?? []).map((p) => ({
         value: String(p.port_id ?? ""),
@@ -137,8 +217,8 @@ export function AddEditCustomerPricingInfobhan({ showModal, closeModal, onSucces
                 port_id: Number(data.port_id),
                 default_price: Number(data.default_price),
                 item_name: data.item_name.trim(),
-                entities: (data.entities ?? []).map((e) => ({
-                    entity_id: Number(e.entity_id),
+                entities: (data.entities ?? []).map((e, i) => ({
+                    entity_id: Number(billingEntities[i].entity_id),
                     custom_price:
                         e.custom_price === "" || e.custom_price == null
                             ? null
@@ -155,19 +235,39 @@ export function AddEditCustomerPricingInfobhan({ showModal, closeModal, onSucces
             return;
         }
 
+        const today = new Date().toISOString().slice(0, 10);
+        const hasValue = (e) =>
+            (e.custom_price !== "" && e.custom_price != null) || e.default_line_item;
+        // Only rows the user filled in; blank rows carry no pricing.
+        const pickEntities = (rows) =>
+            (rows ?? [])
+                .map((e, i) => ({ e, i }))
+                .filter(({ e }) => hasValue(e))
+                .map(({ e, i }) => ({
+                    entity_id: Number(billingEntities[i].entity_id),
+                    custom_price:
+                        e.custom_price === "" || e.custom_price == null
+                            ? null
+                            : Number(e.custom_price),
+                    default_line_item: e.default_line_item ? 1 : 0,
+                    client_tariff_id: null,
+                    custom_description: null,
+                    effective_from: today,
+                    effective_to: null,
+                    is_active: 1,
+                }));
         const payload = {
-            service_code_id: Number(data.service_code_id),
-            port_id: Number(data.port_id),
             item_code: data.item_code.trim(),
             item_name: data.item_name.trim(),
-            default_price: Number(data.default_price),
-            entities: (data.entities ?? []).map((e) => ({
-                entity_id: Number(e.entity_id),
-                custom_price:
-                    e.custom_price === "" || e.custom_price == null
-                        ? null
-                        : Number(e.custom_price),
-                default_line_item: e.default_line_item ? 1 : 0,
+            default_line_item: 0,
+            is_mandatory: 0,
+            ...(data.same_for_all ? { entities: pickEntities(data.entities) } : {}),
+            ports: (data.ports ?? []).map((p) => ({
+                service_code_id: Number(p.service_code_id),
+                port_id: Number(p.port_id),
+                default_price: Number(p.default_price),
+                tariff_id: null,
+                ...(data.same_for_all ? {} : { entities: pickEntities(p.entities) }),
             })),
         };
         savePricing({
@@ -198,6 +298,41 @@ export function AddEditCustomerPricingInfobhan({ showModal, closeModal, onSucces
                         </div>
                         <div className="cf-field-grid-2">
 
+                            <div className="cpi-field">
+                                <div className="form-field">
+                                    <div className="form-floating desig-inp">
+                                        <input
+                                            className="form-control"
+                                            placeholder="Item Code"
+                                            disabled={isEdit}
+                                            {...register("item_code", { required: "Item Code is required" })}
+                                        />
+                                        <label>Item Code <span className="text-danger">*</span></label>
+                                    </div>
+                                    {errors.item_code && (
+                                        <span className="field-error">{errors.item_code.message}</span>
+                                    )}
+                                </div>
+                            </div>
+
+                            <div className="cpi-field">
+                                <div className="form-field">
+                                    <div className="form-floating desig-inp">
+                                        <input
+                                            className="form-control"
+                                            placeholder="Item Name"
+                                            {...register("item_name", { required: "Item Name is required" })}
+                                        />
+                                        <label>Item Name <span className="text-danger">*</span></label>
+                                    </div>
+                                    {errors.item_name && (
+                                        <span className="field-error">{errors.item_name.message}</span>
+                                    )}
+                                </div>
+                            </div>
+
+                            {isEdit && (
+                                <>
                             <div className="cpi-field">
                                 <div className="form-field">
                                     <div className="phone-wrapper">
@@ -263,39 +398,6 @@ export function AddEditCustomerPricingInfobhan({ showModal, closeModal, onSucces
                                 <div className="form-field">
                                     <div className="form-floating desig-inp">
                                         <input
-                                            className="form-control"
-                                            placeholder="Item Code"
-                                            disabled={isEdit}
-                                            {...register("item_code", { required: "Item Code is required" })}
-                                        />
-                                        <label>Item Code <span className="text-danger">*</span></label>
-                                    </div>
-                                    {errors.item_code && (
-                                        <span className="field-error">{errors.item_code.message}</span>
-                                    )}
-                                </div>
-                            </div>
-
-                            <div className="cpi-field">
-                                <div className="form-field">
-                                    <div className="form-floating desig-inp">
-                                        <input
-                                            className="form-control"
-                                            placeholder="Item Name"
-                                            {...register("item_name", { required: "Item Name is required" })}
-                                        />
-                                        <label>Item Name <span className="text-danger">*</span></label>
-                                    </div>
-                                    {errors.item_name && (
-                                        <span className="field-error">{errors.item_name.message}</span>
-                                    )}
-                                </div>
-                            </div>
-
-                            <div className="cpi-field">
-                                <div className="form-field">
-                                    <div className="form-floating desig-inp">
-                                        <input
                                             type="number"
                                             step="0.01"
                                             className="form-control"
@@ -314,8 +416,132 @@ export function AddEditCustomerPricingInfobhan({ showModal, closeModal, onSucces
                                 </div>
                             </div>
 
+                                </>
+                            )}
+
                         </div>
                     </div>
+
+                    {/* Port Pricing */}
+                    {!isEdit && (
+                        <div className="cpi-section cpi-section--ports">
+                            <div className="cpi-section-header cpi-section-header--with-search">
+                                <h6 className="cpi-section-title">Port Pricing</h6>
+                                <button type="button" className="btn btn-outline cpi-btn-outline cpi-add-port-btn" onClick={handleAddPort}>
+                                    + Add Port
+                                </button>
+                            </div>
+                            <table className="cpi-port-table">
+                                <thead>
+                                    <tr>
+                                        <th>Port <span className="text-danger">*</span></th>
+                                        <th>Service Code <span className="text-danger">*</span></th>
+                                        <th>Default Price <span className="text-danger">*</span></th>
+                                        <th className="cpi-th-action" />
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {portFields.map((pf, i) => (
+                                        <tr key={pf.id}>
+                                            <td>
+                                                <Controller
+                                                    name={`ports.${i}.port_id`}
+                                                    control={control}
+                                                    rules={{ required: "Port is required" }}
+                                                    render={({ field }) => (
+                                                        <PremiumSelect
+                                                            value={field.value != null ? String(field.value) : ""}
+                                                            onChange={(e) => {
+                                                                field.onChange(e.target.value);
+                                                                setValue(`ports.${i}.service_code_id`, "");
+                                                                revalidateDuplicateRows();
+                                                            }}
+                                                            options={portOptions}
+                                                            placeholder={isLoadingPorts ? "Loading..." : "Select Port"}
+                                                            searchPlaceholder="Search port..."
+                                                            hasError={Boolean(errors.ports?.[i]?.port_id)}
+                                                        />
+                                                    )}
+                                                />
+                                                {errors.ports?.[i]?.port_id && (
+                                                    <span className="field-error">{errors.ports[i].port_id.message}</span>
+                                                )}
+                                            </td>
+                                            <td>
+                                                <Controller
+                                                    name={`ports.${i}.service_code_id`}
+                                                    control={control}
+                                                    rules={{
+                                                        required: "Service Code is required",
+                                                        validate: (v) => {
+                                                            const rows = getValues("ports") ?? [];
+                                                            const portId = rows[i]?.port_id;
+                                                            const duplicate = rows.some(
+                                                                (r, j) =>
+                                                                    j !== i &&
+                                                                    String(r.port_id) === String(portId) &&
+                                                                    String(r.service_code_id) === String(v)
+                                                            );
+                                                            return !duplicate || "This port and service code is already added";
+                                                        },
+                                                    }}
+                                                    render={({ field }) => (
+                                                        <PremiumSelect
+                                                            value={field.value != null ? String(field.value) : ""}
+                                                            onChange={(e) => {
+                                                                field.onChange(e.target.value);
+                                                                revalidateDuplicateRows();
+                                                            }}
+                                                            options={serviceCodeOptionsForPort(watchedPorts?.[i]?.port_id)}
+                                                            placeholder={
+                                                                isLoadingServiceCodes
+                                                                    ? "Loading..."
+                                                                    : watchedPorts?.[i]?.port_id
+                                                                        ? "Select Service Code"
+                                                                        : "Select Port first"
+                                                            }
+                                                            searchPlaceholder="Search service code..."
+                                                            hasError={Boolean(errors.ports?.[i]?.service_code_id)}
+                                                            disabled={!watchedPorts?.[i]?.port_id}
+                                                        />
+                                                    )}
+                                                />
+                                                {errors.ports?.[i]?.service_code_id && (
+                                                    <span className="field-error">{errors.ports[i].service_code_id.message}</span>
+                                                )}
+                                            </td>
+                                            <td>
+                                                <input
+                                                    type="number"
+                                                    step="0.01"
+                                                    className="form-control cpi-port-price"
+                                                    {...register(`ports.${i}.default_price`, {
+                                                        required: "Default Price is required",
+                                                        validate: (v) =>
+                                                            (v !== "" && !isNaN(Number(v))) || "Default Price must be numeric",
+                                                    })}
+                                                />
+                                                {errors.ports?.[i]?.default_price && (
+                                                    <span className="field-error">{errors.ports[i].default_price.message}</span>
+                                                )}
+                                            </td>
+                                            <td className="cpi-td-action">
+                                                <button
+                                                    type="button"
+                                                    className="btn cpi-icon-btn"
+                                                    onClick={() => handleRemovePort(i)}
+                                                    disabled={portFields.length === 1}
+                                                    aria-label="Remove port"
+                                                >
+                                                    <img src={deleteIcon} alt="delete" />
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    )}
 
                     {/* Client Price */}
                     <div className="cpi-section cpi-section--table">
@@ -340,6 +566,31 @@ export function AddEditCustomerPricingInfobhan({ showModal, closeModal, onSucces
                                 </div>
                             </div>
                         </div>
+                        {!isEdit && (
+                            <div className="cpi-client-controls">
+                                <label className="cpi-same-all">
+                                    <input type="checkbox" className="form-check-input" {...register("same_for_all")} />
+                                    <span>Same client prices for all ports</span>
+                                </label>
+                                {!sameForAll && (
+                                    <div className="cpi-port-tabs">
+                                        {portFields.map((pf, i) => (
+                                            <button
+                                                key={pf.id}
+                                                type="button"
+                                                className={`cpi-port-tab ${i === activePortIndex ? "active" : ""}`}
+                                                onClick={() => setActivePortIndex(i)}
+                                            >
+                                                {portLabel(watchedPorts?.[i]?.port_id) || `Port ${i + 1}`}
+                                                {watchedPorts?.[i]?.service_code_id
+                                                    ? ` - ${serviceCodeLabel(watchedPorts[i].service_code_id).split(" - ")[0]}`
+                                                    : ""}
+                                            </button>
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
+                        )}
                         {billingLoading ? (
                             <div className="cpi-loading-state">Loading billing entities...</div>
                         ) : fields.length === 0 ? (
@@ -362,23 +613,18 @@ export function AddEditCustomerPricingInfobhan({ showModal, closeModal, onSucces
                                                 </td>
                                             </tr>
                                         ) : (
-                                            visibleEntityRows.map(({ field, index }) => (
-                                                <tr key={field.id}>
+                                            visibleEntityRows.map(({ be, index }) => (
+                                                <tr key={`${entitiesPrefix}-${be.entity_id}`}>
                                                     <td className="cpi-td-entity">
-                                                        <div className="cpi-entity-name">{field.billing_entity}</div>
-                                                        <span className="cpi-badge">{field.customer_code}</span>
+                                                        <div className="cpi-entity-name">{be.billing_entity}</div>
+                                                        <span className="cpi-badge">{be.customer_code}</span>
                                                     </td>
                                                     <td className="cpi-td-price">
                                                         <input
-                                                            type="hidden"
-                                                            {...register(`entities.${index}.entity_id`)}
-                                                        />
-                                                        <input
                                                             type="text"
                                                             inputMode="decimal"
-                                                            className={`form-control form-control-sm cpi-price-input ${errors.entities?.[index]?.custom_price ? "is-invalid" : ""
-                                                                }`}
-                                                            {...register(`entities.${index}.custom_price`, {
+                                                            className="form-control form-control-sm cpi-price-input"
+                                                            {...register(`${entitiesPrefix}.${index}.custom_price`, {
                                                                 validate: (v) =>
                                                                     v === "" ||
                                                                     v == null ||
@@ -386,9 +632,9 @@ export function AddEditCustomerPricingInfobhan({ showModal, closeModal, onSucces
                                                                     "Must be numeric",
                                                             })}
                                                         />
-                                                        {errors.entities?.[index]?.custom_price && (
+                                                        {get(errors, `${entitiesPrefix}.${index}.custom_price`) && (
                                                             <span className="error text-danger d-block">
-                                                                {errors.entities[index].custom_price.message}
+                                                                {get(errors, `${entitiesPrefix}.${index}.custom_price`).message}
                                                             </span>
                                                         )}
                                                     </td>
@@ -396,7 +642,7 @@ export function AddEditCustomerPricingInfobhan({ showModal, closeModal, onSucces
                                                         <input
                                                             type="checkbox"
                                                             className="form-check-input"
-                                                            {...register(`entities.${index}.default_line_item`)}
+                                                            {...register(`${entitiesPrefix}.${index}.default_line_item`)}
                                                         />
                                                     </td>
                                                 </tr>
