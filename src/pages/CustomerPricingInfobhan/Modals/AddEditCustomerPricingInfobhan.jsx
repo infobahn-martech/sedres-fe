@@ -44,7 +44,6 @@ export function AddEditCustomerPricingInfobhan({ showModal, closeModal, onSucces
         register,
         control,
         handleSubmit,
-        setValue,
         getValues,
         trigger,
         formState: { errors },
@@ -165,19 +164,6 @@ export function AddEditCustomerPricingInfobhan({ showModal, closeModal, onSucces
     };
 
     const serviceCodeOptions = (serviceCodes ?? []).map(toServiceCodeOption);
-
-    // A port only offers its own service codes. Codes with no port info are listed for every port.
-    const serviceCodeOptionsForPort = (portId) =>
-        !portId
-            ? []
-            : (serviceCodes ?? [])
-                .filter((s) => {
-                    const linked = [s.port_id, ...(Array.isArray(s.port_ids) ? s.port_ids : [])]
-                        .filter((v) => v != null)
-                        .map(String);
-                    return linked.length === 0 || linked.includes(String(portId));
-                })
-                .map(toServiceCodeOption);
 
     const portLabel = (portId) =>
         portOptions.find((o) => o.value === String(portId))?.label ?? "";
@@ -453,7 +439,6 @@ export function AddEditCustomerPricingInfobhan({ showModal, closeModal, onSucces
                                                             value={field.value != null ? String(field.value) : ""}
                                                             onChange={(e) => {
                                                                 field.onChange(e.target.value);
-                                                                setValue(`ports.${i}.service_code_id`, "");
                                                                 revalidateDuplicateRows();
                                                             }}
                                                             options={portOptions}
@@ -492,17 +477,12 @@ export function AddEditCustomerPricingInfobhan({ showModal, closeModal, onSucces
                                                                 field.onChange(e.target.value);
                                                                 revalidateDuplicateRows();
                                                             }}
-                                                            options={serviceCodeOptionsForPort(watchedPorts?.[i]?.port_id)}
+                                                            options={serviceCodeOptions}
                                                             placeholder={
-                                                                isLoadingServiceCodes
-                                                                    ? "Loading..."
-                                                                    : watchedPorts?.[i]?.port_id
-                                                                        ? "Select Service Code"
-                                                                        : "Select Port first"
+                                                                isLoadingServiceCodes ? "Loading..." : "Select Service Code"
                                                             }
                                                             searchPlaceholder="Search service code..."
                                                             hasError={Boolean(errors.ports?.[i]?.service_code_id)}
-                                                            disabled={!watchedPorts?.[i]?.port_id}
                                                         />
                                                     )}
                                                 />
