@@ -48,7 +48,7 @@ body .customer-pricing-infobhan-modal {
     flex-direction: column;
     min-height: 0;
     padding: $space-4 $space-6;
-    overflow: hidden;
+    overflow-y: auto;
   }
 
   .lead-form {
@@ -97,7 +97,7 @@ body .customer-pricing-infobhan-modal {
   }
 
   .cpi-section--table {
-    flex: 1 1 auto;
+    flex: 0 0 auto;
     display: flex;
     flex-direction: column;
     min-height: 0;
@@ -257,6 +257,7 @@ body .customer-pricing-infobhan-modal {
   .cpi-table-wrapper {
     flex: 1 1 auto;
     min-height: 0;
+    max-height: 280px;
     border: 1px solid $table-border-color;
     border-radius: $radius-md;
     overflow-y: auto;
@@ -383,6 +384,102 @@ body .customer-pricing-infobhan-modal {
     border: none;
     border-radius: 0;
     background: transparent;
+  }
+
+  /* Port Pricing ---------------------------------------------------------- */
+
+  .cpi-section--ports {
+    padding: $space-4 $space-5;
+  }
+
+  .cpi-add-port-btn {
+    min-width: 0;
+    padding: 6px 14px;
+  }
+
+  .cpi-port-table {
+    width: 100%;
+    table-layout: fixed;
+    border-collapse: separate;
+    border-spacing: 0 $space-2;
+
+    th {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      padding: 0 $space-2;
+    }
+
+    td {
+      vertical-align: top;
+      padding: 0 $space-2;
+    }
+
+    .cpi-th-action,
+    .cpi-td-action {
+      width: 48px;
+      text-align: center;
+    }
+
+    .cpi-port-price {
+      height: 44px;
+      font-size: 13px;
+      border-radius: $radius-sm;
+    }
+  }
+
+  .cpi-icon-btn {
+    padding: 10px;
+
+    img {
+      width: 18px;
+      height: 18px;
+    }
+
+    &:disabled {
+      opacity: 0.4;
+    }
+  }
+
+  .cpi-client-controls {
+    flex: 0 0 auto;
+    margin-bottom: $space-3;
+  }
+
+  .cpi-same-all {
+    display: inline-flex;
+    align-items: center;
+    gap: $space-2;
+    font-size: 13px;
+    color: $txtColor;
+    cursor: pointer;
+
+    .form-check-input {
+      margin: 0;
+    }
+  }
+
+  .cpi-port-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: $space-2;
+    margin-top: $space-3;
+  }
+
+  .cpi-port-tab {
+    padding: 6px 14px;
+    font-size: 12px;
+    font-weight: 600;
+    color: $colorPrimary;
+    background: $white;
+    border: 1px solid $border-color-default;
+    border-radius: $radius-pill;
+
+    &.active {
+      color: $white;
+      background: $colorPrimary;
+      border-color: $colorPrimary;
+    }
   }
 
   /* Footer buttons --------------------------------------------------------- */
