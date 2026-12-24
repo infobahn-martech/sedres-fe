@@ -2976,7 +2976,7 @@ function CardForm({
       if (!callId || isAdvancingStage) return;
 
       setIsAdvancingStage(true);
-      daService.advanceStage({ call_id: callId, column_id: targetColumnId })
+      daService.advanceStage({ cards: [{ call_id: Number(callId), card_id: Number(card.id) }], column_id: targetColumnId })
         .then(({ data }) => {
           if (data?.status) {
             setDaStatusRefreshToken((t) => t + 1);
@@ -3141,7 +3141,7 @@ function CardForm({
         if (!callId || !targetColumnId || isAdvancingStage) return;
 
         setIsAdvancingStage(true);
-        daService.advanceStage({ call_id: callId, column_id: targetColumnId })
+        daService.advanceStage({ cards: [{ call_id: Number(callId), card_id: Number(card.id) }], column_id: targetColumnId })
           .then(({ data }) => {
             if (data?.status) {
               setDaStatusRefreshToken((t) => t + 1);

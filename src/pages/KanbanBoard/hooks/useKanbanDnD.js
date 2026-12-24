@@ -429,12 +429,12 @@ export default function useKanbanDnD(workflows, setWorkflows, { userProfile, ref
           const companionCard = workflow.cards?.[cardId];
           const companionCallId = String(companionCard?.call_id ?? companionCard?.callId ?? "").trim();
           if (!companionCallId) throw new Error("Could not move a selected card: missing call reference.");
-          const { data } = await daService.advanceStage({ call_id: companionCallId, column_id: targetColumnId });
+          const { data } = await daService.advanceStage({ cards: [{ call_id: Number(companionCallId), card_id: Number(cardId) }], column_id: targetColumnId });
           if (!data?.status) throw new Error(data?.message || "Failed to move card to that stage.");
         });
 
         try {
-          const { data } = await daService.advanceStage({ call_id: callId, column_id: targetColumnId });
+          const { data } = await daService.advanceStage({ cards: [{ call_id: Number(callId), card_id: Number(draggableId) }], column_id: targetColumnId });
           if (!data?.status) {
             throw new Error(data?.message || "Failed to move card to that stage.");
           }
