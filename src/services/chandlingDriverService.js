@@ -12,6 +12,8 @@ const deleteDriver = (id) => Gateway.delete(`/chandling/delete_driver/${id}`);
 const getProfessions = () => Gateway.get('/chandling/profession_list', { params: { page: 1, limit: 1000 } });
 const saveUpdateProfession = (data) => Gateway.post('/chandling/save_update_profession', data);
 
+const getCountries = () => Gateway.get('/transport/all_country');
+
 const getVehicles = () => Gateway.get('/chandling/vehicle_list', { params: { page: 1, limit: 1000 } });
 
-export default { getDrivers, saveUpdateDriver, deleteDriver, getProfessions, saveUpdateProfession, getVehicles };
+export default { getDrivers, saveUpdateDriver, deleteDriver, getProfessions, saveUpdateProfession, getVehicles, getCountries };

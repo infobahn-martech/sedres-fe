@@ -15,7 +15,7 @@ const EMPTY = {
 };
 
 export function ChandlingDriverModal({ showModal, closeModal, onSuccess }) {
-  const { professionOptions, vehicleOptions, isBeingUpdated, getProfessionOptions, getVehicleOptions, saveDriver, addProfession } =
+  const { professionOptions, vehicleOptions, nationalityOptions, isBeingUpdated, getProfessionOptions, getVehicleOptions, getNationalityOptions, saveDriver, addProfession } =
     useChandlingDriverReducer((s) => s);
 
   const [showAddProfession, setShowAddProfession] = useState(false);
@@ -27,7 +27,8 @@ export function ChandlingDriverModal({ showModal, closeModal, onSuccess }) {
   useEffect(() => {
     getProfessionOptions();
     getVehicleOptions();
-  }, [getProfessionOptions, getVehicleOptions]);
+    getNationalityOptions();
+  }, [getProfessionOptions, getVehicleOptions, getNationalityOptions]);
 
   useEffect(() => {
     if (!isEdit) return reset(EMPTY);
@@ -84,16 +85,16 @@ export function ChandlingDriverModal({ showModal, closeModal, onSuccess }) {
     </div>
   );
 
-  const selectField = (name, label, options, onAdd) => (
+  const selectField = (name, label, options, onAdd, required = true) => (
     <div className="mb-lg-3 mb-sm-0">
       <div className="form-field">
         <div className="chandling-select-row">
           <div className="phone-wrapper">
-            <label className="phone-label">{label} <span className="text-danger">*</span></label>
+            <label className="phone-label">{label} {required && <span className="text-danger">*</span>}</label>
             <Controller
               name={name}
               control={control}
-              rules={{ required: `${label} is required` }}
+              rules={required ? { required: `${label} is required` } : {}}
               render={({ field }) => (
                 <PremiumSelect
                   value={field.value ?? ""}
@@ -134,7 +135,7 @@ export function ChandlingDriverModal({ showModal, closeModal, onSuccess }) {
                 {textField("iqama_no", "Iqama No")}
                 {textField("contact_no", "Mobile No")}
                 {textField("email", "Email", { required: false, type: "email" })}
-                {textField("nationality", "Nationality", { required: false })}
+                {selectField("nationality", "Nationality", nationalityOptions, null, false)}
                 {textField("joining_date", "Joining Date", { required: false, type: "date" })}
                 {selectField("profession_id", "Profession", professionOptions, () => setShowAddProfession(true))}
                 {selectField("chandling_vehicle_id", "Vehicle", vehicleOptions)}
