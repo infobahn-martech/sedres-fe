@@ -18,6 +18,7 @@ import {
 import { buildCreateBusinessRulePayload, buildUpdateBusinessRulePayload, getUnconfiguredActionLabels, isCreateSubtaskAction, RECURRENCE_REGULAR_FIELD_IDS, buildAdvancedScheduleFields } from './buildBusinessRulePayload';
 import ThenGroupRawSummary from './ThenGroupRawSummary';
 import GenericThenActionEditor from './GenericThenActionEditor';
+import BatchActionPanel from './BatchActionPanel';
 import { CREATE_CARDS_GROUP_TYPE, EMPTY_GENERIC_ACTION_VALUE, isTitleInCardAction, makeCreateCardAction, parseCreateCardThenAction, parseGenericThenAction, MULTI_VALUE_FIELD_KEYS } from './genericThenAction';
 import CreateCardActionCard from './CreateCardActionCard';
 import BusinessRuleFieldValue from './BusinessRuleFieldValue';
@@ -8281,7 +8282,15 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
                       <h4 className="business-rule-form-action-title">{section.title}</h4>
                     )}
 
-                    {section.id === 'generic' && (
+                    {section.id === 'generic' && section.action.action_code === 'create_batch' && (
+                      <BatchActionPanel
+                        action={section.action}
+                        value={genericActionValues[String(section.action.action_type_id)] ?? EMPTY_GENERIC_ACTION_VALUE}
+                        onChange={(next) => setGenericActionValues((prev) => ({ ...prev, [String(section.action.action_type_id)]: next }))}
+                      />
+                    )}
+
+                    {section.id === 'generic' && section.action.action_code !== 'create_batch' && (
                       <GenericThenActionEditor
                         action={section.action}
                         title={section.title}

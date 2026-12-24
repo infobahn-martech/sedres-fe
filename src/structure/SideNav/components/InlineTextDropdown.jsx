@@ -69,6 +69,7 @@ function InlineTextDropdown({ value, options, placeholder, triggerClassName, tri
                   <button
                     type="button"
                     className={`br-condition-operator-option d-flex align-items-center gap-2${option.value === String(value ?? '') ? ' is-selected' : ''}`}
+                    disabled={option.disabled}
                     onClick={() => {
                       onChange(option.value);
                       setOpen(false);
@@ -101,6 +102,7 @@ InlineTextDropdown.propTypes = {
     iconName: PropTypes.string,
     icon: PropTypes.node,
     group: PropTypes.string,
+    disabled: PropTypes.bool,
   })).isRequired,
   placeholder: PropTypes.string,
   triggerClassName: PropTypes.string,
