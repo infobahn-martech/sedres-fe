@@ -513,6 +513,17 @@ function SideNav({ isMobileMenuOpen, onCloseMobileMenu, activePortal = null }) {
       ],
     },
     {
+      menu: 'Chandling Management',
+      isDefaultMenu: true,
+      icon: transportIcon,
+      hasPermission: true,
+      isOpen: false,
+      subMenus: [
+        { menu: 'Chandling Drivers', to: '/chandling-drivers', hasPermission: true },
+        { menu: 'Chandling Vehicles', to: '/chandling-vehicles', hasPermission: true },
+      ],
+    },
+    {
       menu: 'Trip Management',
       isDefaultMenu: true,
       to: '/trip-management',

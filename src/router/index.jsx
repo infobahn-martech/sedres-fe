@@ -94,6 +94,8 @@ import MedicalServices from "../pages/MedicalServices";
 import ThirdPartyService from "../pages/ThirdPartyService";
 import ThirdPartyVendor from "../pages/ThirdPartyVendor";
 import HospitalServices from "../pages/HospitalServices";
+import ChandlingVehicles from "../pages/ChandlingVehicles";
+import ChandlingDrivers from "../pages/ChandlingDrivers";
 import MWPHistory from "../pages/MWPHistory";
 import KPITasks from "../pages/KPITasks";
 import KPIUsers from "../pages/KPIUsers";
@@ -446,6 +448,8 @@ const router = createBrowserRouter(
                 { path: "/third-party-service", element: <RouteGuard><ThirdPartyService /></RouteGuard> },
                 { path: "/third-party-vendor", element: <RouteGuard><ThirdPartyVendor /></RouteGuard> },
                 { path: "/hospital-services", element: <RouteGuard><HospitalServices /></RouteGuard> },
+                { path: "/chandling-vehicles", element: <RouteGuard><ChandlingVehicles /></RouteGuard> },
+                { path: "/chandling-drivers", element: <RouteGuard><ChandlingDrivers /></RouteGuard> },
                 {
                   path: ROUTE_PATHS.MWP_HISTORY,
                   element: (
