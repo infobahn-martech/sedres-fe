@@ -41,6 +41,7 @@ const useChandlingDriverReducer = create((set, get) => {
     totalCount: 0,
     professionOptions: [],
     vehicleOptions: [],
+    nationalityOptions: [],
 
     getDrivers: async ({ params }) => {
       try {
@@ -61,6 +62,8 @@ const useChandlingDriverReducer = create((set, get) => {
     deleteDriver: mutate(({ id }) => chandlingDriverService.deleteDriver(id)),
 
     getProfessionOptions: loadOptions('professionOptions', chandlingDriverService.getProfessions, 'profession_id', 'profession'),
+    // Value is the country name: the chandling driver nationality field has always been a string.
+    getNationalityOptions: loadOptions('nationalityOptions', chandlingDriverService.getCountries, 'country', 'country'),
     getVehicleOptions: loadOptions('vehicleOptions', chandlingDriverService.getVehicles, 'chandling_vehicle_id', 'plate_no'),
 
     // Saves a new profession, then refreshes the dropdown so it appears immediately.
