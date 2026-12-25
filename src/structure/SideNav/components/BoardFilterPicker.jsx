@@ -6,7 +6,7 @@ import { FiChevronDown, FiFilter, FiUsers } from 'react-icons/fi';
 // appears (custom field board filter, "Board is" rule condition, ...) — matches the
 // Board Minimap picker's design instead of a plain <select>, which doesn't scale once
 // a workspace has more than a handful of boards.
-function BoardFilterPicker({ workspaces, value, onChange, wrapClassName, triggerClassName, triggerIconSize, panelClassName, placeholder }) {
+function BoardFilterPicker({ workspaces, value, onChange, wrapClassName, triggerClassName, triggerIconSize, panelClassName, placeholder, ruleBoardIds }) {
   const [isOpen, setIsOpen] = useState(false);
   const [filterText, setFilterText] = useState('');
   const triggerRef = useRef(null);
@@ -14,6 +14,21 @@ function BoardFilterPicker({ workspaces, value, onChange, wrapClassName, trigger
 
   const boards = workspaces.flatMap((w) => w.boards ?? []);
   const selectedBoard = boards.find((b) => String(b.board_id) === String(value));
+
+  // Passing ruleBoardIds (even '') turns on the field-filter mode: '' = the rule's boards, 'all' = every board.
+  const isFieldFilter = ruleBoardIds !== undefined;
+  const isAll = isFieldFilter && (value === 'all' || (!value && !ruleBoardIds));
+  const ruleIds = [...new Set(String(ruleBoardIds || '').split(',').filter(Boolean))];
+  const ruleNames = ruleIds
+    .map((id) => boards.find((b) => String(b.board_id) === id)?.board_name)
+    .filter(Boolean);
+  let emptyLabel = placeholder || 'All Boards';
+  if (isAll) emptyLabel = 'All boards';
+  else if (ruleBoardIds) {
+    const names = ruleNames.join(', ');
+    if (ruleIds.length > 1) emptyLabel = names ? `Rule boards (${names})` : 'Rule boards';
+    else emptyLabel = names || 'Rule board';
+  }
 
   const filterQuery = filterText.trim().toLowerCase();
   const filteredGroups = workspaces
@@ -38,8 +53,8 @@ function BoardFilterPicker({ workspaces, value, onChange, wrapClassName, trigger
     return () => document.removeEventListener('mousedown', onDocMouseDown);
   }, [isOpen]);
 
-  const handlePick = (board) => {
-    onChange(board.board_id);
+  const handlePick = (boardId) => {
+    onChange(boardId);
     setIsOpen(false);
     setFilterText('');
   };
@@ -54,7 +69,7 @@ function BoardFilterPicker({ workspaces, value, onChange, wrapClassName, trigger
         aria-haspopup="listbox"
         aria-expanded={isOpen}
       >
-        <span>{selectedBoard ? selectedBoard.board_name : (placeholder || 'All Boards')}</span>
+        <span>{selectedBoard ? selectedBoard.board_name : emptyLabel}</span>
         <FiChevronDown size={triggerIconSize} aria-hidden />
       </button>
 
@@ -72,6 +87,17 @@ function BoardFilterPicker({ workspaces, value, onChange, wrapClassName, trigger
           </div>
 
           <div className="board-minimap-picker-scroll">
+            {isFieldFilter && (
+              <div className="board-minimap-picker-grid">
+                <button
+                  type="button"
+                  className={`board-minimap-picker-tile${isAll ? ' board-minimap-picker-tile--selected' : ''}`}
+                  onClick={() => handlePick('all')}
+                >
+                  All boards
+                </button>
+              </div>
+            )}
             {filteredGroups.length === 0 ? (
               <div className="br-property-picker-empty">No matches</div>
             ) : (
@@ -87,7 +113,7 @@ function BoardFilterPicker({ workspaces, value, onChange, wrapClassName, trigger
                         type="button"
                         key={`${ws.workspace_id}-${board.board_id}`}
                         className={`board-minimap-picker-tile${String(board.board_id) === String(value) ? ' board-minimap-picker-tile--selected' : ''}`}
-                        onClick={() => handlePick(board)}
+                        onClick={() => handlePick(board.board_id)}
                       >
                         {board.board_name}
                       </button>
@@ -112,6 +138,7 @@ BoardFilterPicker.propTypes = {
   triggerIconSize: PropTypes.number,
   panelClassName: PropTypes.string,
   placeholder: PropTypes.string,
+  ruleBoardIds: PropTypes.string,
 };
 
 export default BoardFilterPicker;

@@ -13,6 +13,9 @@ let customFieldsRequestId = 0;
 // reopen never races with or clobbers the board-filtered list the "add custom
 // fields" picker modal loads into the shared `customFields` slice above.
 let recipientCustomFieldsRequestId = 0;
+// Same out-of-order guard for the picker's two get_fields lists, which also follow its board filter.
+let subqueryFieldsRequestId = 0;
+let taskFieldsRequestId = 0;
 
 const useBusinessRuleReducer = create((set, get) => ({
     isLoadingGet: false,
@@ -56,11 +59,14 @@ const useBusinessRuleReducer = create((set, get) => ({
     isLoadingSubqueryFields: false,
 
     getSubqueryFields: async ({ params } = {}) => {
+        const requestId = ++subqueryFieldsRequestId;
         try {
             set({ isLoadingSubqueryFields: true });
             const { data } = await businessRuleService.getFields({ params });
+            if (requestId !== subqueryFieldsRequestId) return;
             set({ subqueryFields: data?.data ?? [], isLoadingSubqueryFields: false });
         } catch {
+            if (requestId !== subqueryFieldsRequestId) return;
             set({ subqueryFields: [], isLoadingSubqueryFields: false });
         }
     },
@@ -69,10 +75,13 @@ const useBusinessRuleReducer = create((set, get) => ({
     taskFields: [],
 
     getTaskFields: async ({ params } = {}) => {
+        const requestId = ++taskFieldsRequestId;
         try {
             const { data } = await businessRuleService.getFields({ params });
+            if (requestId !== taskFieldsRequestId) return;
             set({ taskFields: data?.data ?? [] });
         } catch {
+            if (requestId !== taskFieldsRequestId) return;
             set({ taskFields: [] });
         }
     },
