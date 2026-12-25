@@ -3107,6 +3107,11 @@ body .modal.card-property-match-modal.show {
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.72);
 }
 
+// Custom field with no color_code: an empty ring.
+.br-property-pill-dot--empty {
+  box-shadow: inset 0 0 0 1px #c9ced6;
+}
+
 .br-property-inline-checkbox {
   align-self: center;
   white-space: nowrap;

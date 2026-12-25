@@ -3271,6 +3271,7 @@ export default function KanbanBoardPage() {
           isAddMode={isAddMode}
           variant={selectedCard?.cardVariant ?? resolveCardFormVariant(selectedCard?.workflow_role_id, userRoleId)}
           boardId={selectedBoardId}
+          initialTab={selectedCard?.openTab}
           onBoardRefresh={isOperatorBoard ? undefined : async () => { await refetchBoard(); refetchAfterRules(); }}
           patchCardColor={patchCardColor}
           patchCardTitle={patchCardTitle}

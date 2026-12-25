@@ -16,6 +16,7 @@ import saipemLogo from "@/assets/images/saipem.png";
 import lamprellLogo from "@/assets/images/lamprell.png";
 import gulfmarineLogo from "@/assets/images/gulfmarine.png";
 import { useNavigate } from "react-router-dom";
+import CardLinksBadge from "./cardLinks/CardLinksBadge";
 import {
   FiFileText,
   FiDownload,
@@ -1160,6 +1161,8 @@ function ApiKanbanCardFull({
       <ApiCardCountIconsRow card={card} cardsById={cardsById} setSelectedCard={setSelectedCard} transportOnly={transportOnlyIcons} />
 
       <ApiCardChildLinks card={card} cardsById={cardsById} setSelectedCard={setSelectedCard} />
+
+      <CardLinksBadge card={card} cardsById={cardsById} setSelectedCard={setSelectedCard} />
 
       <ApiCardTaskFlow card={card} cardsById={cardsById} setSelectedCard={setSelectedCard} />
 
