@@ -164,6 +164,7 @@ const SearchableSelect = ({
 
   const handleSelect = useCallback(
     (optionValue) => {
+      if (options.some((opt) => opt.disabled && String(getOptionValue(opt)) === String(optionValue))) return;
       if (isMulti) {
         const strVal = String(optionValue);
         const current = Array.isArray(value) ? value.map(String) : [];
@@ -178,7 +179,7 @@ const SearchableSelect = ({
       setSearchQuery("");
       setActiveIndex(0);
     },
-    [onChange, isMulti, value]
+    [onChange, isMulti, value, options, getOptionValue]
   );
 
   // "Select all" acts on the currently visible (search-filtered) options only
@@ -314,7 +315,8 @@ const SearchableSelect = ({
           <div
             key={`${String(optVal)}-${index}`}
             ref={isHighlighted ? activeOptionRef : null}
-            className={`cf-multi-select-option ${isSelected ? "selected" : ""} ${isHighlighted ? "is-highlighted" : ""}`}
+            className={`cf-multi-select-option ${isSelected ? "selected" : ""} ${isHighlighted ? "is-highlighted" : ""} ${option.disabled ? "opacity-50" : ""}`}
+            aria-disabled={option.disabled || undefined}
             onMouseDown={(e) => {
               e.preventDefault();
               handleSelect(optVal);
