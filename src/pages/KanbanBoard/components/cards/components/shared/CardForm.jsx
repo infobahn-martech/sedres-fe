@@ -3218,7 +3218,7 @@ function CardForm({
           if (moveCardToColumn) moveCardToColumn(card.id, targetColumnId);
         };
 
-        return daService.advanceStage({ call_id: callId, column_id: targetColumnId })
+        return daService.advanceStage({ cards: [{ call_id: Number(callId), card_id: Number(card.id) }], column_id: targetColumnId })
           .then(({ data: advanceData }) => {
             if (!advanceData?.status) {
               // Confirmed backend gap on multi-workflow boards (Jubail/18): advance_stage
