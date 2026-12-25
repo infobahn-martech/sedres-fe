@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { FiX, FiArrowLeft, FiPlus,FiUploadCloud, FiChevronDown, FiChevronUp, FiTrash2, FiFilter, FiUsers, FiInfo, FiCalendar, FiDownload } from 'react-icons/fi';
+import { FiX, FiArrowLeft, FiPlus,FiUploadCloud, FiChevronDown, FiChevronUp, FiTrash2, FiFilter, FiUsers, FiInfo, FiCalendar, FiDownload, FiLock } from 'react-icons/fi';
 import { LuTriangle } from 'react-icons/lu';
 import { Modal } from 'react-bootstrap';
 import PropTypes from 'prop-types';
@@ -8017,6 +8017,16 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
               <div className="business-rule-form-column-card br-and-column">
                 <p className="business-rule-form-filter-hint">{andHeaderText}</p>
 
+                {/* Always applied by the backend: display only, never sent in `conditions`. */}
+                {(triggerConfig?.fixed_conditions ?? []).map((fixed) => (
+                  <div key={fixed.field_key} className="business-rule-form-filter-row br-fixed-condition" title={fixed.note}>
+                    <span className="business-rule-form-condition-label">
+                      {fixed.field_label} {fixed.operator_label} {fixed.value_label}
+                    </span>
+                    <FiLock size={14} role="img" aria-label={fixed.note} />
+                  </div>
+                ))}
+
                 {hasBoardDefaultCondition && boardConditionRows.length > 0 && (
                   <div className="business-rule-form-filter-row business-rule-form-filter-row--multi">
                     <span className="business-rule-form-condition-label">Board is</span>
@@ -9846,6 +9856,9 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
                             )}
                           </div>
                         </div>
+                        {rule?.icon === TRIGGER_CODE_TO_ICON.recurring_archive_cards && (
+                          <p className="business-rule-form-filter-hint">Cards in a Done section are moved to the Archive column at this time.</p>
+                        )}
                       </div>
                     )}
 
