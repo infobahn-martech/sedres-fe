@@ -1,5 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { DragDropContext } from "@hello-pangea/dnd";
+import { Tooltip } from "react-tooltip";
+import "react-tooltip/dist/react-tooltip.css";
 import { FiArrowRight, FiChevronDown, FiEyeOff, FiDownload, FiEdit3, FiFileText, FiMail, FiSend, FiUpload, FiUploadCloud } from "react-icons/fi";
 import { MdCallMerge } from "react-icons/md";
 import { KANBAN_DND_DISABLED, DA_DESK_BOARD_ID } from "@/shared/constants/kanbanConfig";
@@ -1062,6 +1065,7 @@ export default function WorkflowColumns({
               workflow.columnOrder.map((colKey) => [colKey, getLaneColumnCards(laneId, colKey) ?? []])
             );
             const laneCardCount = Object.values(laneCardsByColumn).reduce((sum, cards) => sum + cards.length, 0);
+            const laneUsersTooltipId = lane.users?.length ? `lane-users-${workflow.id}-${laneId}` : undefined;
 
             return (
               <section
@@ -1089,8 +1093,12 @@ export default function WorkflowColumns({
                         className={`kanban-swimlane__title ${hasLaneColor ? "kanban-swimlane__title--colored" : ""}`}
                         onClick={() => toggleLane(laneId)}
                         aria-expanded={!isLaneCollapsed}
+                        data-tooltip-id={laneUsersTooltipId}
+                        /* The users tooltip replaces the native one, which would overlap it. */
                         title={
-                          canViewCards
+                          laneUsersTooltipId
+                            ? undefined
+                            : canViewCards
                             ? `${lane.title} · ${laneCardCount} card${laneCardCount === 1 ? "" : "s"}`
                             : lane.title
                         }
@@ -1107,6 +1115,41 @@ export default function WorkflowColumns({
                           <FiChevronDown className="kanban-swimlane__title-icon" aria-hidden="true" />
                         </span>
                       </button>
+                      {/* On <body>: the sticky label cell's stacking context would keep it under the pinned scrollbar. */}
+                      {laneUsersTooltipId &&
+                        createPortal(
+                          <Tooltip
+                            id={laneUsersTooltipId}
+                            place="right"
+                            positionStrategy="fixed"
+                            className="kanban-swimlane__users-tooltip"
+                            opacity={1}
+                            delayShow={300}
+                            offset={10}
+                            noArrow
+                            clickable
+                          >
+                            <div className="kanban-swimlane__users-head">
+                              <span>{lane.title}</span>
+                              <span className="kanban-swimlane__users-count">{lane.users.length}</span>
+                            </div>
+                            <ul>
+                              {lane.users.map((user) => {
+                                const name = String(user.name || user.email || "").trim();
+                                const initials = name.split(/\s+/).slice(0, 2).map((part) => part.charAt(0)).join("");
+                                return (
+                                  <li key={user.user_id}>
+                                    <span className="kanban-swimlane__users-avatar" aria-hidden="true">
+                                      {initials.toUpperCase()}
+                                    </span>
+                                    <span>{name}</span>
+                                  </li>
+                                );
+                              })}
+                            </ul>
+                          </Tooltip>,
+                          document.body
+                        )}
                       {/* Expanded row: every stage listed vertically with this client's card count; click scrolls to the stage. */}
                       {!isLaneCollapsed && canViewCards && (
                         <ul className="kanban-swimlane__summary">

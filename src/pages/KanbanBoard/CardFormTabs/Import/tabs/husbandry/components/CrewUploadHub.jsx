@@ -14,6 +14,7 @@ import {
   FiUpload,
 } from "react-icons/fi";
 import CrewUploadDropzones from "./CrewUploadDropzones";
+import DatePickerField from "@/pages/KanbanBoard/CardFormTabs/shared/components/DatePickerField";
 
 const MOVEMENT_TONES = {
   "Sign On": { tone: "on", Icon: FiArrowDownLeft, verb: "joining" },
@@ -256,6 +257,8 @@ const CrewUploadHub = ({
   canUploadCrewList,
   onUploadCrewList,
   onPasteCrew,
+  importDate,
+  onImportDateChange,
   docSteps,
   docVisibleKeys,
   onSelectPassportFiles,
@@ -302,6 +305,16 @@ const CrewUploadHub = ({
             <span className="crew-hub__step-num">1</span>
             <span className="crew-hub__step-title">Crew lists</span>
             <span className="crew-hub__step-hint">Excel or CSV · multiple files supported</span>
+            {canUploadCrewList && (
+              <div className="crew-import-date">
+                <span>Import date</span>
+                <DatePickerField
+                  dateValue={importDate}
+                  onDateChange={(e) => e.target.value && onImportDateChange(e.target.value)}
+                  disabled={anyUploading}
+                />
+              </div>
+            )}
             {onPasteCrew && (
               <button
                 type="button"
@@ -362,6 +375,8 @@ CrewUploadHub.propTypes = {
   canUploadCrewList: PropTypes.bool,
   onUploadCrewList: PropTypes.func.isRequired,
   onPasteCrew: PropTypes.func,
+  importDate: PropTypes.string.isRequired,
+  onImportDateChange: PropTypes.func.isRequired,
   docSteps: PropTypes.shape({
     crewList: stepPropType,
     passport: stepPropType,
