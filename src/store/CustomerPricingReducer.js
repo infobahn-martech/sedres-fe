@@ -11,21 +11,10 @@ const useCustomerPricingReducer = create((set) => ({
     try {
       set({ isLoading: true });
       const { data } = await billingEntityService.getCustomerPriceList({ params });
-      const raw = data?.data ?? data ?? [];
-      const list = (Array.isArray(raw) ? raw : []).map((row) => ({
-        ...row,
-        _id: row._id ?? row.id,
-        customerName: row.customer_name ?? row.customerName ?? '',
-        portName: row.port_name ?? row.portName ?? row.port ?? '',
-        billingEntity: row.billing_entity ?? row.billingEntity ?? row.billing_entity_name ?? '',
-        currency: row.currency ?? '',
-        createdAt: row.created_at ?? row.createdAt,
-        updatedAt: row.updated_at ?? row.updatedAt,
-      }));
-      const total = list.length;
+      const list = Array.isArray(data?.data) ? data.data : [];
       set({
         customerPriceList: list,
-        totalCount: total,
+        totalCount: Number(data?.pagination?.total ?? list.length),
         isLoading: false,
       });
     } catch (error) {

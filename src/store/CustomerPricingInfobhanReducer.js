@@ -104,7 +104,7 @@ const useCustomerPricingInfobhanReducer = create((set) => ({
         createdAt: row.created_at ?? row.createdAt,
         updatedAt: row.updated_at ?? row.updatedAt,
       }));
-      const total = list.length;
+      const total = Number(data?.pagination?.total ?? list.length);
       set({
         customerPriceList: list,
         totalCount: total,
