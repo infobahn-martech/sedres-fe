@@ -2,7 +2,7 @@ import Gateway from '../gateway/gateway';
 
 const getCardStage = (callId) => Gateway.get(`/da/card/${callId}`);
 const getStatusTimeline = (callId) => Gateway.get(`/da/status_timeline/${callId}`);
-/** @param {{ call_id: string|number, column_id: string|number }} payload */
+/** @param {{ cards: { call_id: number, card_id: number }[], column_id: string|number }} payload */
 const advanceStage = (payload) => Gateway.post('/da/advance_stage', payload);
 /** Moves several cards to the next column: { cards: [{ call_id, card_id }] }. */
 const advanceStageCards = (payload) => Gateway.post('/da/advance_stage', payload);
