@@ -592,6 +592,10 @@ const CoordinatorTransportCardView = ({ cardData, cardColor }) => {
   const submittingRef = useRef(false);
 
   const submitTransportRequest = useCallback(async () => {
+    // The API's vehicle_id is the driver's assigned vehicle, not the vehicle type.
+    const driverVehicleId = Number(
+      inhouseDrivers.find((d) => String(d?.driver_id ?? "") === transportForm.inhouseDriverId)?.driver_vehicle_id
+    );
     if (!callId) {
       notify("Call is required to save a transport request.", "error", "top-center");
       return;
@@ -609,6 +613,10 @@ const CoordinatorTransportCardView = ({ cardData, cardColor }) => {
       }
       if (!transportForm.inhouseDriverId) {
         notify("Inhouse driver is required.", "error", "top-center");
+        return;
+      }
+      if (!driverVehicleId) {
+        notify("No vehicle found for this driver. Please select the driver again.", "error", "top-center");
         return;
       }
       if (!transportForm.invoiceBranch) {
@@ -672,7 +680,7 @@ const CoordinatorTransportCardView = ({ cardData, cardColor }) => {
         updatePayload.crew = crewPayload.map((row) => ({
           ...row,
           driver_id: Number(transportForm.inhouseDriverId),
-          vehicle_id: Number(transportForm.vehicleTypeId),
+          vehicle_id: driverVehicleId,
         }));
         updatePayload.invoice_branch = transportForm.invoiceBranch || "";
       } else {
@@ -709,7 +717,7 @@ const CoordinatorTransportCardView = ({ cardData, cardColor }) => {
     };
 
     if (transportForm.providerType === "inhouse") {
-      payload.vehicle_id = Number(transportForm.vehicleTypeId || "");
+      payload.vehicle_id = driverVehicleId;
       payload.driver_id = Number(transportForm.inhouseDriverId || "");
       payload.invoice_branch = transportForm.invoiceBranch || "";
     } else {
@@ -737,6 +745,7 @@ const CoordinatorTransportCardView = ({ cardData, cardColor }) => {
   }, [
     callId,
     transportForm,
+    inhouseDrivers,
     transportRequestId,
     createTransportRequest,
     updateTransportRequestDetail,
