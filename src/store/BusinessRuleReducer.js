@@ -33,17 +33,21 @@ const useBusinessRuleReducer = create((set, get) => ({
 
     isLoadingFields: false,
     fields: [],
+    // Trigger the loaded `fields` belong to, so a screen never reads the previous rule's list.
+    fieldsTriggerId: null,
 
     getFields: async ({ params } = {}) => {
+        const triggerId = params?.trigger_type_id ?? null;
         try {
-            set({ isLoadingFields: true });
+            set({ isLoadingFields: true, fields: [], fieldsTriggerId: null });
             const { data } = await businessRuleService.getFields({ params });
             set({
                 fields: data?.data ?? [],
+                fieldsTriggerId: triggerId,
                 isLoadingFields: false,
             });
         } catch {
-            set({ fields: [], isLoadingFields: false });
+            set({ fields: [], fieldsTriggerId: null, isLoadingFields: false });
         }
     },
 

@@ -35,6 +35,7 @@ import useFormTemplateReducer from "@/store/FormTemplateReducer";
 import useWorkSpaceReducer from "@/store/WorkSpaceReducer";
 import { useDaLocalReachedDates } from "@/store/daStore";
 import useCardModalStore from "@/store/cardModalStore";
+import useCardLinksReducer from "@/store/CardLinksReducer";
 import usePermissions from "@/shared/hooks/usePermissions";
 import {
   PERMISSION_MODULES,
@@ -43,7 +44,7 @@ import {
 } from "@/shared/constants/permissions";
 
 // Import Tab Components
-import { General, Operation, Husbandry, DocumentLibrary, Invoice, SalesOrder, Reports, KPI, Comments, Subtasks, Notes, ActivityLog } from "@/pages/KanbanBoard/CardFormTabs/Import";
+import { General, Operation, Husbandry, DocumentLibrary, Invoice, SalesOrder, Reports, KPI, Comments, Subtasks, Notes, ActivityLog, Links } from "@/pages/KanbanBoard/CardFormTabs/Import";
 import { Approval } from "@/pages/KanbanBoard/CardFormTabs/Export";
 import { DEFAULT_PRE_ARRIVAL_DOCUMENT_HANDLING } from "@/pages/KanbanBoard/CardFormTabs/Import/tabs/operation/preArrivalDocumentHandling";
 import { isExportCall } from "@/pages/KanbanBoard/CardFormTabs/shared/utils/callTypes";
@@ -86,6 +87,8 @@ const ALL_TOP_TABS = [
 const ALL_ENABLED_TABS = ["Appointment Details", "Operation", "Husbandry", "Sales Order", "Comments", "Subtasks", "Notes", "Reports", "Document Library", "Activity Log"];
 
 const EXPORT_ONLY_TABS = ["Export Approval"];
+
+const LINKS_TAB = "Links";
 
 const withExportTabs = (tabs) => {
   const next = [...tabs];
@@ -1776,6 +1779,8 @@ const renderTabContent = (
     onDaStatusRefresh,
   };
 
+  if (activeTab === LINKS_TAB) return <Links card={card} />;
+
   if (isDAModule) {
     // DA mode - General, Operation, Husbandry, Sales Order, Reports, KPI, Invoice
     switch (activeTab) {
@@ -2531,9 +2536,15 @@ function CardForm({
     () => new Map((templateTopTabs ?? []).map((tab) => [tab.id, tab])),
     [templateTopTabs]
   );
+  const linksCardId = card?.id ?? card?.card_id;
+  const linkedCount = useCardLinksReducer((s) => s.linksByCardId[String(linksCardId)]?.link_count);
+  const linksTabCount = linkedCount ?? card?.linkCount ?? 0;
   const topTabLabels = useMemo(
-    () => Object.fromEntries((templateTopTabs ?? []).map((tab) => [tab.id, tab.label])),
-    [templateTopTabs]
+    () => ({
+      ...Object.fromEntries((templateTopTabs ?? []).map((tab) => [tab.id, tab.label])),
+      [LINKS_TAB]: `Links (${linksTabCount})`,
+    }),
+    [templateTopTabs, linksTabCount]
   );
 
   const buildTabList = useCallback(
@@ -2545,9 +2556,10 @@ function CardForm({
         : base;
       const withHusbandryCall = isHusbandryCall ? withExport.filter((tab) => tab !== "Operation") : withExport;
       const withLockOperation = lockOperation ? withHusbandryCall.filter((tab) => tab !== "Operation") : withHusbandryCall;
-      return filterTabsByCardPermission(withLockOperation);
+      // Links belongs to the card popup for every tab set (built-in, DA, simplified, template).
+      return [...filterTabsByCardPermission(withLockOperation), ...(isAddMode ? [] : [LINKS_TAB])];
     },
-    [showExportTabs, isDAModule, isSimplifiedMode, isHusbandryCall, filterTabsByCardPermission]
+    [showExportTabs, isDAModule, isSimplifiedMode, isHusbandryCall, filterTabsByCardPermission, isAddMode]
   );
 
   const TOP_TABS = useMemo(() => {
@@ -2591,9 +2603,8 @@ function CardForm({
     setActiveTopTab(initialTab && TOP_TABS.includes(initialTab) ? initialTab : TOP_TABS[0]);
   }, [templateTopTabs, TOP_TABS, snapshotCallId, initialTab]);
 
-  // Force-select Export Approval once its tab actually becomes available
-  // (showExportTabs resolves async after callDetailSnapshot loads) — lets
-  // callers like the CEO email deep link open straight into that tab.
+  // Force-select the requested tab: Links is always there ("See all" on the card badge), Export
+  // Approval only once showExportTabs resolves (CEO email deep link).
   //
   // The key tracks which (card id, initialTab) pair has already been applied
   // so that navigating to a different call (e.g. CEO opens a second deep-link
@@ -2602,8 +2613,9 @@ function CardForm({
   const initialTabKey = `${card?.id ?? card?.card_id ?? ""}:${initialTab ?? ""}`;
   useEffect(() => {
     if (initialTabAppliedRef.current === initialTabKey) return;
-    if (initialTab !== "Export Approval" || !showExportTabs) return;
-    setActiveTopTab("Export Approval");
+    if (!initialTab) initialTabAppliedRef.current = null;
+    if (initialTab !== LINKS_TAB && !(initialTab === "Export Approval" && showExportTabs)) return;
+    setActiveTopTab(initialTab);
     initialTabAppliedRef.current = initialTabKey;
   }, [initialTab, initialTabKey, showExportTabs]);
 

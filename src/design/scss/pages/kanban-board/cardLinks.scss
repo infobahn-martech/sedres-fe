@@ -1,0 +1,274 @@
+// Card links: badge + hover list on the card face, and the Links tab of the card popup.
+
+.card-links-badge-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.card-links-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border: 1px solid #d0d5dd;
+  border-radius: 999px;
+  background: #f2f4f7;
+  color: #344054;
+  font-size: 12px;
+  line-height: 18px;
+  cursor: pointer;
+
+  &--open {
+    background: #344054;
+    border-color: #344054;
+    color: #fff;
+  }
+}
+
+// Drawn on document.body so the card and column cannot clip it; the badge sets its position.
+.card-links-popover {
+  position: fixed;
+  z-index: 1040;
+  width: 280px;
+  max-height: 320px;
+  overflow-y: auto;
+  padding: 8px;
+  border: 1px solid #d0d5dd;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 8px 24px rgba(16, 24, 40, 0.18);
+  color: #101828;
+  text-align: left;
+}
+
+.card-links-popover-title {
+  margin-bottom: 4px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.card-links-popover-empty,
+.card-links-empty {
+  padding: 4px 0;
+  color: #667085;
+  font-size: 12px;
+}
+
+.card-links-popover-footer {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid #eaecf0;
+  color: #667085;
+  font-size: 11px;
+}
+
+.card-links-see-all {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #2a00ff;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.card-link-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 6px 4px;
+  border-radius: 6px;
+
+  &--compact {
+    cursor: pointer;
+
+    &:hover {
+      background: #f2f4f7;
+    }
+  }
+
+  &--archived {
+    opacity: 0.55;
+  }
+
+  &--locked {
+    cursor: not-allowed;
+  }
+}
+
+.card-link-row-arrow {
+  flex-shrink: 0;
+  width: 14px;
+  color: #667085;
+  font-size: 14px;
+  line-height: 18px;
+}
+
+.card-link-row-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.card-link-row-title {
+  font-size: 13px;
+  font-weight: 500;
+  word-break: break-word;
+}
+
+.card-link-row-id {
+  color: #667085;
+  font-weight: 400;
+}
+
+.card-link-row-meta,
+.card-link-row-note {
+  color: #667085;
+  font-size: 11px;
+}
+
+.card-link-column-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 4px;
+  border-radius: 50%;
+}
+
+.card-link-tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: #eef4ff;
+  color: #3538cd;
+  font-size: 10px;
+  font-weight: 600;
+
+  &--archived {
+    background: #f2f4f7;
+    color: #667085;
+  }
+}
+
+.card-link-open-btn {
+  flex-shrink: 0;
+  padding: 5px 14px;
+  border: 1px solid #d0d5dd;
+  border-radius: 6px;
+  background: #fff;
+  font-size: 12px;
+  font-weight: 600;
+
+  &:disabled {
+    background: #f2f4f7;
+    color: #98a2b3;
+    cursor: not-allowed;
+  }
+}
+
+// Links tab: one panel per group, rows drawn like the Subtasks tab's cards.
+.card-links-tab {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 18px 22px;
+
+  .card-links-group {
+    margin-bottom: 14px;
+    padding: 14px 16px;
+    background: var(--surface-primary);
+    border: 1px solid var(--border-primary);
+    border-radius: 16px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03), 0 10px 28px rgba(15, 23, 42, 0.06);
+  }
+
+  .card-links-group-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text-primary);
+  }
+
+  .card-links-group-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 8px;
+    background: #eef4ff;
+    color: #00368c;
+  }
+
+  .card-links-group-count {
+    min-width: 22px;
+    padding: 0 7px;
+    border-radius: 999px;
+    background: #f2f4f7;
+    color: #475467;
+    font-size: 11px;
+    line-height: 20px;
+    text-align: center;
+  }
+
+  .card-links-empty {
+    margin-top: 10px;
+    padding: 10px 12px;
+    border: 1px dashed var(--border-primary);
+    border-radius: 10px;
+    text-align: center;
+  }
+
+  .card-link-row {
+    align-items: center;
+    gap: 12px;
+    margin-top: 10px;
+    padding: 12px 14px;
+    background: var(--surface-primary);
+    border: 1px solid var(--border-primary);
+    border-radius: 14px;
+    transition: border-color 0.2s, box-shadow 0.2s;
+
+    &:hover {
+      border-color: #b2ccff;
+      box-shadow: 0 6px 16px rgba(15, 23, 42, 0.07);
+    }
+  }
+
+  // The group header already shows the arrow.
+  .card-link-row-arrow {
+    display: none;
+  }
+
+  .card-link-row-title {
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+
+  .card-link-row-meta {
+    margin-top: 3px;
+    font-size: 12px;
+  }
+}
+
+.card-link-open-btn {
+  &:not(:disabled) {
+    border-color: #00368c;
+    color: #00368c;
+
+    &:hover {
+      background: #00368c;
+      color: #fff;
+    }
+  }
+}
+
+// Flash of a linked card jumped to on the board.
+.card-link-flash {
+  outline: 3px solid #facc15;
+  outline-offset: 2px;
+  transition: outline-color 0.3s;
+}

@@ -45,7 +45,7 @@ import '../../../design/scss/subtasks.scss';
 import '../../../design/scss/business-rule-columns.scss';
 import '../../../design/scss/business-rule-when-deadline.scss';
 import SedresColorPicker from '../../../components/SedresColorPicker/SedresColorPicker';
-import { PRIMARY_PRESET_COLORS, SECONDARY_PRESET_COLORS, normalizeHexColor } from '../../../components/SedresColorPicker/sedresColorPickerConstants';
+import { normalizeHexColor } from '../../../components/SedresColorPicker/sedresColorPickerConstants';
 import DeleteConfirmationModal from '../../../components/DeleteConfirmationModal';
 import { notify } from '../../../components/Toaster';
 import toastSuccessIcon from '../../../assets/images/toast-success.svg';
@@ -406,8 +406,6 @@ const buildDefaultNotificationBody = ({ heading, actorField = 'Updated By' }) =>
     .insert('Card details', { bold: true }).insert('\n'),
 );
 
-const PROPERTY_DOT_COLORS = [...PRIMARY_PRESET_COLORS, ...SECONDARY_PRESET_COLORS];
-
 const getFieldLabel = (field) =>
   field.field_label ?? field.unit_label ?? field.field_name ?? field.custom_field_name ?? field.unit_name ?? '';
 
@@ -415,6 +413,8 @@ const getFieldLabel = (field) =>
 const getFieldHint = (field) => (field.hint ? field.hint : isTaskField(field)
   ? `Task card field: ${(field.tasks ?? []).map((t) => t.task_name).join(', ')}`
   : undefined);
+
+const NO_WHEN_FIELD_CATEGORIES = [];
 
 const isWhenValueField = (f) => f.fieldType === 'regular' && WHEN_VALUE_FIELD_KEYS.includes(f.fieldKey);
 
@@ -433,8 +433,6 @@ const WHEN_SO_OPERATOR_LABELS = { contains: 'is added', not_contains: 'is remove
 // A library field is listed once, so a saved id can be another template's id of the same field.
 const isSameCustomField = (field, id) =>
   [field.custom_field_id, ...(field.templates ?? []).map((t) => t.custom_field_id)].some((x) => String(x) === String(id));
-
-const getPropertyDotColor = (idx) => PROPERTY_DOT_COLORS[idx % PROPERTY_DOT_COLORS.length];
 
 // Deadline-based triggers (get_trigger_config when_type "deadline"): the user picks one date
 // field from get_fields?list=when, then an operator/value from get_field_details — same data
@@ -614,7 +612,8 @@ function OwnerInfoTooltip({ user }) {
   );
 }
 
-function PropertyPill({ pillKey, label, title, selected, dotColor, disabled, onClick }) {
+// showDot: a custom field always draws its dot; with no color_code it is an empty ring, never an invented color.
+function PropertyPill({ pillKey, label, title, selected, dotColor, showDot = false, disabled, onClick }) {
   return (
     <button
       type="button"
@@ -624,7 +623,9 @@ function PropertyPill({ pillKey, label, title, selected, dotColor, disabled, onC
       disabled={disabled}
       title={title}
     >
-      {dotColor && <span className="br-property-pill-dot" style={{ backgroundColor: dotColor }} aria-hidden />}
+      {(showDot || dotColor) && (
+        <span className={`br-property-pill-dot${dotColor ? '' : ' br-property-pill-dot--empty'}`} style={dotColor ? { backgroundColor: dotColor } : undefined} aria-hidden />
+      )}
       {label}
     </button>
   );
@@ -950,7 +951,7 @@ function CardPropertyMatchModal({ show, onClose, onSelect, existingFieldLabels, 
                             label={getFieldLabel(field)}
                             title={getFieldHint(field)}
                             selected={selectedCustomFields.some((item) => item.key === key)}
-                            dotColor={field.color_code || getPropertyDotColor(idx)}
+                            showDot dotColor={field.color_code}
                             disabled={isFieldUsed(field)}
                             onClick={() => handleToggleCustomField(field, key)}
                           />
@@ -1841,7 +1842,7 @@ function RefineUpdateCriteriaModal({ show, onClose, onSelect, existingFieldLabel
                           label={getFieldLabel(field)}
                           title={getFieldHint(field)}
                           selected={selectedCustomFields.some((item) => item.key === key)}
-                          dotColor={field.color_code || getPropertyDotColor(idx)}
+                          showDot dotColor={field.color_code}
                           disabled={isFieldUsed(field)}
                           onClick={() => handlePickCustom(field, idx)}
                         />
@@ -2151,7 +2152,7 @@ function CustomFieldPickerModal({ show, onClose, onApply, triggerTypeId }) {
                           label={getFieldLabel(field)}
                           title={getFieldHint(field)}
                           selected={selectedFieldKeys.includes(key)}
-                          dotColor={field.color_code || getPropertyDotColor(idx)}
+                          showDot dotColor={field.color_code}
                           onClick={() => handleToggleField(key)}
                         />
                       );
@@ -2489,7 +2490,7 @@ function CardFieldPickerModal({ show, onClose, onApply, triggerTypeId, actionTyp
                           label={getFieldLabel(field)}
                           title={getFieldHint(field)}
                           selected={selectedKeys.includes(key)}
-                          dotColor={field.color_code || getPropertyDotColor(idx)}
+                          showDot dotColor={field.color_code}
                           onClick={() => handleToggleKey(key)}
                         />
                       );
@@ -5131,7 +5132,7 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
     getCreateSubtaskSettingsPreview,
     getBusinessRuleById, businessRuleDetails, isLoadingBusinessRuleDetails, resetBusinessRuleDetails,
     regularFields, getRegularFields,
-    fields: whenFieldCategories, getFields,
+    fields: loadedWhenFieldCategories, fieldsTriggerId, isLoadingFields, getFields,
     getExecutionLogs, executionLogs, isLoadingExecutionLogs, resetExecutionLogs,
     exportExecutionLogsFile, isLoadingExportExecutionLogs,
     getBusinessRuleHistory, businessRuleHistory, isLoadingBusinessRuleHistory, resetBusinessRuleHistory,
@@ -5174,6 +5175,8 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
     isEditMode, businessRuleDetailsReady, ruleProp,
     businessRuleDetails?.trigger_type_id, businessRuleDetails?.trigger_name, businessRuleDetails?.trigger_code,
   ]);
+  // The store keeps one WHEN list for every rule, so use it only once it is this rule's own.
+  const whenFieldCategories = String(fieldsTriggerId) === String(rule?.id) ? loadedWhenFieldCategories : NO_WHEN_FIELD_CATEGORIES;
   const isEditDataLoading = isEditMode && (isLoadingBusinessRuleDetails || !businessRuleDetailsReady);
   const [activeTab, setActiveTab] = useState('details');
 
@@ -7833,12 +7836,15 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
                   )}
                 </div>
               ) : isWhenDeadlineTrigger ? (
-                whenDeadlineField && (
+                !whenDeadlineField ? (
+                  isLoadingFields && <div className="br-property-picker-empty">Loading...</div>
+                ) : (
                   <div className="business-rule-form-column-card business-rule-form-when-fields br-when-deadline-card">
                     {savedWhenDeadline && !isWhenDeadlineEditing && whenDeadline.value !== '' ? (
                       <div className="br-when-deadline-summary">
                         <span className="br-when-deadline-summary-text">
                           <strong>{whenDeadlineSelectedCallTime?.option_label ?? whenDeadlineField.label}</strong>
+                          {whenDeadlineSelectedCallTime && ' (call time)'}
                           {` ${whenDeadlineOperator?.operator_label ?? ''} ${whenDeadlineValueText} ${whenDeadlineUnitText}`}
                         </span>
                         <button
@@ -8142,7 +8148,7 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
                         >
                           {cond.fieldLabel || 'Select property'}
                         </button>
-                        {!isChecklistField(details) && operatorControl}
+                        {operatorControl}
                       </div>
                       {detailsLoading && <span className="business-rule-form-condition-loading">Loading...</span>}
 
@@ -8256,7 +8262,6 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
                           )}
                         </div>
                       ))}
-                      {isChecklistField(details) && <div>{operatorControl}</div>}
                     </div>
                   );
                 })}

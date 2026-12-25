@@ -2,14 +2,9 @@ import { useEffect, useState } from 'react';
 import PropTypes from 'prop-types';
 import { Modal } from 'react-bootstrap';
 import { FiChevronDown, FiChevronUp, FiX } from 'react-icons/fi';
-import { PRIMARY_PRESET_COLORS, SECONDARY_PRESET_COLORS } from '../../../components/SedresColorPicker/sedresColorPickerConstants';
 import { getGenericFieldKey, isCustomGenericField } from './genericThenAction';
 
 const EMPTY_LIST = [];
-
-// Custom field pills carry a coloured dot cycled from the colour picker's presets, like the Card
-// property match modal's custom fields.
-const DOT_COLORS = [...PRIMARY_PRESET_COLORS, ...SECONDARY_PRESET_COLORS];
 
 // The common "Add new action" picker of the THEN column: the fields the backend offers for
 // the action (regular + custom) as pills, several can be ticked and added at once.
@@ -50,7 +45,7 @@ function ThenFieldPickerModal({ show, fields, addedKeys = EMPTY_LIST, changingKe
 
   const renderPills = (list, withDots = false) => (
     <div className="br-property-pill-grid">
-      {list.map((field, index) => {
+      {list.map((field) => {
         const key = getGenericFieldKey(field);
         const isAdded = key !== changingKey && addedKeys.includes(key);
         return (
@@ -62,9 +57,11 @@ function ThenFieldPickerModal({ show, fields, addedKeys = EMPTY_LIST, changingKe
             onClick={() => toggle(key)}
           >
             {withDots && (
-              <svg className="br-property-pill-dot" viewBox="0 0 24 24" aria-hidden>
-                <circle cx="12" cy="12" r="12" fill={DOT_COLORS[index % DOT_COLORS.length]} />
-              </svg>
+              <span
+                className={`br-property-pill-dot${field.color_code ? '' : ' br-property-pill-dot--empty'}`}
+                style={field.color_code ? { backgroundColor: field.color_code } : undefined}
+                aria-hidden
+              />
             )}
             {field.field_label}
           </button>
