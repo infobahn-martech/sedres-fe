@@ -29,7 +29,9 @@ function Links({ card }) {
         return (
           <section key={group.key} className="card-links-group">
             <h4 className="card-links-group-title">
-              <span className="card-links-group-icon" aria-hidden>{group.arrow}</span>
+              <span className={`card-link-arrow card-link-arrow--${group.key}`} aria-hidden>
+                <group.arrow size={13} />
+              </span>
               {group.title}
               <span className="card-links-group-count">{list.length}</span>
             </h4>

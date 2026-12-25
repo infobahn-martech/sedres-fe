@@ -2,13 +2,14 @@ import PropTypes from 'prop-types';
 import { NO_ACCESS_TOOLTIP, canOpenLink, getLinkNote, isSplitLink } from './cardLinkUtils';
 import '@/design/scss/pages/kanban-board/cardLinks.scss';
 
-// One linked card. compact = the badge popover row (whole row opens it); otherwise the Links tab row with an Open button.
-function CardLinkRow({ link, arrow, compact = false, onOpen }) {
+// One linked card: a Links tab row with an Open button.
+function CardLinkRow({ link, arrow, onOpen }) {
+  const Arrow = arrow;
   const canOpen = canOpenLink(link);
   const isArchived = Number(link.is_archived) === 1;
   let blockedReason;
   if (!canOpen) blockedReason = Number(link.can_open) === 1 ? 'Archived card' : NO_ACCESS_TOOLTIP;
-  const note = compact ? '' : getLinkNote(link);
+  const note = getLinkNote(link);
 
   const open = (e) => {
     e.stopPropagation();
@@ -17,11 +18,10 @@ function CardLinkRow({ link, arrow, compact = false, onOpen }) {
 
   return (
     <div
-      className={`card-link-row${compact ? ' card-link-row--compact' : ''}${isArchived ? ' card-link-row--archived' : ''}${canOpen ? '' : ' card-link-row--locked'}`}
-      onClick={compact ? open : undefined}
+      className={`card-link-row${isArchived ? ' card-link-row--archived' : ''}${canOpen ? '' : ' card-link-row--locked'}`}
       title={blockedReason}
     >
-      <span className="card-link-row-arrow" aria-hidden>{arrow}</span>
+      <span className="card-link-row-arrow" aria-hidden><Arrow size={13} /></span>
       <div className="card-link-row-main">
         <div className="card-link-row-title">
           <span className="card-link-row-id">#{link.card_id}</span> {link.title}
@@ -42,19 +42,16 @@ function CardLinkRow({ link, arrow, compact = false, onOpen }) {
         </div>
         {note && <div className="card-link-row-note">{note}</div>}
       </div>
-      {!compact && (
-        <button type="button" className="card-link-open-btn" disabled={!canOpen} title={blockedReason} onClick={open}>
-          Open &rsaquo;
-        </button>
-      )}
+      <button type="button" className="card-link-open-btn" disabled={!canOpen} title={blockedReason} onClick={open}>
+        Open &rsaquo;
+      </button>
     </div>
   );
 }
 
 CardLinkRow.propTypes = {
   link: PropTypes.object.isRequired,
-  arrow: PropTypes.string.isRequired,
-  compact: PropTypes.bool,
+  arrow: PropTypes.elementType.isRequired,
   onOpen: PropTypes.func.isRequired,
 };
 

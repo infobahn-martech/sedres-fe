@@ -1,74 +1,9 @@
-// Card links: badge + hover list on the card face, and the Links tab of the card popup.
+// Card links: the Links tab of the card popup.
 
-.card-links-badge-wrap {
-  position: relative;
-  display: inline-flex;
-}
-
-.card-links-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 2px 8px;
-  border: 1px solid #d0d5dd;
-  border-radius: 999px;
-  background: #f2f4f7;
-  color: #344054;
-  font-size: 12px;
-  line-height: 18px;
-  cursor: pointer;
-
-  &--open {
-    background: #344054;
-    border-color: #344054;
-    color: #fff;
-  }
-}
-
-// Drawn on document.body so the card and column cannot clip it; the badge sets its position.
-.card-links-popover {
-  position: fixed;
-  z-index: 1040;
-  width: 280px;
-  max-height: 320px;
-  overflow-y: auto;
-  padding: 8px;
-  border: 1px solid #d0d5dd;
-  border-radius: 8px;
-  background: #fff;
-  box-shadow: 0 8px 24px rgba(16, 24, 40, 0.18);
-  color: #101828;
-  text-align: left;
-}
-
-.card-links-popover-title {
-  margin-bottom: 4px;
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.card-links-popover-empty,
 .card-links-empty {
   padding: 4px 0;
   color: #667085;
   font-size: 12px;
-}
-
-.card-links-popover-footer {
-  margin-top: 6px;
-  padding-top: 6px;
-  border-top: 1px solid #eaecf0;
-  color: #667085;
-  font-size: 11px;
-}
-
-.card-links-see-all {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: #2a00ff;
-  font-size: 11px;
-  cursor: pointer;
 }
 
 .card-link-row {
@@ -77,14 +12,6 @@
   gap: 8px;
   padding: 6px 4px;
   border-radius: 6px;
-
-  &--compact {
-    cursor: pointer;
-
-    &:hover {
-      background: #f2f4f7;
-    }
-  }
 
   &--archived {
     opacity: 0.55;
@@ -137,15 +64,14 @@
   display: inline-block;
   margin-left: 6px;
   padding: 0 6px;
-  border-radius: 4px;
-  background: #eef4ff;
-  color: #3538cd;
+  border-radius: 9px;
+  background: #00a884;
+  color: #fff;
   font-size: 10px;
-  font-weight: 600;
+  font-weight: 700;
 
   &--archived {
-    background: #f2f4f7;
-    color: #667085;
+    background: #98a2b3;
   }
 }
 
@@ -191,15 +117,30 @@
     color: var(--text-primary);
   }
 
-  .card-links-group-icon {
+  .card-link-arrow {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 26px;
-    height: 26px;
-    border-radius: 8px;
-    background: #eef4ff;
-    color: #00368c;
+    width: 22px;
+    height: 22px;
+    border-radius: 5px;
+    color: #fff;
+
+    &--parent {
+      background: #6c5ce7;
+    }
+
+    &--children {
+      background: #0984e3;
+    }
+
+    &--relatives {
+      background: #00a884;
+    }
+
+    &--same_call {
+      background: #7f8c8d;
+    }
   }
 
   .card-links-group-count {

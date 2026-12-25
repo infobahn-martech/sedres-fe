@@ -1,9 +1,12 @@
-// Groups of get_card_links, in the order they are drawn (badge list and Links tab).
+import { FiArrowRight, FiArrowUp, FiLayers } from 'react-icons/fi';
+import { TbArrowsLeftRight } from 'react-icons/tb';
+
+// Groups of get_card_links, in the order the Links tab draws them.
 export const CARD_LINK_GROUPS = [
-  { key: 'parent', arrow: '\u2191', title: 'Parent', empty: 'No parent card.' },
-  { key: 'children', arrow: '\u2193', title: 'Children', empty: 'No child cards.' },
-  { key: 'relatives', arrow: '\u2192', title: 'Relatives', empty: 'No related cards.' },
-  { key: 'same_call', arrow: '\u2261', title: 'Same call on other boards', empty: 'No other cards on this call.' },
+  { key: 'parent', arrow: FiArrowUp, title: 'Parent', empty: 'No parent card.' },
+  { key: 'children', arrow: FiArrowRight, title: 'Children', empty: 'No child cards.' },
+  { key: 'relatives', arrow: TbArrowsLeftRight, title: 'Relatives', empty: 'No related cards.' },
+  { key: 'same_call', arrow: FiLayers, title: 'Same call on other boards', empty: 'No other cards on this call.' },
 ];
 
 export const NO_ACCESS_TOOLTIP = 'No access to this board';

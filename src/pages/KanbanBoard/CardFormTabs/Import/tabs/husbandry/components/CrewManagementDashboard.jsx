@@ -1,5 +1,6 @@
 import { useContext, useEffect, useState, useCallback, useMemo, useRef } from "react";
 import PropTypes from "prop-types";
+import dayjs from "dayjs";
 import { FiSearch, FiEdit2, FiCheck, FiX, FiTrash2, FiChevronLeft, FiChevronRight, FiNavigation, FiUsers, FiUpload } from "react-icons/fi";
 import CardFormEmptyState from "../../../../shared/components/CardFormEmptyState";
 import { CREW_MANAGEMENT_SUBTABS } from "./Husbandry.constants";
@@ -8,6 +9,7 @@ import { getApiMessage } from "./apiMessage";
 import CrewServiceSelectPage from "./CrewServiceSelectPage";
 import CrewUploadHub from "./CrewUploadHub";
 import CrewPasteModal from "./CrewPasteModal";
+import DatePickerField from "@/pages/KanbanBoard/CardFormTabs/shared/components/DatePickerField";
 import LaunchHireInlineForm from "./LaunchHireInlineForm";
 import useCrewReducer from "@/store/CrewReducer";
 import useCommonReducer from "@/store/CommonReducer";
@@ -262,6 +264,11 @@ const CrewManagementDashboard = ({ card, formValues, handleChange, cardColor, on
   const [selectedCrewIds, setSelectedCrewIds] = useState([]);
   const [showCrewSelectView, setShowCrewSelectView] = useState(false);
   const [showPasteModal, setShowPasteModal] = useState(false);
+  // Sent as import_date with both file uploads and pasted crew.
+  const [importDate, setImportDate] = useState(() => dayjs().format("YYYY-MM-DD"));
+  // Crew Summary import-date filter; "" = all dates.
+  const [summaryDate, setSummaryDate] = useState("");
+  const [datedCrewList, setDatedCrewList] = useState([]);
 
   // { [tabName]: [crewIds] } — seeded from formValues so a saved selection
   // survives this component remounting (e.g. after navigating away and back).
@@ -442,7 +449,25 @@ const CrewManagementDashboard = ({ card, formValues, handleChange, cardColor, on
   // A new search term, movement-type filter or page size always starts back at page 1.
   useEffect(() => {
     setSummaryPage(1);
-  }, [debouncedSummarySearch, summaryMovementTypeFilter, summaryPageSize]);
+  }, [debouncedSummarySearch, summaryMovementTypeFilter, summaryPageSize, summaryDate]);
+
+  // Full list for the chosen date, so the tab counts match the filtered table.
+  useEffect(() => {
+    let cancelled = false;
+    setDatedCrewList([]);
+    if (!summaryDate) return undefined;
+    (async () => {
+      const { resolvedCallId } = await resolveCallAndVesselIds();
+      if (cancelled || !resolvedCallId) return;
+      const list = await fetchCallCrewList({
+        payload: { call_id: resolvedCallId, page: 1, limit: 1000, import_date: summaryDate },
+      });
+      if (!cancelled && Array.isArray(list)) setDatedCrewList(list);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [resolveCallAndVesselIds, fetchCallCrewList, summaryDate, summaryRefreshTick]);
 
   const totalSummaryPages = Math.max(1, Math.ceil(summaryTotal / summaryPageSize));
   const effectiveSummaryPage = Math.min(Math.max(summaryPage, 1), totalSummaryPages);
@@ -465,6 +490,7 @@ const CrewManagementDashboard = ({ card, formValues, handleChange, cardColor, on
           limit: summaryPageSize,
           search: debouncedSummarySearch || undefined,
           movement_type: summaryMovementTypeFilter || undefined,
+          import_date: summaryDate || undefined,
         },
         cb: (rows, pagination) => {
           if (cancelled) return;
@@ -485,6 +511,7 @@ const CrewManagementDashboard = ({ card, formValues, handleChange, cardColor, on
     summaryPageSize,
     debouncedSummarySearch,
     summaryMovementTypeFilter,
+    summaryDate,
     summaryRefreshTick,
   ]);
 
@@ -522,6 +549,7 @@ const CrewManagementDashboard = ({ card, formValues, handleChange, cardColor, on
     formData.append("call_id", String(resolvedCallId));
     formData.append("vessel_id", String(resolvedVesselId));
     formData.append("movement_type", targetType);
+    formData.append("import_date", importDate);
     files.forEach((file) => formData.append("files[]", file));
 
     let successCount = 0;
@@ -602,7 +630,7 @@ const CrewManagementDashboard = ({ card, formValues, handleChange, cardColor, on
       return false;
     }
     try {
-      const response = await saveCrewData({ payload: { call_id: resolvedCallId, crew: rows.map((row) => Object.fromEntries(Object.entries(row).map(([k, v]) => [k, String(v ?? "").trim()]))) } });
+      const response = await saveCrewData({ payload: { call_id: resolvedCallId, import_date: importDate, crew: rows.map((row) => ({ ...Object.fromEntries(Object.entries(row).map(([k, v]) => [k, String(v ?? "").trim()])), import_date: importDate })) } });
       const list = await fetchCallCrewList({ payload: { call_id: resolvedCallId, page: 1, limit: 1000 } });
       const refreshedList = Array.isArray(list) ? list : [];
       setUploadedCrewList(refreshedList);
@@ -843,14 +871,15 @@ const CrewManagementDashboard = ({ card, formValues, handleChange, cardColor, on
       .reverse();
   }, [uploadHistory]);
 
-  // Per-filter tab counts from the full, unfiltered crew list.
+  // Per-filter tab counts, limited to the date filter when one is set.
+  const countedCrew = summaryDate ? datedCrewList : uploadedCrewList;
   const summaryMovementCounts = useMemo(
     () =>
-      crewSummaryRows.reduce((counts, row) => {
-        counts[row.movementType] = (counts[row.movementType] || 0) + 1;
+      countedCrew.reduce((counts, crew) => {
+        counts[crew?.movement_type] = (counts[crew?.movement_type] || 0) + 1;
         return counts;
       }, {}),
-    [crewSummaryRows]
+    [countedCrew]
   );
 
   const totalSummaryItems = summaryTotal;
@@ -1138,7 +1167,13 @@ const CrewManagementDashboard = ({ card, formValues, handleChange, cardColor, on
   };
 
   const pasteModal = showPasteModal && (
-    <CrewPasteModal show onSave={handleSavePastedCrew} onClose={() => setShowPasteModal(false)} />
+    <CrewPasteModal
+      show
+      importDate={importDate}
+      onImportDateChange={setImportDate}
+      onSave={handleSavePastedCrew}
+      onClose={() => setShowPasteModal(false)}
+    />
   );
 
   if (showCrewSelectView && selectedServiceForCrew) {
@@ -1162,11 +1197,19 @@ const CrewManagementDashboard = ({ card, formValues, handleChange, cardColor, on
         <div className="husbandry-service-hero">
           <CrewUploadHub
             movementOptions={MOVEMENT_TYPE_OPTIONS}
-            crewUploads={crewUploads}
+            /* Card counts follow the live crew list, so paste and delete update them too. */
+            crewUploads={Object.fromEntries(
+              Object.entries(crewUploads).map(([type, upload]) => [
+                type,
+                upload && { ...upload, crewCount: getCrewIdsForMovementType(uploadedCrewList, type).length },
+              ])
+            )}
             totalCrew={uploadedCrewList.length}
             canUploadCrewList={canUploadCrewList}
             onUploadCrewList={handleCrewListFiles}
             onPasteCrew={() => setShowPasteModal(true)}
+            importDate={importDate}
+            onImportDateChange={setImportDate}
             docSteps={uploadSteps}
             docVisibleKeys={Object.keys(canUploadDocKind).filter((kind) => canUploadDocKind[kind])}
             onSelectPassportFiles={handlePassportFiles}
@@ -1227,7 +1270,7 @@ const CrewManagementDashboard = ({ card, formValues, handleChange, cardColor, on
                   onClick={() => setSummaryMovementTypeFilter("")}
                 >
                   All
-                  <span className="crew-summary-movement-filter__count">{crewSummaryRows.length}</span>
+                  <span className="crew-summary-movement-filter__count">{countedCrew.length}</span>
                 </button>
                 {MOVEMENT_TYPE_OPTIONS.map((option) => (
                   <button
@@ -1268,6 +1311,26 @@ const CrewManagementDashboard = ({ card, formValues, handleChange, cardColor, on
                   )}
                 </div>
               )}
+
+              <div className="crew-summary-date">
+                <span>Import date</span>
+                <DatePickerField
+                  dateValue={summaryDate}
+                  onDateChange={(e) => setSummaryDate(e.target.value)}
+                  placeholder="Import date"
+                />
+                {summaryDate && (
+                  <button
+                    type="button"
+                    className="crew-action-btn crew-summary-btn"
+                    aria-label="Clear date filter"
+                    title="Clear date filter"
+                    onClick={() => setSummaryDate("")}
+                  >
+                    <FiX size={14} />
+                  </button>
+                )}
+              </div>
 
               <div className="crew-summary-search">
                 <FiSearch size={14} className="crew-summary-search__icon" />
@@ -1379,7 +1442,7 @@ const CrewManagementDashboard = ({ card, formValues, handleChange, cardColor, on
               className="cf-empty-state--framed"
               icon={FiSearch}
               title="No matching crew"
-              message={`Try a different ${summaryMovementTypeFilter ? "filter" : "name"} or clear the ${summaryMovementTypeFilter ? "filter" : "search"}.`}
+              message={`Try a different ${summaryMovementTypeFilter || summaryDate ? "filter" : "name"} or clear the ${summaryMovementTypeFilter || summaryDate ? "filter" : "search"}.`}
             />
           ) : (
             <div className="crew-table-wrapper">

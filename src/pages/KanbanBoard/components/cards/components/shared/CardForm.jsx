@@ -35,7 +35,6 @@ import useFormTemplateReducer from "@/store/FormTemplateReducer";
 import useWorkSpaceReducer from "@/store/WorkSpaceReducer";
 import { useDaLocalReachedDates } from "@/store/daStore";
 import useCardModalStore from "@/store/cardModalStore";
-import useCardLinksReducer from "@/store/CardLinksReducer";
 import usePermissions from "@/shared/hooks/usePermissions";
 import {
   PERMISSION_MODULES,
@@ -2533,15 +2532,11 @@ function CardForm({
     () => new Map((templateTopTabs ?? []).map((tab) => [tab.id, tab])),
     [templateTopTabs]
   );
-  const linksCardId = card?.id ?? card?.card_id;
-  const linkedCount = useCardLinksReducer((s) => s.linksByCardId[String(linksCardId)]?.link_count);
-  const linksTabCount = linkedCount ?? card?.linkCount ?? 0;
   const topTabLabels = useMemo(
     () => ({
       ...Object.fromEntries((templateTopTabs ?? []).map((tab) => [tab.id, tab.label])),
-      [LINKS_TAB]: `Links (${linksTabCount})`,
     }),
-    [templateTopTabs, linksTabCount]
+    [templateTopTabs]
   );
 
   const buildTabList = useCallback(
@@ -2599,8 +2594,7 @@ function CardForm({
     setActiveTopTab(initialTab && TOP_TABS.includes(initialTab) ? initialTab : TOP_TABS[0]);
   }, [templateTopTabs, TOP_TABS, snapshotCallId, initialTab]);
 
-  // Force-select the requested tab: Links is always there ("See all" on the card badge), Export
-  // Approval only once showExportTabs resolves (CEO email deep link).
+  // Force-select Export Approval once showExportTabs resolves (CEO email deep link).
   //
   // The key tracks which (card id, initialTab) pair has already been applied
   // so that navigating to a different call (e.g. CEO opens a second deep-link
@@ -2610,7 +2604,7 @@ function CardForm({
   useEffect(() => {
     if (initialTabAppliedRef.current === initialTabKey) return;
     if (!initialTab) initialTabAppliedRef.current = null;
-    if (initialTab !== LINKS_TAB && !(initialTab === "Export Approval" && showExportTabs)) return;
+    if (!(initialTab === "Export Approval" && showExportTabs)) return;
     setActiveTopTab(initialTab);
     initialTabAppliedRef.current = initialTabKey;
   }, [initialTab, initialTabKey, showExportTabs]);

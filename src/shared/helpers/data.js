@@ -238,6 +238,7 @@ export function mapBoardWorkflowFromApi(workflow) {
       id: swimlaneId,
       title: sl?.swimlane_name || `Swimlane ${swimlaneId}`,
       color: normalizeHexColor(sl?.color_code, "#ffffff"),
+      users: safeArray(sl?.swimlane_users),
       cardMap: {},
     };
   }
@@ -502,8 +503,6 @@ export function mapBoardWorkflowFromApi(workflow) {
             taskCardDocs: String(card.task_card_docs ?? "").trim() === "1",
             taskDocs: mapTaskDocsFromApi(card.task_details),
             swimlaneTitle: swimlanes[laneKey]?.title,
-            // get_full_board: number of linked cards (no key on Export Approval cards = 0).
-            linkCount: Number(card.link_count) || 0,
             taskCards: mapTaskCardsFromApi(card.task_cards),
             childCards: mapChildCardsFromApi(card.child_cards),
             raw: card,
