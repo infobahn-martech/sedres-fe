@@ -15,7 +15,8 @@ const DOT_COLORS = [...PRIMARY_PRESET_COLORS, ...SECONDARY_PRESET_COLORS];
 // the action (regular + custom) as pills, several can be ticked and added at once.
 // With changingKey it swaps that one field: it opens selected and only one pill can be picked.
 // isCopy: the smaller "Select a field" form, properties A to Z and no custom fields.
-function ThenFieldPickerModal({ show, fields, addedKeys = EMPTY_LIST, changingKey = null, isCopy = false, onClose, onAdd }) {
+// isAction: the "Add new action" form, the fields are actions and only one can be picked.
+function ThenFieldPickerModal({ show, fields, addedKeys = EMPTY_LIST, changingKey = null, isCopy = false, isAction = false, onClose, onAdd }) {
   const [selectedKeys, setSelectedKeys] = useState([]);
   const [filterText, setFilterText] = useState('');
   const [expandedRegular, setExpandedRegular] = useState(true);
@@ -38,7 +39,7 @@ function ThenFieldPickerModal({ show, fields, addedKeys = EMPTY_LIST, changingKe
   const customFields = available.filter((f) => isCustomGenericField(f));
 
   const toggle = (key) => setSelectedKeys((prev) => {
-    if (changingKey) return [key];
+    if (changingKey || isAction) return [key];
     return prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key];
   });
 
@@ -85,20 +86,24 @@ function ThenFieldPickerModal({ show, fields, addedKeys = EMPTY_LIST, changingKe
     </div>
   );
 
+  let title = isCopy ? 'Select a field' : 'Card property match';
+  let regularTitle = isCopy ? 'Properties' : 'Regular fields';
+  if (isAction) [title, regularTitle] = ['Add new action', 'Possible actions'];
+
   return (
     <Modal
       show={show}
       onHide={onClose}
-      size={isCopy ? 'lg' : undefined}
+      size={isCopy || isAction ? 'lg' : undefined}
       className="card-property-match-modal"
-      dialogClassName={`card-property-match-modal-dialog${isCopy ? '' : ' card-property-match-modal-dialog--full'}`}
+      dialogClassName={`card-property-match-modal-dialog${isCopy || isAction ? '' : ' card-property-match-modal-dialog--full'}`}
       backdropClassName="card-property-match-modal-backdrop"
       centered
       scrollable
     >
       <div className="card-property-match-modal-shell">
         <header className="card-property-match-modal-header">
-          <h2 className="card-property-match-modal-title">{isCopy ? 'Select a field' : 'Card property match'}</h2>
+          <h2 className="card-property-match-modal-title">{title}</h2>
           <button type="button" className="business-rule-form-modal-close" onClick={onClose} aria-label="Close">
             <FiX size={20} />
           </button>
@@ -116,7 +121,7 @@ function ThenFieldPickerModal({ show, fields, addedKeys = EMPTY_LIST, changingKe
 
           {available.length === 0 && <div className="br-property-picker-empty">No fields found</div>}
 
-          {regularFields.length > 0 && renderSection(isCopy ? 'Properties' : 'Regular fields', regularFields, expandedRegular, setExpandedRegular)}
+          {regularFields.length > 0 && renderSection(regularTitle, regularFields, expandedRegular, setExpandedRegular)}
 
           {customFields.length > 0 && renderSection('Custom fields', customFields, expandedCustom, setExpandedCustom, true)}
         </div>
@@ -137,6 +142,7 @@ ThenFieldPickerModal.propTypes = {
   addedKeys: PropTypes.array,
   changingKey: PropTypes.string,
   isCopy: PropTypes.bool,
+  isAction: PropTypes.bool,
   onClose: PropTypes.func.isRequired,
   onAdd: PropTypes.func.isRequired,
 };
