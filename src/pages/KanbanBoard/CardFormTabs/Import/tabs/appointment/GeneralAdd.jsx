@@ -36,6 +36,7 @@ import {
 } from "./GeneralFormFields";
 import EmailPreviewPanel from "./EmailPreviewPanel";
 import DefaultLineItemsModal from "./DefaultLineItemsModal";
+import useKanbanManagementReducer from "@/store/KanbanManagementReducer";
 import {
   APPOINTMENT_TYPE_OPTIONS,
   appointmentTypeShowsBargeFields,
@@ -809,6 +810,16 @@ function GeneralAdd({
     return firstNonEmptyString(Array.isArray(value) ? value[0] : value);
   };
 
+  // Chandling boards create the call file without the line items modal.
+  const isChandlingBoard = async (id) => {
+    const store = useKanbanManagementReducer;
+    if (!store.getState().workspaceBoardOptions.length) await store.getState().fetchWorkspaceBoardPickerOptions();
+    const workspace = store.getState().workspaceBoardOptions.find((w) =>
+      w.boards.some((b) => String(b.board_id) === String(id))
+    );
+    return /chandl/i.test(workspace?.workspace_name ?? "");
+  };
+
   const handleTemplateSubmit = async () => {
     const fieldValues = getTemplateSubmitValues();
     const errors = validateTemplateFields(fieldValues);
@@ -822,7 +833,7 @@ function GeneralAdd({
     }
 
     const meta = resolveCardMetaIds();
-    setPendingTemplateCall({
+    const pending = {
       step: "main",
       lineItemParams: {
         entityId: getTemplateValueByBinding("billing_entity"),
@@ -849,7 +860,16 @@ function GeneralAdd({
         },
         emailAttachments: [...defaultEmailAttachments, ...uploadedEmailAttachments],
       },
-    });
+    };
+
+    setIsSavingGeneral(true); // blocks a second click while the workspace is looked up
+    const skipLineItems = await isChandlingBoard(meta.boardId);
+    setIsSavingGeneral(false);
+    if (skipLineItems) {
+      await createTemplateCallFile(pending, [], []);
+      return;
+    }
+    setPendingTemplateCall(pending);
   };
 
   const createTemplateCallFile = async (pending, salesOrderItems, bargeSalesOrderItems) => {
@@ -1156,7 +1176,7 @@ function GeneralAdd({
 
   // Call type / port are now chosen directly on this tab (previously selected upfront in the
   // Select Workflow modal). call_type_id is kept in sync alongside typeOfCall since other reads
-  // (e.g. the parent CardForm's Husbandry-call check) key off call_type_id specifically.
+  // key off call_type_id specifically.
   const handleCallTypeChange = (event) => {
     const nextValue = event?.target?.value ?? "";
     const syntheticEvent = { target: { value: nextValue, name: "typeOfCall" } };

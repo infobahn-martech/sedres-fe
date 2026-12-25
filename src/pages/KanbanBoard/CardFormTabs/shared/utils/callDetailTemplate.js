@@ -98,7 +98,7 @@ const dedupeById = (tabs) => {
 
 export const normalizeTemplateTabs = (rawTabs, keyMap) =>
   Array.isArray(rawTabs)
-    ? dedupeById(sortTabs(rawTabs.filter((tab) => tab && typeof tab === "object").map((tab) => normalizeTab(tab, keyMap))))
+    ? dedupeById(sortTabs(rawTabs.filter((tab) => tab && typeof tab === "object" && String(tab.is_enabled ?? 1) !== "0").map((tab) => normalizeTab(tab, keyMap))))
     : [];
 
 // Top-level tabs from a call detail, or null when the call has no template.

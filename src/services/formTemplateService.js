@@ -5,8 +5,9 @@ const getFieldTypes = () => Gateway.get('/form_template/field_types');
 const getMasterLookups = () => Gateway.get('/form_template/master_lookups');
 
 // entity_id (billing entity) is optional — omitted when none is selected.
-const getSystemBindings = (callTypeId, entityId) => {
-  const params = { call_type_id: callTypeId };
+// all_tabs returns every call type's tabs; each carries the call_type_ids it applies to.
+const getSystemBindings = (entityId) => {
+  const params = { all_tabs: 1 };
   if (entityId !== undefined && entityId !== null && String(entityId).trim() !== '') {
     params.entity_id = entityId;
   }

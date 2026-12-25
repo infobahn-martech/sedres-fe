@@ -25,7 +25,10 @@ const normalizeTemplateSummary = (tpl) => ({
     id: tpl.templateId ?? tpl.template_id,
     name: tpl.name ?? tpl.template_name ?? "",
     tabCount: tpl.tabCount ?? tpl.tab_count ?? tpl.tabs?.length ?? 0,
-    tabs: buildTabsFromTemplate(tpl),
+    // The preview mirrors the card, so switched-off tabs and subtabs are left out.
+    tabs: buildTabsFromTemplate(tpl)
+        .filter((tab) => tab.isEnabled !== false)
+        .map((tab) => ({ ...tab, subTabs: tab.subTabs.filter((sub) => sub.isEnabled !== false) })),
 });
 
 const SKELETON_CARD_COUNT = 6;
