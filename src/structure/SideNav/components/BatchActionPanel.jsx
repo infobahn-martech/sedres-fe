@@ -4,6 +4,7 @@ import { FiPlus, FiX } from 'react-icons/fi';
 import useBusinessRuleReducer from '../../../store/BusinessRuleReducer';
 import SearchableSelect from '../../../components/form/SearchableSelect';
 import MoveTargetAction from './MoveTargetAction';
+import ThenFieldPickerModal from './ThenFieldPickerModal';
 import { EMPTY_BOARD_POSITION, EMPTY_GENERIC_ACTION_VALUE } from './genericThenAction';
 
 const DA_BOARD_ID = '29';
@@ -12,8 +13,8 @@ const NOT_SET = 'Not Set';
 const DISABLED_BOARD_IDS = [DA_BOARD_ID];
 const MOVE_KEY = 'batch_move_position';
 const OPERATIONS = [
-  { value: 'add', label: 'Add card to batch' },
-  { value: 'remove', label: 'Remove card from batch' },
+  { field_key: 'add', field_label: 'Add card to batch' },
+  { field_key: 'remove', field_label: 'Remove card from batch' },
 ];
 
 // Fields shown only for "Add" + "Other batch"; a DA client batch moves through the DA steps.
@@ -78,31 +79,20 @@ function BatchActionPanel({ action, value, onChange }) {
 
   if (!entry || entry.isLoading) return <div className="br-property-picker-empty">Loading...</div>;
 
-  // The choices open in the page flow: a floating menu was cut off at the bottom of the form.
   if (!operation) {
     return (
       <div className="d-flex flex-column align-items-start gap-2">
-        <button type="button" className="business-rule-form-add-link" onClick={() => setIsPicking((prev) => !prev)} aria-expanded={isPicking}>
+        <button type="button" className="business-rule-form-add-link" onClick={() => setIsPicking(true)}>
           <FiPlus size={14} aria-hidden />
           Add new action
         </button>
-        {isPicking && (
-          <div className="br-create-action-card align-items-start">
-            {OPERATIONS.map((option) => (
-              <button
-                type="button"
-                key={option.value}
-                className="br-create-action-link br-create-action-link--btn"
-                onClick={() => {
-                  setIsPicking(false);
-                  onChange({ ...value, fields: { batch_operation: option.value } });
-                }}
-              >
-                {option.label}
-              </button>
-            ))}
-          </div>
-        )}
+        <ThenFieldPickerModal
+          isAction
+          show={isPicking}
+          fields={OPERATIONS}
+          onClose={() => setIsPicking(false)}
+          onAdd={([picked]) => onChange({ ...value, fields: { batch_operation: picked.field_key } })}
+        />
       </div>
     );
   }
@@ -183,7 +173,7 @@ function BatchActionPanel({ action, value, onChange }) {
   const shownFields = visibleKeys({ ...fields, batch_operation: operation })
     .map((key) => catalog.find((f) => f.field_key === key))
     .filter(Boolean);
-  const title = OPERATIONS.find((o) => o.value === operation)?.label;
+  const title = OPERATIONS.find((o) => o.field_key === operation)?.field_label;
 
   return (
     <div className="br-create-action-list">
