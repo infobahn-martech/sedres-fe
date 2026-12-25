@@ -77,17 +77,4 @@
   .business-rule-form-filter-row-actions {
     padding: 0 4px 0 10px;
   }
-
-  // Locked row from the trigger's fixed_conditions.
-  .business-rule-form-filter-row.br-fixed-condition {
-    flex-direction: row;
-    align-items: center;
-    justify-content: space-between;
-    background: #f1f3f5;
-    color: #6c757d;
-
-    .business-rule-form-condition-label {
-      color: inherit;
-    }
-  }
 }

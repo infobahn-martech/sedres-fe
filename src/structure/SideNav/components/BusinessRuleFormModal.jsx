@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { FiX, FiArrowLeft, FiPlus,FiUploadCloud, FiChevronDown, FiChevronUp, FiTrash2, FiFilter, FiUsers, FiInfo, FiCalendar, FiDownload, FiLock } from 'react-icons/fi';
+import { FiX, FiArrowLeft, FiPlus,FiUploadCloud, FiChevronDown, FiChevronUp, FiTrash2, FiFilter, FiUsers, FiInfo, FiCalendar, FiDownload } from 'react-icons/fi';
 import { LuTriangle } from 'react-icons/lu';
 import { Modal } from 'react-bootstrap';
 import PropTypes from 'prop-types';
@@ -5271,7 +5271,13 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
 
   // Drives the AND section from the selected trigger type's own config instead of
   // always showing the "Card is created" (trigger_type_id 1) layout.
-  const andHeaderText = triggerConfig?.and_header ?? '';
+  // Display only. shortcut: local fallback while get_trigger_config sends no fixed_conditions, drop once it always does.
+  let fixedConditions = triggerConfig?.fixed_conditions ?? [];
+  if (!fixedConditions.length && rule?.icon === TRIGGER_CODE_TO_ICON.recurring_archive_cards) {
+    fixedConditions = [{ field_key: 'section', field_label: 'Section', operator_label: 'is', value_label: 'Done' }];
+  }
+  // A fixed condition has its own row, so the header does not repeat it ("... in a Done section ...").
+  const andHeaderText = fixedConditions.length ? 'the cards match this filter' : triggerConfig?.and_header ?? '';
   const hasBoardDefaultCondition = (triggerConfig?.default_conditions ?? [])
     .some((c) => String(c.field_label ?? '').trim().toLowerCase() === 'board');
 
@@ -8017,16 +8023,6 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
               <div className="business-rule-form-column-card br-and-column">
                 <p className="business-rule-form-filter-hint">{andHeaderText}</p>
 
-                {/* Always applied by the backend: display only, never sent in `conditions`. */}
-                {(triggerConfig?.fixed_conditions ?? []).map((fixed) => (
-                  <div key={fixed.field_key} className="business-rule-form-filter-row br-fixed-condition" title={fixed.note}>
-                    <span className="business-rule-form-condition-label">
-                      {fixed.field_label} {fixed.operator_label} {fixed.value_label}
-                    </span>
-                    <FiLock size={14} role="img" aria-label={fixed.note} />
-                  </div>
-                ))}
-
                 {hasBoardDefaultCondition && boardConditionRows.length > 0 && (
                   <div className="business-rule-form-filter-row business-rule-form-filter-row--multi">
                     <span className="business-rule-form-condition-label">Board is</span>
@@ -8066,6 +8062,16 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
                     })}
                   </div>
                 )}
+
+                {/* Always applied by the backend: display only, never sent in `conditions`. */}
+                {fixedConditions.map((fixed) => (
+                  <div key={fixed.field_key} className="business-rule-form-filter-row business-rule-form-filter-row--multi" title={fixed.note}>
+                    <span className="business-rule-form-condition-label">{fixed.field_label} {fixed.operator_label}</span>
+                    <div className="br-board-condition-value-row">
+                      <span className="br-condition-value-text">{fixed.value_label}</span>
+                    </div>
+                  </div>
+                ))}
 
                 {conditions.map((cond) => {
                   // The trigger's default rows (Position ...) are required by the backend, so only added rows get a close button.
