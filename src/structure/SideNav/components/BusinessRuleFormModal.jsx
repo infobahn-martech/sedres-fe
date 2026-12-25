@@ -651,10 +651,10 @@ function CardPropertyMatchModal({ show, onClose, onSelect, existingFieldLabels, 
   const {
     regularFields, isLoadingRegularFields, getRegularFields, boardWorkflowsByBoard,
     timeUnits, isLoadingTimeUnits, getTimeUnits, subqueryFields, getSubqueryFields, isLoadingSubqueryFields,
-    taskFields, getTaskFields, ruleBoardIds,
+    taskFields, getTaskFields,
   } = useBusinessRuleReducer((s) => s);
 
-  const { customFields, isLoadingCustomFields } = useCustomFieldsByTrigger({
+  const { customFields, isLoadingCustomFields, boardIdsParam, ruleBoardIds } = useCustomFieldsByTrigger({
     show: show && showCustomFields, triggerTypeId, boardId: selectedBoardId, showDisabled, search: debouncedSearch,
   });
 
@@ -689,6 +689,7 @@ function CardPropertyMatchModal({ show, onClose, onSelect, existingFieldLabels, 
     setSelectedCustomFields([]);
     setPositionPicks([]);
     setMinimapField(null);
+    setSelectedBoardId('');
     setFilterText('');
     setDebouncedSearch('');
     if (workspaces.length === 0) listAllWorkspaces();
@@ -709,13 +710,13 @@ function CardPropertyMatchModal({ show, onClose, onSelect, existingFieldLabels, 
   useEffect(() => {
     if (!show || !list) return;
     // Same board / template as the custom-field list it narrows, or the two never overlap.
-    getSubqueryFields({ params: { trigger_type_id: triggerTypeId, list: list || undefined, board_ids: selectedBoardId || ruleBoardIds || undefined } });
-  }, [show, list, triggerTypeId, ruleBoardIds, selectedBoardId]);
+    getSubqueryFields({ params: { trigger_type_id: triggerTypeId, list: list || undefined, board_ids: boardIdsParam } });
+  }, [show, list, triggerTypeId, boardIdsParam]);
 
   useEffect(() => {
     if (!show || !allowTaskFields) return;
-    getTaskFields({ params: { trigger_type_id: triggerTypeId, list: list || undefined, board_ids: selectedBoardId || ruleBoardIds || undefined } });
-  }, [show, list, allowTaskFields, triggerTypeId, ruleBoardIds, selectedBoardId]);
+    getTaskFields({ params: { trigger_type_id: triggerTypeId, list: list || undefined, board_ids: boardIdsParam } });
+  }, [show, list, allowTaskFields, triggerTypeId, boardIdsParam]);
 
   useEffect(() => {
     if (!show || !showTimeUnit) return;
@@ -922,6 +923,7 @@ function CardPropertyMatchModal({ show, onClose, onSelect, existingFieldLabels, 
                           workspaces={workspaces ?? []}
                           value={selectedBoardId}
                           onChange={setSelectedBoardId}
+                          ruleBoardIds={ruleBoardIds}
                         />
                         <button
                           type="button"
@@ -1664,7 +1666,7 @@ function RefineUpdateCriteriaModal({ show, onClose, onSelect, existingFieldLabel
   const [filterText, setFilterText] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
 
-  const { customFields, isLoadingCustomFields } = useCustomFieldsByTrigger({
+  const { customFields, isLoadingCustomFields, ruleBoardIds } = useCustomFieldsByTrigger({
     show, triggerTypeId, boardId: selectedBoardId, showDisabled, search: debouncedSearch,
   });
   const { thenActionRegularFields, isLoadingThenActionFields, getThenActionFields } = useBusinessRuleReducer((s) => s);
@@ -1689,6 +1691,7 @@ function RefineUpdateCriteriaModal({ show, onClose, onSelect, existingFieldLabel
     if (actionTypeId) getThenActionFields(actionTypeId);
     setSelectedActions([]);
     setSelectedCustomFields([]);
+    setSelectedBoardId('');
     setFilterText('');
     setDebouncedSearch('');
     if (workspaces.length === 0) listAllWorkspaces();
@@ -1813,6 +1816,7 @@ function RefineUpdateCriteriaModal({ show, onClose, onSelect, existingFieldLabel
                         workspaces={workspaces ?? []}
                         value={selectedBoardId}
                         onChange={setSelectedBoardId}
+                        ruleBoardIds={ruleBoardIds}
                       />
                       <button
                         type="button"
@@ -2027,7 +2031,7 @@ function CustomFieldPickerModal({ show, onClose, onApply, triggerTypeId }) {
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [selectedFieldKeys, setSelectedFieldKeys] = useState([]);
 
-  const { customFields, isLoadingCustomFields } = useCustomFieldsByTrigger({
+  const { customFields, isLoadingCustomFields, ruleBoardIds } = useCustomFieldsByTrigger({
     show, triggerTypeId, boardId: selectedBoardId, showDisabled, search: debouncedSearch,
   });
   const { workspaces, listAllWorkspaces } = useWorkSpaceReducer((s) => s);
@@ -2123,6 +2127,7 @@ function CustomFieldPickerModal({ show, onClose, onApply, triggerTypeId }) {
                         workspaces={workspaces ?? []}
                         value={selectedBoardId}
                         onChange={setSelectedBoardId}
+                        ruleBoardIds={ruleBoardIds}
                       />
                       <button
                         type="button"
@@ -2216,7 +2221,7 @@ function CardFieldPickerModal({ show, onClose, onApply, triggerTypeId, actionTyp
     isLoadingThenActionFields, getThenActionFields,
   } = useBusinessRuleReducer((s) => s);
 
-  const { customFields, isLoadingCustomFields } = useCustomFieldsByTrigger({
+  const { customFields, isLoadingCustomFields, ruleBoardIds } = useCustomFieldsByTrigger({
     show: show && !isActionMode, triggerTypeId, boardId: selectedBoardId, showDisabled, search: debouncedSearch,
   });
 
@@ -2458,6 +2463,7 @@ function CardFieldPickerModal({ show, onClose, onApply, triggerTypeId, actionTyp
                             workspaces={workspaces ?? []}
                             value={selectedBoardId}
                             onChange={setSelectedBoardId}
+                            ruleBoardIds={ruleBoardIds}
                           />
                           <button
                             type="button"
