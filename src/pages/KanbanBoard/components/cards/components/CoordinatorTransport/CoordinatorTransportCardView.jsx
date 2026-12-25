@@ -23,6 +23,7 @@ import {
   FormGroup,
   FormField,
   FormSelect,
+  FormInput,
   FieldRow,
   ReactQuillEditor,
   CrewAvatar,
@@ -781,8 +782,9 @@ const CoordinatorTransportCardView = ({ cardData, cardColor }) => {
     () =>
       inhouseDrivers.map((d) => ({
         value: String(d?.driver_id ?? ""),
-        label: [d?.driver_name, d?.contact_no].filter(Boolean).join(" - "),
-        name: d?.driver_name ?? "",
+        label: d?.driver_name ?? "",
+        phone: d?.contact_no ?? "",
+        vehicleNumber: d?.plate_no ?? "",
       })),
     [inhouseDrivers]
   );
@@ -809,10 +811,7 @@ const CoordinatorTransportCardView = ({ cardData, cardColor }) => {
     setTransportForm((previous) => {
       const current = previous.inhouseDriverId;
       if (!current || inhouseDriverOptions.some((o) => o.value === current)) return previous;
-      const match = findOptionByLabel(
-        inhouseDriverOptions.map((o) => ({ ...o, label: o.name })),
-        [detail.inhouse_driver_name]
-      );
+      const match = findOptionByLabel(inhouseDriverOptions, [detail.inhouse_driver_name]);
       return match ? { ...previous, inhouseDriverId: match.value } : previous;
     });
   }, [detail, inhouseDriverOptions]);
@@ -830,6 +829,7 @@ const CoordinatorTransportCardView = ({ cardData, cardColor }) => {
     transportForm.inhouseDriverId,
     String(detail?.driver_id ?? "") === transportForm.inhouseDriverId ? detail?.inhouse_driver_name : ""
   );
+  const selectedDriver = inhouseDriverOptions.find((o) => o.value === transportForm.inhouseDriverId);
   const invoiceBranchSelectOptions = withSavedOption(
     invoiceBranchOptions,
     transportForm.invoiceBranch,
@@ -1066,6 +1066,16 @@ const CoordinatorTransportCardView = ({ cardData, cardColor }) => {
                         disabled={!transportForm.vehicleTypeId || loadingInhouseDrivers}
                       />
                     </FormField>
+                    {selectedDriver ? (
+                      <>
+                        <FormField label="Phone Number">
+                          <FormInput value={selectedDriver.phone} placeholder="Not available" className="coordinator-transport-driver-info" readOnly />
+                        </FormField>
+                        <FormField label="Vehicle Number">
+                          <FormInput value={selectedDriver.vehicleNumber} placeholder="Not available" className="coordinator-transport-driver-info" readOnly />
+                        </FormField>
+                      </>
+                    ) : null}
                     <FormField label="Invoice Branch" className="cf-field-full">
                       <FormSelect
                         value={transportForm.invoiceBranch}
