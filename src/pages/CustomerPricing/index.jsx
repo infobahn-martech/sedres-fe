@@ -39,9 +39,9 @@ const CustomerPricing = () => {
 
     useEffect(() => {
         fetchList();
-    }, [params.page, params.limit, params.searchTerm]);
+    }, [params.page, params.limit, params.searchTerm, params.sortBy, params.sortOrder]);
 
-    const getRowKey = useCallback((row, idx) => row?.customer_code ?? idx, []);
+    const getRowKey = useCallback((row, idx) => row?.item_code ?? idx, []);
 
     const isRowExpanded = useCallback(
         (_row, rowKey) => expandedKeys.has(rowKey),
@@ -57,7 +57,7 @@ const CustomerPricing = () => {
         });
     }, []);
 
-    const renderExpandedRow = useCallback((row) => {
+    const renderExpandedRow = (row) => {
         const tariffs = Array.isArray(row.tariffs) ? row.tariffs : [];
         return (
             <div className="cpt-tariff-panel">
@@ -67,61 +67,76 @@ const CustomerPricing = () => {
                         <thead>
                             <tr>
                                 <th>Service Code</th>
-                                <th>Port</th>
-                                <th>Item Code</th>
-                                <th>Item Name</th>
-                                <th>Default Price</th>
-                                <th>Custom Price</th>
+                                <th>Billing Entity</th>
+                                <th>Customer Code</th>
+                                <th>Customer Tariff</th>
                             </tr>
                         </thead>
                         <tbody>
-                            {tariffs.length === 0 ? (
+                            {tariffs.length === 0 && (
                                 <tr>
-                                    <td colSpan={6} className="cpt-tariff-empty">
+                                    <td colSpan={4} className="cpt-tariff-empty">
                                         No client pricing found
                                     </td>
                                 </tr>
-                            ) : (
-                                tariffs.map((t, i) => (
-                                    <tr key={t.client_tariff_id ?? i}>
-                                        <td>
-                                            <div className="cpt-service-code-cell">
-                                                <span className="cpt-service-code-name">
-                                                    {t.service_code_name || t.service_code || "—"}
-                                                </span>
-                                                {t.service_code_name && t.service_code && (
-                                                    <span className="cpt-service-code-badge">{t.service_code}</span>
-                                                )}
-                                            </div>
-                                        </td>
-                                        <td>{t.port_name || "—"}</td>
-                                        <td>{t.item_code || "—"}</td>
-                                        <td>{t.item_name || "—"}</td>
-                                        <td>{t.default_price ?? "—"}</td>
-                                        <td>{t.price ?? "—"}</td>
-                                    </tr>
-                                ))
                             )}
+                            {tariffs.map((tariff) => {
+                                // A tariff with no client pricing still needs its own row.
+                                const clients = tariff.client_tariffs?.length ? tariff.client_tariffs : [{}];
+                                return clients.map((ct, i) => (
+                                    <tr key={`${tariff.tariff_id}-${ct.client_tariff_id ?? i}`}>
+                                        {i === 0 && (
+                                            <>
+                                                <td rowSpan={clients.length}>
+                                                    <div className="cpt-service-code-cell">
+                                                        <span className="cpt-service-code-name">
+                                                            {tariff.service_code_name || tariff.service_code || "—"}
+                                                        </span>
+                                                        {tariff.service_code_name && tariff.service_code && (
+                                                            <span className="cpt-service-code-badge">{tariff.service_code}</span>
+                                                        )}
+                                                    </div>
+                                                </td>
+                                            </>
+                                        )}
+                                        <td>{ct.billing_entity ?? "—"}</td>
+                                        <td>{ct.customer_code ?? "—"}</td>
+                                        <td>{ct.price ?? "—"}</td>
+                                    </tr>
+                                ));
+                            })}
                         </tbody>
                     </table>
                 </div>
             </div>
         );
-    }, []);
+    };
 
     const cols = [
         {
-            name: "Customer Code",
-            selector: "customer_code",
+            name: "Item Code",
+            selector: "item_code",
+            contentClass: "table-content",
+            sort: true,
+            thclass: "tb-head",
+            width: "150",
+        },
+        {
+            name: "Item Name",
+            selector: "item_name",
+            contentClass: "table-content",
+            sort: true,
+            thclass: "tb-head",
+        },
+        {
+            name: "Standard Tariff",
+            selector: "default_price",
             contentClass: "table-content",
             thclass: "tb-head",
             width: "200",
-        },
-        {
-            name: "Billing Entity",
-            selector: "billing_entity",
-            contentClass: "table-content",
-            thclass: "tb-head",
+            // An item can have a different default price per port / service code: list each one once.
+            cell: ({ row }) =>
+                [...new Set((row.tariffs ?? []).map((t) => t.default_price).filter((p) => p != null))].join(", ") || "—",
         },
     ];
 
@@ -131,9 +146,9 @@ const CustomerPricing = () => {
                 <div className="prospect employee">
                     <div className="container-fluid">
                         <CommonHeader
-                            tableTitle="Client Tariff"
+                            tableTitle="Customer Tariff"
                             isAddEnabled={false}
-                            addModalLabel="Add Client Tariff"
+                            addModalLabel="Add Customer Tariff"
                             setSearch={(e) =>
                                 setParams({ ...params, searchTerm: e, page: 1 })
                             }
@@ -164,6 +179,14 @@ const CustomerPricing = () => {
                         setLimit={(newlimit) =>
                             setParams({ ...params, limit: newlimit, page: 1 })
                         }
+                        onSorting={(sortBy) => {
+                            setParams({
+                                ...params,
+                                sortBy,
+                                sortOrder: params.sortOrder === -1 ? 1 : -1,
+                                page: 1,
+                            });
+                        }}
                     />
 
                     {!!showCustomerPricingModal && (
@@ -179,7 +202,7 @@ const CustomerPricing = () => {
                             show={showDeleteModal}
                             onCancel={() => setShowDeleteModal(false)}
                             onConfirm={() => { }}
-                            deleteText="Are you sure you want to delete this client tariff?"
+                            deleteText="Are you sure you want to delete this customer tariff?"
                         />
                     )}
                 </div>
