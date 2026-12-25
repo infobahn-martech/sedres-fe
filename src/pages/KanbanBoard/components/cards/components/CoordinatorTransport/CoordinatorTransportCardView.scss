@@ -493,6 +493,29 @@
   box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.12);
 }
 
+/* Read-only driver phone / vehicle number: same box as the dropdowns */
+.coordinator-transport-form-card .cf-input.coordinator-transport-driver-info {
+  height: var(--ct-control-h);
+  min-height: var(--ct-control-h);
+  margin-top: 8px;
+  padding: 0;
+  border: 1px solid var(--ct-control-border);
+  border-radius: 10px;
+  background: #f8fafc;
+  box-sizing: border-box;
+
+  input {
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    padding: 0 14px;
+    font-size: 13px;
+    color: #334155;
+    border: none;
+    background: transparent;
+  }
+}
+
 /* Pickup date/time: same height and resting border as the other controls */
 .coordinator-transport-form-card .cf-datetime-picker {
   min-height: var(--ct-control-h);
@@ -1521,6 +1544,7 @@
 
   .coordinator-transport-request-email-view,
   .coordinator-transport-form-card .cf-input.location-autocomplete,
+  .coordinator-transport-form-card .cf-input.coordinator-transport-driver-info,
   .coordinator-transport-form-card .cf-multi-select-email-input,
   .coordinator-transport-form-card .husb-crew-multiselect .cf-multiselect-input {
     background: var(--bg-inset);
@@ -1560,6 +1584,7 @@
     }
   }
 
+  .coordinator-transport-form-card .cf-input.coordinator-transport-driver-info input,
   .coordinator-transport-form-card .cf-input.location-autocomplete input {
     color: var(--text-control);
   }

@@ -23,6 +23,7 @@ import {
   FormGroup,
   FormField,
   FormSelect,
+  FormInput,
   FieldRow,
   ReactQuillEditor,
   CrewAvatar,
@@ -591,6 +592,10 @@ const CoordinatorTransportCardView = ({ cardData, cardColor }) => {
   const submittingRef = useRef(false);
 
   const submitTransportRequest = useCallback(async () => {
+    // The API's vehicle_id is the driver's assigned vehicle, not the vehicle type.
+    const driverVehicleId = Number(
+      inhouseDrivers.find((d) => String(d?.driver_id ?? "") === transportForm.inhouseDriverId)?.driver_vehicle_id
+    );
     if (!callId) {
       notify("Call is required to save a transport request.", "error", "top-center");
       return;
@@ -608,6 +613,10 @@ const CoordinatorTransportCardView = ({ cardData, cardColor }) => {
       }
       if (!transportForm.inhouseDriverId) {
         notify("Inhouse driver is required.", "error", "top-center");
+        return;
+      }
+      if (!driverVehicleId) {
+        notify("No vehicle found for this driver. Please select the driver again.", "error", "top-center");
         return;
       }
       if (!transportForm.invoiceBranch) {
@@ -667,7 +676,12 @@ const CoordinatorTransportCardView = ({ cardData, cardColor }) => {
       };
 
       if (transportForm.providerType === "inhouse") {
-        updatePayload.driver_id = Number(transportForm.inhouseDriverId || "");
+        // The update API takes the driver and vehicle on each crew row.
+        updatePayload.crew = crewPayload.map((row) => ({
+          ...row,
+          driver_id: Number(transportForm.inhouseDriverId),
+          vehicle_id: driverVehicleId,
+        }));
         updatePayload.invoice_branch = transportForm.invoiceBranch || "";
       } else {
         updatePayload.transport_company_id = Number(transportForm.transportCompanyId || "");
@@ -703,7 +717,7 @@ const CoordinatorTransportCardView = ({ cardData, cardColor }) => {
     };
 
     if (transportForm.providerType === "inhouse") {
-      payload.vehicle_id = Number(transportForm.vehicleTypeId || "");
+      payload.vehicle_id = driverVehicleId;
       payload.driver_id = Number(transportForm.inhouseDriverId || "");
       payload.invoice_branch = transportForm.invoiceBranch || "";
     } else {
@@ -731,6 +745,7 @@ const CoordinatorTransportCardView = ({ cardData, cardColor }) => {
   }, [
     callId,
     transportForm,
+    inhouseDrivers,
     transportRequestId,
     createTransportRequest,
     updateTransportRequestDetail,
@@ -781,8 +796,9 @@ const CoordinatorTransportCardView = ({ cardData, cardColor }) => {
     () =>
       inhouseDrivers.map((d) => ({
         value: String(d?.driver_id ?? ""),
-        label: [d?.driver_name, d?.contact_no].filter(Boolean).join(" - "),
-        name: d?.driver_name ?? "",
+        label: d?.driver_name ?? "",
+        phone: d?.contact_no ?? "",
+        vehicleNumber: d?.plate_no ?? "",
       })),
     [inhouseDrivers]
   );
@@ -809,10 +825,7 @@ const CoordinatorTransportCardView = ({ cardData, cardColor }) => {
     setTransportForm((previous) => {
       const current = previous.inhouseDriverId;
       if (!current || inhouseDriverOptions.some((o) => o.value === current)) return previous;
-      const match = findOptionByLabel(
-        inhouseDriverOptions.map((o) => ({ ...o, label: o.name })),
-        [detail.inhouse_driver_name]
-      );
+      const match = findOptionByLabel(inhouseDriverOptions, [detail.inhouse_driver_name]);
       return match ? { ...previous, inhouseDriverId: match.value } : previous;
     });
   }, [detail, inhouseDriverOptions]);
@@ -830,6 +843,7 @@ const CoordinatorTransportCardView = ({ cardData, cardColor }) => {
     transportForm.inhouseDriverId,
     String(detail?.driver_id ?? "") === transportForm.inhouseDriverId ? detail?.inhouse_driver_name : ""
   );
+  const selectedDriver = inhouseDriverOptions.find((o) => o.value === transportForm.inhouseDriverId);
   const invoiceBranchSelectOptions = withSavedOption(
     invoiceBranchOptions,
     transportForm.invoiceBranch,
@@ -1066,6 +1080,16 @@ const CoordinatorTransportCardView = ({ cardData, cardColor }) => {
                         disabled={!transportForm.vehicleTypeId || loadingInhouseDrivers}
                       />
                     </FormField>
+                    {selectedDriver ? (
+                      <>
+                        <FormField label="Phone Number">
+                          <FormInput value={selectedDriver.phone} placeholder="Not available" className="coordinator-transport-driver-info" readOnly />
+                        </FormField>
+                        <FormField label="Vehicle Number">
+                          <FormInput value={selectedDriver.vehicleNumber} placeholder="Not available" className="coordinator-transport-driver-info" readOnly />
+                        </FormField>
+                      </>
+                    ) : null}
                     <FormField label="Invoice Branch" className="cf-field-full">
                       <FormSelect
                         value={transportForm.invoiceBranch}
