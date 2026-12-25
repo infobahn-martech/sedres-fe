@@ -668,7 +668,12 @@ const CoordinatorTransportCardView = ({ cardData, cardColor }) => {
       };
 
       if (transportForm.providerType === "inhouse") {
-        updatePayload.driver_id = Number(transportForm.inhouseDriverId || "");
+        // The update API takes the driver and vehicle on each crew row.
+        updatePayload.crew = crewPayload.map((row) => ({
+          ...row,
+          driver_id: Number(transportForm.inhouseDriverId),
+          vehicle_id: Number(transportForm.vehicleTypeId),
+        }));
         updatePayload.invoice_branch = transportForm.invoiceBranch || "";
       } else {
         updatePayload.transport_company_id = Number(transportForm.transportCompanyId || "");
