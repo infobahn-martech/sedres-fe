@@ -398,11 +398,11 @@ body .modal.ctm-delete-confirm-modal.show .modal-dialog {
     color: #00368c;
     background: rgba(0, 54, 140, 0.08);
   }
+}
 
-  &.ctm-tab-delete-btn:hover {
-    color: #ef4444;
-    background: rgba(239, 68, 68, 0.08);
-  }
+.ctm-tab-pill.is-disabled .ctm-tab-pill-name,
+.ctm-subtab-pill.is-disabled .ctm-tab-pill-name {
+  opacity: 0.5;
 }
 
 .ctm-tab-name-input {

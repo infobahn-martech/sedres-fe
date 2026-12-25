@@ -69,13 +69,13 @@ const useFormTemplateReducer = create((set) => ({
     }
   },
 
-  // System bindings depend on the call type, so they're returned to the caller
-  // (the template builder keeps them per call type) rather than cached globally.
+  // System bindings depend on the billing entity, so they're returned to the caller
+  // rather than cached globally.
   // Resolves to null on failure.
-  getSystemBindings: async ({ callTypeId, entityId }) => {
+  getSystemBindings: async ({ entityId }) => {
     try {
       set({ isLoadingSystemBindings: true });
-      const { data } = await formTemplateService.getSystemBindings(callTypeId, entityId);
+      const { data } = await formTemplateService.getSystemBindings(entityId);
       set({ isLoadingSystemBindings: false });
       return data?.data ?? [];
     } catch (error) {

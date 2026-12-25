@@ -160,6 +160,7 @@ const normalizeStructureTab = (tab) => ({
     key: tab.tab_key ?? compactName(tab.tab_name),
     name: tab.tab_name ?? tab.tab_key ?? "",
     displayOrder: tab.display_order ?? 0,
+    callTypeIds: (tab.call_type_ids ?? []).map(String),
     fields: [...(tab.fields ?? [])].sort(byBindingPosition),
     sections: [...(tab.sections ?? [])].sort(byDisplayOrder),
     subTabs: [...(tab.sub_tabs ?? [])].sort(byDisplayOrder).map(normalizeStructureTab),
@@ -284,17 +285,29 @@ const mapLookupField = (lookup) => {
     };
 };
 
-const buildTabFromStructure = (st, prefix = "tab") => ({
+// A tab without call_type_ids applies to every call type.
+const isTabOnFor = (callTypeIds, callTypeId) => !callTypeIds?.length || callTypeIds.includes(callTypeId);
+
+// Switches call-type-specific tabs on or off; the others keep the user's choice.
+const applyCallType = (tabs, callTypeId) => tabs.map((tab) => ({
+    ...tab,
+    isEnabled: tab.callTypeIds?.length ? tab.callTypeIds.includes(callTypeId) : tab.isEnabled,
+    subTabs: applyCallType(tab.subTabs ?? [], callTypeId),
+}));
+
+const buildTabFromStructure = (st, isEnabledFor, prefix = "tab") => ({
     id: makeId(prefix),
     tabId: null,
     tabKey: st.key,
     name: st.name,
     sections: st.sections,
+    callTypeIds: st.callTypeIds,
+    isEnabled: isEnabledFor(st),
     fields: st.fields.map(mapSystemBindingField),
-    subTabs: st.subTabs.map((sub) => buildTabFromStructure(sub, "subtab")),
+    subTabs: st.subTabs.map((sub) => buildTabFromStructure(sub, isEnabledFor, "subtab")),
 });
 
-const buildTabsFromStructure = (structure) => structure.map((st) => buildTabFromStructure(st));
+const buildTabsFromStructure = (structure, isEnabledFor) => structure.map((st) => buildTabFromStructure(st, isEnabledFor));
 
 const matchesStructureTab = (tab, st) => (tab.tabKey
     ? tab.tabKey === st.key
@@ -306,11 +319,10 @@ const hasUserContent = (tab) => (tab.fields ?? []).some((f) => !f.systemBindingK
     || (tab.subTabs ?? []).some((sub) => !sub.tabKey || hasUserContent(sub));
 
 // Merges builder tabs (or subtabs) with one structure level. Matching tabs are
-// synced in place (keeping their id, renames and user fields); system tabs of
-// the previous call type that this one lacks are dropped when untouched; with
-// addMissing, structure tabs not present yet are inserted after their
-// structure predecessor.
-const syncTabList = (tabs, structureTabs, previousTabKeys, addMissing, prefix = "tab") => {
+// synced in place (keeping their id, renames, toggles and user fields); system
+// tabs the new structure lacks are dropped when untouched; structure tabs not
+// present yet are inserted after their structure predecessor.
+const syncTabList = (tabs, structureTabs, previousTabKeys, isEnabledFor, prefix = "tab") => {
     const used = new Set();
     const result = [];
     tabs.forEach((tab) => {
@@ -321,30 +333,29 @@ const syncTabList = (tabs, structureTabs, previousTabKeys, addMissing, prefix = 
                 ...tab,
                 tabKey: st.key,
                 sections: st.sections,
+                callTypeIds: st.callTypeIds,
                 fields: sortFieldsByLayout(syncSystemBindingFields(tab.fields ?? [], st.fields, tab.removedBindingKeys)),
-                subTabs: syncTabList(tab.subTabs ?? [], st.subTabs, previousTabKeys, addMissing, "subtab"),
+                subTabs: syncTabList(tab.subTabs ?? [], st.subTabs, previousTabKeys, isEnabledFor, "subtab"),
             });
             return;
         }
         if (tab.tabKey && previousTabKeys.has(tab.tabKey) && !hasUserContent(tab)) return;
         result.push(tab);
     });
-    if (addMissing) {
-        structureTabs.forEach((st, i) => {
-            if (used.has(st.key)) return;
-            const prevKey = structureTabs.slice(0, i).reverse().map((s) => s.key)
-                .find((k) => result.some((t) => t.tabKey === k));
-            const at = prevKey ? result.findIndex((t) => t.tabKey === prevKey) + 1 : 0;
-            result.splice(at, 0, buildTabFromStructure(st, prefix));
-        });
-    }
+    structureTabs.forEach((st, i) => {
+        if (used.has(st.key)) return;
+        const prevKey = structureTabs.slice(0, i).reverse().map((s) => s.key)
+            .find((k) => result.some((t) => t.tabKey === k));
+        const at = prevKey ? result.findIndex((t) => t.tabKey === prevKey) + 1 : 0;
+        result.splice(at, 0, buildTabFromStructure(st, isEnabledFor, prefix));
+    });
     return result;
 };
 
 // Same dual-shape acceptance as mapTemplateField, for a tab/subtab's own name
 // (name vs. tab_label) and its list of subtabs (subTabs vs. the API's subtabs).
-// A template with no tabs yields none — the structure is only built once a
-// call type is chosen (see applyStructure in the builder). Sections and locked
+// A template with no tabs yields none — the structure is built once
+// system_bindings loads (see applyStructure in the builder). Sections and locked
 // fields are synced from system_bindings once it loads.
 const buildTabsFromTemplate = (template) => {
     if (!template?.tabs?.length) return [];
@@ -354,6 +365,7 @@ const buildTabsFromTemplate = (template) => {
         tabKey: tab.tabKey ?? tab.tab_key ?? null,
         name: tab.name ?? tab.tab_label ?? "",
         sections: tab.sections ?? [],
+        isEnabled: String(tab.is_enabled ?? 1) !== "0",
         // Saved email_preview of 0 means the user removed the preview section.
         emailPreviewOff: String(tab.emailPreview ?? tab.email_preview ?? "") === "0",
         fields: sortFieldsByLayout((tab.fields ?? []).map(mapTemplateField)),
@@ -789,7 +801,7 @@ function PreviewPlaceholder({ needsCallType, hasBoards, hasCallType, hasName, bi
             <div className="ctm-preview-placeholder" role="alert">
                 <span className="ctm-placeholder-icon is-error"><FiAlertCircle size={22} /></span>
                 <h4 className="ctm-placeholder-title">Couldn&apos;t load the template structure</h4>
-                <p className="ctm-placeholder-text">Something went wrong while fetching the tabs for this call type.</p>
+                <p className="ctm-placeholder-text">Something went wrong while fetching the tabs.</p>
                 <button type="button" className="ctm-placeholder-btn" onClick={onRetry}>
                     <FiRotateCcw size={13} /> Try again
                 </button>
@@ -849,7 +861,18 @@ function PreviewPlaceholder({ needsCallType, hasBoards, hasCallType, hasName, bi
     );
 }
 
-// Small × pinned to the top-right corner of a preview tab/subtab/field.
+// On/off switch of a tab/subtab pill; clicks don't select the pill.
+function TabToggle({ tab, onToggle }) {
+    const isEnabled = tab.isEnabled !== false;
+    return (
+        <label className="ctm-toggle" title={isEnabled ? "Turn off" : "Turn on"} onClick={(e) => e.stopPropagation()}>
+            <input type="checkbox" checked={isEnabled} onChange={onToggle} aria-label={`Enable ${tab.name}`} />
+            <span className="ctm-toggle-slider" />
+        </label>
+    );
+}
+
+// Small × pinned to the top-right corner of a preview field.
 function PreviewCloseButton({ label, onClick }) {
     return (
         <button
@@ -913,8 +936,8 @@ function TemplateBuilderBody({ initialTemplate = null, onClose, onSaved }) {
     const [activeTabId, setActiveTabId] = useState(() => tabs[0]?.id);
     const [activeSubTabId, setActiveSubTabId] = useState(() => tabs[0]?.subTabs?.[0]?.id ?? null);
     // Latest state for the async bindings callback, which would otherwise see a stale closure.
-    const latestRef = useRef({ tabs, structure, activeTabId });
-    latestRef.current = { tabs, structure, activeTabId };
+    const latestRef = useRef({ tabs, structure, activeTabId, callTypeId });
+    latestRef.current = { tabs, structure, activeTabId, callTypeId };
     const [addingTab, setAddingTab] = useState(false);
     const [newTabName, setNewTabName] = useState("");
     const [editingTabId, setEditingTabId] = useState(null);
@@ -981,6 +1004,7 @@ function TemplateBuilderBody({ initialTemplate = null, onClose, onSaved }) {
         ? (activeTab.subTabs.find((s) => s.id === activeSubTabId) ?? activeTab.subTabs[0])
         : null;
     const activeFields = hasSubTabs ? (activeSubTab?.fields ?? []) : (activeTab?.fields ?? []);
+    const isScopeDisabled = activeTab?.isEnabled === false || activeSubTab?.isEnabled === false;
     // Fixed system sections (e.g. Export Approval) of the active tab/subtab —
     // rendered read-only instead of the editable field list.
     const activeSections = (hasSubTabs ? activeSubTab?.sections : activeTab?.sections) ?? [];
@@ -1022,10 +1046,14 @@ function TemplateBuilderBody({ initialTemplate = null, onClose, onSaved }) {
         setBillingEntityId(snapshot.billingEntityId);
         setPortId(snapshot.portId);
         setCallTypeId(snapshot.callTypeId);
-        // Drop any bindings request still in flight for the call type being undone.
-        bindingsRequestRef.current += 1;
-        setIsLoadingBindings(false);
         setBindingsError(false);
+        if (snapshot.structure.length) {
+            // Drop any bindings request still in flight for the change being undone.
+            bindingsRequestRef.current += 1;
+            setIsLoadingBindings(false);
+        } else {
+            loadSystemBindings({ entityId: snapshot.billingEntityId });
+        }
         setStructure(snapshot.structure);
         setTabs(snapshot.tabs);
         setHiddenEmailPreviewIds(snapshot.hiddenEmailPreviewIds);
@@ -1122,25 +1150,26 @@ function TemplateBuilderBody({ initialTemplate = null, onClose, onSaved }) {
         getMasterLookups();
     }, [needsMasterLookups, masterLookups, getMasterLookups]);
 
-    // Applies a call type's card structure. With no tabs yet (new template) the
-    // whole structure is built from it. Otherwise tabs/subtabs are matched to the
+    // Applies the card structure. With no tabs yet (new template) the whole
+    // structure is built from it. Otherwise tabs/subtabs are matched to the
     // structure (by key, else by name) and their locked fields and sections are
-    // synced; fields and tabs the user added are kept. With addMissing (a call
-    // type change) structure tabs the template lacks are added, and untouched
-    // system tabs of the previous call type are dropped.
-    const applyStructure = (nextStructure, { addMissing }) => {
-        const { tabs: currentTabs, structure: previousStructure, activeTabId: currentActiveTabId } = latestRef.current;
+    // synced; fields and tabs the user added are kept. Tabs a saved template
+    // lacks are added switched off.
+    const applyStructure = (nextStructure) => {
+        const { tabs: currentTabs, structure: previousStructure, activeTabId: currentActiveTabId, callTypeId: currentCallTypeId } = latestRef.current;
+        const isEnabledFor = (st) => !isEditMode && isTabOnFor(st.callTypeIds, currentCallTypeId);
         setStructure(nextStructure);
 
         if (!currentTabs.length) {
-            const nextTabs = buildTabsFromStructure(nextStructure);
+            // A saved template without tabs has nothing to preserve, so it starts like a new one.
+            const nextTabs = buildTabsFromStructure(nextStructure, (st) => isTabOnFor(st.callTypeIds, currentCallTypeId));
             setTabs(nextTabs);
             setActiveTabId(nextTabs[0]?.id);
             setActiveSubTabId(nextTabs[0]?.subTabs?.[0]?.id ?? null);
             return;
         }
 
-        const nextTabs = syncTabList(currentTabs, nextStructure, collectStructureTabKeys(previousStructure), addMissing);
+        const nextTabs = syncTabList(currentTabs, nextStructure, collectStructureTabKeys(previousStructure), isEnabledFor);
         setTabs(nextTabs);
         const active = nextTabs.find((t) => t.id === currentActiveTabId);
         if (!active) {
@@ -1153,25 +1182,23 @@ function TemplateBuilderBody({ initialTemplate = null, onClose, onSaved }) {
 
     // entityId defaults to the current billing entity; callers that change it
     // pass the new value explicitly since state updates aren't visible yet.
-    const loadSystemBindings = async (nextCallTypeId, { addMissing = true, entityId = billingEntityId } = {}) => {
+    const loadSystemBindings = async ({ entityId = billingEntityId } = {}) => {
         const requestId = ++bindingsRequestRef.current;
         setIsLoadingBindings(true);
         setBindingsError(false);
-        const data = await getSystemBindings({ callTypeId: nextCallTypeId, entityId });
+        const data = await getSystemBindings({ entityId });
         if (requestId !== bindingsRequestRef.current) return;
         setIsLoadingBindings(false);
         if (data) {
-            applyStructure(normalizeTemplateStructure(data), { addMissing });
+            applyStructure(normalizeTemplateStructure(data));
         } else {
             setBindingsError(true);
         }
     };
 
-    // Editing an existing template: load its call type's bindings so the
-    // locked fields are recognised and kept in step with the API.
+    // Loaded once on open; only a billing entity change fetches again.
     useEffect(() => {
-        // Existing templates keep the tabs they were saved with (no re-adding deleted ones).
-        if (seed.callTypeId) loadSystemBindings(seed.callTypeId, { addMissing: false, entityId: seed.billingEntityId });
+        loadSystemBindings({ entityId: seed.billingEntityId });
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
@@ -1181,16 +1208,13 @@ function TemplateBuilderBody({ initialTemplate = null, onClose, onSaved }) {
         setWorkspaceId(value);
         setBoardIds([]);
         if (!isCallWorkspace) return;
-        // Leaving the call workspace drops its call selections and the structure they loaded.
-        bindingsRequestRef.current += 1;
-        setIsLoadingBindings(false);
-        setBindingsError(false);
+        // Leaving the call workspace drops its call selections.
         setCallTypeId("");
         setCallTypeTouched(false);
         setBillingEntityId("");
         setPortId("");
-        setStructure([]);
-        setTabs([]);
+        setTabs((prev) => applyCallType(prev, ""));
+        if (billingEntityId) loadSystemBindings({ entityId: "" });
     };
 
     const handleCallTypeChange = (value) => {
@@ -1198,15 +1222,15 @@ function TemplateBuilderBody({ initialTemplate = null, onClose, onSaved }) {
         if (value === callTypeId) return;
         recordHistory();
         setCallTypeId(value);
-        if (value) loadSystemBindings(value);
+        setTabs((prev) => applyCallType(prev, value));
     };
 
-    // Bindings can differ per billing entity, so re-fetch them for the selected call type.
+    // Billing fields are filled from the billing entity, so re-fetch the bindings.
     const handleBillingEntityChange = (value) => {
         if (value === billingEntityId) return;
         recordHistory();
         setBillingEntityId(value);
-        if (callTypeId) loadSystemBindings(callTypeId, { entityId: value });
+        loadSystemBindings({ entityId: value });
     };
 
     // Writes to the currently active fields scope — the active sub-tab's fields
@@ -1270,17 +1294,9 @@ function TemplateBuilderBody({ initialTemplate = null, onClose, onSaved }) {
         setEditingTabName("");
     };
 
-    const handleDeleteTab = (tabId) => {
-        if (tabs.length <= 1) return;
+    const handleToggleTab = (tabId) => {
         recordHistory();
-        setTabs((prev) => {
-            const next = prev.filter((t) => t.id !== tabId);
-            if (activeTabId === tabId) {
-                setActiveTabId(next[0]?.id);
-                setActiveSubTabId(next[0]?.subTabs?.[0]?.id ?? null);
-            }
-            return next;
-        });
+        setTabs((prev) => prev.map((t) => (t.id === tabId ? { ...t, isEnabled: t.isEnabled === false } : t)));
     };
 
     const handleTabDragEnd = () => {
@@ -1349,18 +1365,13 @@ function TemplateBuilderBody({ initialTemplate = null, onClose, onSaved }) {
         setEditingSubTabName("");
     };
 
-    const handleDeleteSubTab = (subTabId) => {
+    const handleToggleSubTab = (subTabId) => {
         recordHistory();
-        setTabs((prev) => prev.map((t) => {
-            if (t.id !== activeTabId) return t;
-            const nextSubTabs = (t.subTabs ?? []).filter((s) => s.id !== subTabId);
-            return { ...t, subTabs: nextSubTabs };
-        }));
-        setActiveSubTabId((prev) => {
-            if (prev !== subTabId) return prev;
-            const remaining = (activeTab?.subTabs ?? []).filter((s) => s.id !== subTabId);
-            return remaining[0]?.id ?? null;
-        });
+        setTabs((prev) => prev.map((t) => (
+            t.id === activeTabId
+                ? { ...t, subTabs: t.subTabs.map((s) => (s.id === subTabId ? { ...s, isEnabled: s.isEnabled === false } : s)) }
+                : t
+        )));
     };
 
     // Lookup fields already in the active tab/subtab aren't offered again.
@@ -1632,6 +1643,7 @@ function TemplateBuilderBody({ initialTemplate = null, onClose, onSaved }) {
             tab_label: tab.name,
             is_system: tab.tabKey ? 1 : 0,
             email_preview: hasEmailPreview ? 1 : 0,
+            is_enabled: tab.isEnabled === false ? 0 : 1,
             display_order: tabIndex + 1,
             // Section tabs (e.g. Export Approval) keep their system sections on
             // their own save API — only the custom fields added here are sent.
@@ -1650,6 +1662,7 @@ function TemplateBuilderBody({ initialTemplate = null, onClose, onSaved }) {
                     tab_label: sub.name,
                     is_system: sub.tabKey ? 1 : 0,
                     email_preview: subHasEmailPreview ? 1 : 0,
+                    is_enabled: sub.isEnabled === false ? 0 : 1,
                     display_order: subIndex + 1,
                     fields: buildFieldsPayload(sub.fields, { singleColumn: isOperationTab(tab) || subHasEmailPreview }),
                 };
@@ -1871,15 +1884,15 @@ function TemplateBuilderBody({ initialTemplate = null, onClose, onSaved }) {
                                 <p>
                                     {isLoadingBindings
                                         ? "Loading template structure..."
-                                        : !canAddTab
-                                            ? (isCallWorkspace ? "Select a call type to load the template structure." : "Select a workspace to start building.")
-                                            : bindingsError
-                                                ? "Couldn't load the template structure for this call type."
-                                                : isCallWorkspace ? "No tabs are configured for this call type." : "No tabs yet."}
+                                        : bindingsError
+                                            ? "Couldn't load the template structure."
+                                            : !canAddTab
+                                                ? (isCallWorkspace ? "Select a call type to start building." : "Select a workspace to start building.")
+                                                : "No tabs yet."}
                                 </p>
-                                {!isLoadingBindings && canAddTab && (
+                                {!isLoadingBindings && (bindingsError || canAddTab) && (
                                     bindingsError ? (
-                                        <button type="button" className="ctm-add-tab-btn" onClick={() => loadSystemBindings(callTypeId)}>
+                                        <button type="button" className="ctm-add-tab-btn" onClick={() => loadSystemBindings()}>
                                             <FiRotateCcw size={13} /> Retry
                                         </button>
                                     ) : (
@@ -1915,7 +1928,7 @@ function TemplateBuilderBody({ initialTemplate = null, onClose, onSaved }) {
                                 ) : (
                                     <div
                                         key={tab.id}
-                                        className={`ctm-tab-pill ${activeTabId === tab.id ? "is-active" : ""}`}
+                                        className={`ctm-tab-pill ${activeTabId === tab.id ? "is-active" : ""} ${tab.isEnabled === false ? "is-disabled" : ""}`}
                                         onClick={() => handleSelectTab(tab)}
                                     >
                                         <span className="ctm-tab-pill-name">{tab.name}</span>
@@ -1927,16 +1940,7 @@ function TemplateBuilderBody({ initialTemplate = null, onClose, onSaved }) {
                                         >
                                             <FiEdit2 size={12} />
                                         </button>
-                                        {tabs.length > 1 && (
-                                            <button
-                                                type="button"
-                                                className="ctm-tab-icon-btn ctm-tab-delete-btn"
-                                                aria-label="Delete tab"
-                                                onClick={(e) => { e.stopPropagation(); handleDeleteTab(tab.id); }}
-                                            >
-                                                <FiTrash2 size={12} />
-                                            </button>
-                                        )}
+                                        <TabToggle tab={tab} onToggle={() => handleToggleTab(tab.id)} />
                                     </div>
                                 )
                             ))}
@@ -1979,7 +1983,7 @@ function TemplateBuilderBody({ initialTemplate = null, onClose, onSaved }) {
                                     ) : (
                                         <div
                                             key={sub.id}
-                                            className={`ctm-subtab-pill ${activeSubTabId === sub.id ? "is-active" : ""}`}
+                                            className={`ctm-subtab-pill ${activeSubTabId === sub.id ? "is-active" : ""} ${sub.isEnabled === false ? "is-disabled" : ""}`}
                                             onClick={() => setActiveSubTabId(sub.id)}
                                         >
                                             <span className="ctm-tab-pill-name">{sub.name}</span>
@@ -1991,14 +1995,7 @@ function TemplateBuilderBody({ initialTemplate = null, onClose, onSaved }) {
                                             >
                                                 <FiEdit2 size={11} />
                                             </button>
-                                            <button
-                                                type="button"
-                                                className="ctm-tab-icon-btn ctm-tab-delete-btn"
-                                                aria-label="Delete subtab"
-                                                onClick={(e) => { e.stopPropagation(); handleDeleteSubTab(sub.id); }}
-                                            >
-                                                <FiTrash2 size={11} />
-                                            </button>
+                                            <TabToggle tab={sub} onToggle={() => handleToggleSubTab(sub.id)} />
                                         </div>
                                     )
                                 ))}
@@ -2140,7 +2137,7 @@ function TemplateBuilderBody({ initialTemplate = null, onClose, onSaved }) {
                                     hasCallType={Boolean(callTypeId)}
                                     hasName={Boolean(templateName.trim())}
                                     bindingsError={bindingsError}
-                                    onRetry={() => loadSystemBindings(callTypeId)}
+                                    onRetry={() => loadSystemBindings()}
                                 />
                             )
                         ) : (
@@ -2153,6 +2150,7 @@ function TemplateBuilderBody({ initialTemplate = null, onClose, onSaved }) {
 
                             <div className="cardform-tabs">
                                 {tabs.map((tab, idx) => {
+                                    if (tab.isEnabled === false) return null;
                                     const isReorderable = idx > 0;
                                     const tabDragClass = [
                                         isReorderable && "ctm-preview-tab-draggable",
@@ -2184,9 +2182,6 @@ function TemplateBuilderBody({ initialTemplate = null, onClose, onSaved }) {
                                         >
                                             {tab.name}
                                         </button>
-                                        {idx > 0 && (
-                                            <PreviewCloseButton label={`Delete ${tab.name} tab`} onClick={() => handleDeleteTab(tab.id)} />
-                                        )}
                                     </span>
                                     );
                                 })}
@@ -2194,9 +2189,9 @@ function TemplateBuilderBody({ initialTemplate = null, onClose, onSaved }) {
 
                             <div className="operation-wrapper">
                                 <div className="operation-content-container">
-                                    {hasSubTabs && (
+                                    {hasSubTabs && activeTab.isEnabled !== false && (
                                         <div className="operation-left">
-                                            {activeTab.subTabs.map((sub) => (
+                                            {activeTab.subTabs.filter((sub) => sub.isEnabled !== false).map((sub) => (
                                                 <div key={sub.id} className="ctm-preview-closable ctm-preview-closable--block">
                                                     <button
                                                         type="button"
@@ -2205,19 +2200,20 @@ function TemplateBuilderBody({ initialTemplate = null, onClose, onSaved }) {
                                                     >
                                                         {sub.name}
                                                     </button>
-                                                    <PreviewCloseButton label={`Delete ${sub.name} subtab`} onClick={() => handleDeleteSubTab(sub.id)} />
                                                 </div>
                                             ))}
                                         </div>
                                     )}
 
                                     <div className={`operation-right${featurePreviewKind ? " operation-right--feature-preview" : ""}`}>
-                                        {isEmailPreviewRemoved && !featurePreviewKind && !isSectionScope && (
+                                        {isEmailPreviewRemoved && !featurePreviewKind && !isSectionScope && !isScopeDisabled && (
                                             <button type="button" className="ctm-add-tab-btn ctm-add-email-preview-btn" onClick={handleAddEmailPreview}>
                                                 + Add Email Preview
                                             </button>
                                         )}
-                                        {featurePreviewKind ? (
+                                        {isScopeDisabled ? (
+                                            <p className="ct-summary-no-fields">This tab is turned off. Turn it on to preview it.</p>
+                                        ) : featurePreviewKind ? (
                                             <TemplateFeaturePreview kind={featurePreviewKind} />
                                         ) : isSectionScope ? (
                                             <div className="ctm-sys-scope">

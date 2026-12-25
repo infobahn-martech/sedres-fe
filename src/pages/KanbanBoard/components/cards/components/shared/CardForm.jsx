@@ -2502,9 +2502,6 @@ function CardForm({
     return base;
   }, [card, cardMetaFromSnapshot, isGROStyleView, groHeaderMeta?.title]);
 
-  // Husbandry Call (call_type_id === "4") has no Operation stage.
-  const isHusbandryCall = String(formValues.call_type_id ?? "") === "4";
-
   // Launch Hire is a call-level capability (get_call_detail launch_hire flag).
   // Husbandry's Launch Hire checkbox/fields only show once the snapshot
   // confirms it's explicitly enabled (1) for this call.
@@ -2554,12 +2551,11 @@ function CardForm({
       const withExport = !fromTemplate && showExportTabs && !isDAModule && !isSimplifiedMode
         ? withExportTabs(base)
         : base;
-      const withHusbandryCall = isHusbandryCall ? withExport.filter((tab) => tab !== "Operation") : withExport;
-      const withLockOperation = lockOperation ? withHusbandryCall.filter((tab) => tab !== "Operation") : withHusbandryCall;
+      const withLockOperation = lockOperation ? withExport.filter((tab) => tab !== "Operation") : withExport;
       // Links belongs to the card popup for every tab set (built-in, DA, simplified, template).
       return [...filterTabsByCardPermission(withLockOperation), ...(isAddMode ? [] : [LINKS_TAB])];
     },
-    [showExportTabs, isDAModule, isSimplifiedMode, isHusbandryCall, filterTabsByCardPermission, isAddMode]
+    [showExportTabs, isDAModule, isSimplifiedMode, filterTabsByCardPermission, isAddMode]
   );
 
   const TOP_TABS = useMemo(() => {
@@ -2624,12 +2620,6 @@ function CardForm({
       setActiveTopTab(defaultTab);
     }
   }, [lockOperationForExport, activeTopTab, defaultTab]);
-
-  useEffect(() => {
-    if (isHusbandryCall && activeTopTab === "Operation") {
-      setActiveTopTab(defaultTab);
-    }
-  }, [isHusbandryCall, activeTopTab, defaultTab]);
 
   // KANBAN_CARD permissions removed the active tab (e.g. role's Appointment
   // Details/Operation/Husbandry access was revoked) — fall back to the first
