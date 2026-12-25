@@ -277,6 +277,8 @@ export const parseGenericThenAction = (savedAction, groupType) => {
   let listMode = DEFAULT_LIST_MODE;
   const position = positionFromProperties(savedAction.properties ?? []);
   let pendingKey = null;
+  // Name of the saved batch move position, shown until a new one is picked.
+  let batchMoveLabel = '';
 
   const flushPending = () => {
     if (pendingKey != null) fields[pendingKey] = NONE_FIELD_CHECKED;
@@ -303,6 +305,7 @@ export const parseGenericThenAction = (savedAction, groupType) => {
       return;
     }
     if (prop.property_key === 'field_value') {
+      if (pendingKey === 'batch_move_position') batchMoveLabel = prop.property_value_label ?? '';
       if (pendingKey != null && fields[pendingKey] === undefined) {
         fields[pendingKey] = String(prop.property_value ?? '');
       } else if (pendingKey != null) {
@@ -321,6 +324,7 @@ export const parseGenericThenAction = (savedAction, groupType) => {
     deadlines: fields[SET_DEADLINE_FIELD_KEY] !== undefined ? { [SET_DEADLINE_FIELD_KEY]: deadline } : {},
     listModes: fields[SET_TAGS_FIELD_KEY] !== undefined ? { [SET_TAGS_FIELD_KEY]: listMode } : {},
     position,
+    batchMoveLabel,
     noFields: (savedAction.properties ?? []).length === 0 && savedFilterConditions.length === 0,
     filterConditions: parseFilterConditions(savedFilterConditions),
   };

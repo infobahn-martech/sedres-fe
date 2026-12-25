@@ -11,7 +11,7 @@ const hasPosition = (position) => Boolean(position.boardId || position.workflowI
 
 // "Move card to / Choose where to move" card of the Move the card THEN action. The target is
 // picked on the Board Minimap; only ids are kept, the names shown here are looked up.
-function MoveTargetAction({ position, title = 'Move card to', defaultBoardId = '', embedded = false, startOpen = false, emptyLabel = 'Choose where to move', cellOnly = false, labelPrefix = '', onEdit = null, onChange }) {
+function MoveTargetAction({ position, title = 'Move card to', defaultBoardId = '', embedded = false, startOpen = false, emptyLabel = 'Choose where to move', cellOnly = false, labelPrefix = '', onEdit = null, disabledBoardIds, allowLaneOnly, onChange }) {
   const [isOpen, setIsOpen] = useState(startOpen);
   const [showMinimap, setShowMinimap] = useState(false);
   const [minimapBoardId, setMinimapBoardId] = useState(position.boardId);
@@ -62,6 +62,8 @@ function MoveTargetAction({ position, title = 'Move card to', defaultBoardId = '
       value={position}
       boardId={minimapBoardId}
       cellOnly={cellOnly}
+      disabledBoardIds={disabledBoardIds}
+      allowLaneOnly={allowLaneOnly}
       onBoardChange={setMinimapBoardId}
       onPick={(next) => { onChange(next); setShowMinimap(false); }}
       onClose={() => setShowMinimap(false)}
@@ -127,6 +129,8 @@ MoveTargetAction.propTypes = {
   cellOnly: PropTypes.bool,
   labelPrefix: PropTypes.string,
   onEdit: PropTypes.func,
+  disabledBoardIds: PropTypes.arrayOf(PropTypes.string),
+  allowLaneOnly: PropTypes.bool,
   onChange: PropTypes.func.isRequired,
 };
 

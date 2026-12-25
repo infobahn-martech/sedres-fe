@@ -39,7 +39,7 @@ ColorFill.propTypes = { color: PropTypes.string };
 // With workflowOnly only the workflow title bar is selectable. With allowStagePick a stage band
 // picks every column of that stage. With cellOnly just one cell (column + lane) can be picked.
 function BoardMinimapModal({
-  show, value, boardId, onBoardChange, onPick, onClose, columnOnly = false, laneOnly = false, workflowOnly = false, allowStagePick = false, allowLaneOnly = true, cellOnly = false,
+  show, value, boardId, onBoardChange, onPick, onClose, columnOnly = false, laneOnly = false, workflowOnly = false, allowStagePick = false, allowLaneOnly = true, cellOnly = false, disabledBoardIds = EMPTY_LIST,
 }) {
   const {
     boardPickerWorkspaces: workspaces, getBoardPickerWorkspaces, boardWorkflowsByBoard, boardWorkflowsStatus, getBoardWorkflows,
@@ -84,8 +84,9 @@ function BoardMinimapModal({
 
   // No board chosen yet: start on the first board of any workspace.
   useEffect(() => {
-    if (!show || boardId || !boards[0]) return;
-    onBoardChange(String(boards[0].board_id));
+    const first = boards.find((b) => !disabledBoardIds.includes(String(b.board_id)));
+    if (!show || boardId || !first) return;
+    onBoardChange(String(first.board_id));
   }, [show, boardId, boards]);
 
   useEffect(() => {
@@ -351,7 +352,8 @@ function BoardMinimapModal({
                             <button
                               type="button"
                               key={board.board_id}
-                              className={`board-minimap-picker-tile${String(board.board_id) === String(boardId) ? ' board-minimap-picker-tile--selected' : ''}`}
+                              className={`board-minimap-picker-tile${String(board.board_id) === String(boardId) ? ' board-minimap-picker-tile--selected' : ''}${disabledBoardIds.includes(String(board.board_id)) ? ' opacity-50' : ''}`}
+                              disabled={disabledBoardIds.includes(String(board.board_id))}
                               onClick={() => handlePickBoard(board)}
                             >
                               <span className="board-minimap-picker-tile-name">{board.board_name}</span>
@@ -389,6 +391,7 @@ BoardMinimapModal.propTypes = {
   allowStagePick: PropTypes.bool,
   allowLaneOnly: PropTypes.bool,
   cellOnly: PropTypes.bool,
+  disabledBoardIds: PropTypes.arrayOf(PropTypes.string),
 };
 
 export default BoardMinimapModal;

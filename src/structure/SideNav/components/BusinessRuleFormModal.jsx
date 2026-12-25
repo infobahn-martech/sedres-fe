@@ -421,8 +421,14 @@ const isWhenValueField = (f) => f.fieldType === 'regular' && WHEN_VALUE_FIELD_KE
 // SO item codes / Checklist items take several values, but their field details don't say is_multiple.
 const asMultiValue = (details) => details && { ...details, is_multiple: 1 };
 
-// WHEN operators of a value-taking field: one of the picked values added (contains) or removed (not_contains).
+// WHEN operators of a value-taking field: one of the picked values added (contains), removed
+// (not_contains) or changed. "value stays the same" is AND only, the backend refuses it in WHEN.
 const WHEN_VALUE_OPERATOR_KEYS = ['contains', 'not_contains'];
+const isWhenValueOperator = (op) =>
+  WHEN_VALUE_OPERATOR_KEYS.includes(getOperatorKey(op)) || String(op.operator_label).toLowerCase() === 'value changed';
+
+// In WHEN, SO item codes' contains / not contains mean a line was added / removed.
+const WHEN_SO_OPERATOR_LABELS = { contains: 'is added', not_contains: 'is removed' };
 
 // A library field is listed once, so a saved id can be another template's id of the same field.
 const isSameCustomField = (field, id) =>
@@ -7929,21 +7935,24 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
                           const details = fieldDetailsByKey[`${field.fieldType}-${field.fieldId}`];
                           const isChecklist = isChecklistField(details);
                           if (!isWhenValueField(field) && !isChecklist) return null;
-                          const whenOperators = (details?.operators ?? []).filter((op) => WHEN_VALUE_OPERATOR_KEYS.includes(getOperatorKey(op)));
+                          const whenOperators = (details?.operators ?? []).filter((op) => isChecklist || isWhenValueOperator(op));
                           const whenOperator = whenOperators.find((op) => getOperatorKey(op) === field.operatorKey);
+                          const operatorSelect = (
+                            <select
+                              className="form-select form-select-sm w-auto"
+                              value={field.operatorKey ?? ''}
+                              onChange={(e) => handleChangeWhenFieldValue(field.id, { operatorKey: e.target.value, ...(e.target.value || isChecklist ? {} : { value: '' }) })}
+                              aria-label={`Operator of ${field.fieldLabel}`}
+                            >
+                              <option value="">Any change</option>
+                              {whenOperators.map((op) => (
+                                <option key={getOperatorKey(op)} value={getOperatorKey(op)}>{(field.fieldKey === 'so_item_codes' && WHEN_SO_OPERATOR_LABELS[getOperatorKey(op)]) || op.operator_label}</option>
+                              ))}
+                            </select>
+                          );
                           return (
                             <>
-                              <select
-                                className="form-select form-select-sm w-auto"
-                                value={field.operatorKey ?? ''}
-                                onChange={(e) => handleChangeWhenFieldValue(field.id, { operatorKey: e.target.value, ...(e.target.value || isChecklist ? {} : { value: '' }) })}
-                                aria-label={`Operator of ${field.fieldLabel}`}
-                              >
-                                <option value="">Any change</option>
-                                {whenOperators.map((op) => (
-                                  <option key={getOperatorKey(op)} value={getOperatorKey(op)}>{op.operator_label}</option>
-                                ))}
-                              </select>
+                              {!isChecklist && operatorSelect}
                               {(whenOperator || isChecklist) && (
                                 <BusinessRuleFieldValue
                                   details={isChecklist ? details : asMultiValue(details)}
@@ -7953,6 +7962,7 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
                                   onChange={(val) => handleChangeWhenFieldValue(field.id, { value: val })}
                                 />
                               )}
+                              {isChecklist && operatorSelect}
                             </>
                           );
                         })()}
@@ -8065,6 +8075,53 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
                     ? operators.filter((op) => op.operator_label.toLowerCase().includes(operatorFilterQuery))
                     : operators;
 
+                  const operatorControl = showOperator && (
+                    <div className="board-minimap-picker-wrap br-condition-operator-wrap">
+                      <button
+                        type="button"
+                        ref={isOperatorOpen ? conditionOperatorTriggerRef : undefined}
+                        className="br-condition-operator-trigger"
+                        onClick={() => handleToggleConditionOperator(cond.id)}
+                        aria-haspopup="listbox"
+                        aria-expanded={isOperatorOpen}
+                      >
+                        {operatorHead || 'Select operator'}
+                        <FiChevronDown size={14} aria-hidden />
+                      </button>
+
+                      {isOperatorOpen && (
+                        <div className="board-minimap-picker-panel br-condition-operator-panel" ref={conditionOperatorPanelRef}>
+                          <div className="board-minimap-picker-search">
+                            <FiFilter size={16} className="board-minimap-picker-search-icon" aria-hidden />
+                            <input
+                              type="text"
+                              placeholder="Filter"
+                              value={conditionOperatorFilterText}
+                              onChange={(e) => setConditionOperatorFilterText(e.target.value)}
+                              autoFocus
+                            />
+                          </div>
+                          <div className="board-minimap-picker-scroll">
+                            {filteredConditionOperators.length === 0 ? (
+                              <div className="br-property-picker-empty">No matches</div>
+                            ) : (
+                              filteredConditionOperators.map((op) => (
+                                <button
+                                  type="button"
+                                  key={getOperatorId(op)}
+                                  className="br-condition-operator-option"
+                                  onClick={() => handleSelectConditionOperator(cond.id, op)}
+                                >
+                                  {op.operator_label}
+                                </button>
+                              ))
+                            )}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+
                   return (
                     <div key={cond.id} className="business-rule-form-filter-row business-rule-form-filter-row--multi">
                       {!isTriggerDefault && (
@@ -8085,52 +8142,7 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
                         >
                           {cond.fieldLabel || 'Select property'}
                         </button>
-                        {showOperator && (
-                          <div className="board-minimap-picker-wrap br-condition-operator-wrap">
-                            <button
-                              type="button"
-                              ref={isOperatorOpen ? conditionOperatorTriggerRef : undefined}
-                              className="br-condition-operator-trigger"
-                              onClick={() => handleToggleConditionOperator(cond.id)}
-                              aria-haspopup="listbox"
-                              aria-expanded={isOperatorOpen}
-                            >
-                              {operatorHead || 'Select operator'}
-                              <FiChevronDown size={14} aria-hidden />
-                            </button>
-
-                            {isOperatorOpen && (
-                              <div className="board-minimap-picker-panel br-condition-operator-panel" ref={conditionOperatorPanelRef}>
-                                <div className="board-minimap-picker-search">
-                                  <FiFilter size={16} className="board-minimap-picker-search-icon" aria-hidden />
-                                  <input
-                                    type="text"
-                                    placeholder="Filter"
-                                    value={conditionOperatorFilterText}
-                                    onChange={(e) => setConditionOperatorFilterText(e.target.value)}
-                                    autoFocus
-                                  />
-                                </div>
-                                <div className="board-minimap-picker-scroll">
-                                  {filteredConditionOperators.length === 0 ? (
-                                    <div className="br-property-picker-empty">No matches</div>
-                                  ) : (
-                                    filteredConditionOperators.map((op) => (
-                                      <button
-                                        type="button"
-                                        key={getOperatorId(op)}
-                                        className="br-condition-operator-option"
-                                        onClick={() => handleSelectConditionOperator(cond.id, op)}
-                                      >
-                                        {op.operator_label}
-                                      </button>
-                                    ))
-                                  )}
-                                </div>
-                              </div>
-                            )}
-                          </div>
-                        )}
+                        {!isChecklistField(details) && operatorControl}
                       </div>
                       {detailsLoading && <span className="business-rule-form-condition-loading">Loading...</span>}
 
@@ -8244,6 +8256,7 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
                           )}
                         </div>
                       ))}
+                      {isChecklistField(details) && <div>{operatorControl}</div>}
                     </div>
                   );
                 })}
