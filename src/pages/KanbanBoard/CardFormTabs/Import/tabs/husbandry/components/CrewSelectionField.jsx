@@ -38,7 +38,7 @@ const linkButtonStyle = {
  * In uploadMode (service opened straight from the service overview) it shows a crew list upload instead: the file is
  * imported via crew/import_crew_ai_no_movement (call_id + files[]) and the newly imported crew are selected automatically.
  */
-const CrewSelectionField = ({ callId, selected, onChange, accent = "purple", onGoToCrew, uploadMode = false, error = "", savedCrew }) => {
+const CrewSelectionField = ({ callId, selected, onChange, accent = "purple", onGoToCrew, uploadMode = false, error = "", savedCrew, onOptionsChange }) => {
   const importCrewFileNoMovement = useCrewReducer((state) => state.importCrewFileNoMovement);
   const saveCrewData = useCrewReducer((state) => state.saveCrewData);
   const deleteCrew = useCrewReducer((state) => state.deleteCrew);
@@ -81,6 +81,10 @@ const CrewSelectionField = ({ callId, selected, onChange, accent = "purple", onG
       cancelled = true;
     };
   }, [callId]);
+
+  useEffect(() => {
+    onOptionsChange?.(crewOptions);
+  }, [crewOptions, onOptionsChange]);
 
   // Re-select a saved request's crew once the roster is in. Not keyed on onChange, so user edits are kept.
   useEffect(() => {
@@ -280,6 +284,8 @@ CrewSelectionField.propTypes = {
   uploadMode: PropTypes.bool,
   /** Crew of an already saved request, each with a crew_id. */
   savedCrew: PropTypes.array,
+  /** Receives the crew roster options whenever they change. */
+  onOptionsChange: PropTypes.func,
   /** Inline validation message (e.g. crew required). */
   error: PropTypes.string,
 };
