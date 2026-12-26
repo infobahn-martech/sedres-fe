@@ -80,8 +80,8 @@ function TripDetails({ row }) {
                 to={row.to}
                 fromDet={row.fromDet}
                 toDet={row.toDet}
-                status={row.status}
-                options={DRIVER_STATUS_OPTIONS}
+                status={row.driverStatus || row.status}
+                options={DRIVER_STATUS_OPTIONS.map((option) => ({ ...option, time: row.stepTimes[option.value] }))}
                 tapToSave
                 rawPickup={row.rawPickup}
                 rawDropOff={row.rawDropOff}

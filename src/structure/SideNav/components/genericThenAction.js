@@ -72,6 +72,9 @@ export const hasSetToPhrase = (field) => !isCustomGenericField(field)
 export const isCopyValuesAction = (action) => String(action?.group_type ?? '').startsWith('copy_');
 // Sent as copy_field + the field's key (custom fields as custom_field_id only); this one is its own property.
 const COPY_FIELD_PROPERTY_KEY = 'copy_field';
+export const BLINK_FIELD_KEY = 'blink_card';
+// Positions saved as "column:lane"; the API names them in property_value_label.
+const BATCH_POSITION_KEYS = ['batch_move_position', 'batch_to_position', 'batch_notify_stop_column'];
 const REMOVE_EXTRA_COMMENTS_KEY = 'remove_extra_comments';
 
 const copyFieldProperty = (key) => {
@@ -220,12 +223,27 @@ export const buildGenericThenActions = (triggerActions, genericActionValues) => 
           return;
         }
         if (fieldValue === '' || fieldValue == null) return;
+        if (key === BLINK_FIELD_KEY) {
+          // Same rows as the Update card blink action.
+          const blink = instance.blink ?? {};
+          properties.push(asProperty('field_key', key));
+          properties.push(asProperty('field_value', fieldValue));
+          properties.push(blink.untilCustomFieldId
+            ? asProperty('until_custom_field_id', String(blink.untilCustomFieldId))
+            : asProperty('until_field', blink.untilField ?? ''));
+          properties.push(asProperty('until_mode', blink.untilMode || 'updated'));
+          return;
+        }
         if (key.startsWith('custom-')) {
-          properties.push({ custom_field_id: Number(key.slice('custom-'.length)), property_value: fieldValue });
+          const customFieldId = Number(key.slice('custom-'.length));
+          // Update the batch also names the property (custom_field_27).
+          const named = instance.fields.batch_operation ? { property_key: `custom_field_${customFieldId}` } : {};
+          properties.push({ ...named, custom_field_id: customFieldId, property_value: fieldValue });
           return;
         }
         properties.push(asProperty('field_key', key));
-        if (fieldValue !== NONE_FIELD_CHECKED) properties.push(asProperty('field_value', fieldValue));
+        // A batch setting can really be "1" (repeat every 1 day), which is also the ticked marker.
+        if (fieldValue !== NONE_FIELD_CHECKED || instance.fields.batch_operation) properties.push(asProperty('field_value', fieldValue));
         (instance.extraValues?.[key] ?? []).filter((extra) => extra !== '' && extra != null).forEach((extra) => {
           properties.push(asProperty('field_key', key));
           properties.push(asProperty('field_value', extra));
@@ -245,6 +263,8 @@ export const buildGenericThenActions = (triggerActions, genericActionValues) => 
       const filterKind = getActionFilterKind(action);
       if (filterKind && filterConditions.length > 0) entry[filterKind.requestKey] = filterConditions;
       if (instance.thenActionId != null) entry.then_action_id = instance.thenActionId;
+      // The message of "Notify about the batch".
+      if (instance.fields.batch_operation === 'notify' && instance.notificationId != null) entry.notification_id = instance.notificationId;
       entries.push(entry);
     });
   });
@@ -279,6 +299,7 @@ export const parseGenericThenAction = (savedAction, groupType) => {
   let pendingKey = null;
   // Name of the saved batch move position, shown until a new one is picked.
   let batchMoveLabel = '';
+  const blink = {};
 
   const flushPending = () => {
     if (pendingKey != null) fields[pendingKey] = NONE_FIELD_CHECKED;
@@ -292,6 +313,9 @@ export const parseGenericThenAction = (savedAction, groupType) => {
     }
     if (prop.property_key === COPY_FIELD_PROPERTY_KEY) fields[prop.property_value] = NONE_FIELD_CHECKED;
     if (prop.property_key === REMOVE_EXTRA_COMMENTS_KEY && String(prop.property_value) === NONE_FIELD_CHECKED) fields[REMOVE_EXTRA_COMMENTS_KEY] = NONE_FIELD_CHECKED;
+    if (prop.property_key === 'until_field') blink.untilField = String(prop.property_value ?? '');
+    if (prop.property_key === 'until_custom_field_id') blink.untilCustomFieldId = String(prop.property_value ?? '');
+    if (prop.property_key === 'until_mode') blink.untilMode = String(prop.property_value ?? '');
     if (prop.property_key === 'list_mode') listMode = String(prop.property_value ?? '') || listMode;
     if (prop.property_key === 'deadline_mode') deadline.mode = String(prop.property_value ?? '') || deadline.mode;
     if (prop.property_key === 'deadline_days') deadline.days = String(prop.property_value ?? '0');
@@ -305,7 +329,7 @@ export const parseGenericThenAction = (savedAction, groupType) => {
       return;
     }
     if (prop.property_key === 'field_value') {
-      if (pendingKey === 'batch_move_position') batchMoveLabel = prop.property_value_label ?? '';
+      if (BATCH_POSITION_KEYS.includes(pendingKey)) batchMoveLabel = prop.property_value_label ?? '';
       if (pendingKey != null && fields[pendingKey] === undefined) {
         fields[pendingKey] = String(prop.property_value ?? '');
       } else if (pendingKey != null) {
@@ -325,6 +349,8 @@ export const parseGenericThenAction = (savedAction, groupType) => {
     listModes: fields[SET_TAGS_FIELD_KEY] !== undefined ? { [SET_TAGS_FIELD_KEY]: listMode } : {},
     position,
     batchMoveLabel,
+    blink,
+    notificationId: savedAction.notification_id ?? null,
     noFields: (savedAction.properties ?? []).length === 0 && savedFilterConditions.length === 0,
     filterConditions: parseFilterConditions(savedFilterConditions),
   };

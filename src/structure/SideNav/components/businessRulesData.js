@@ -55,7 +55,7 @@ export const NOTIFICATION_DEFAULT_TEMPLATES = [
 // Regular fields (lowercase labels) not offered by the notification editor's "add card fields" list.
 export const NOTIFICATION_HIDDEN_CARD_FIELDS = ['priority', 'size', 'milestones'];
 // Batch values the notification editor offers on top of the backend's card fields.
-export const NOTIFICATION_BATCH_FIELDS = ['Batch number', 'Batch cards'];
+export const NOTIFICATION_BATCH_FIELDS = ['Batch number', 'Batch name', 'Batch cards', 'Batch card count', 'Batch created date', 'Batch sent date'];
 // [line label, card field]
 export const NOTIFICATION_DEFAULT_BODY_FIELDS = [
   ['Title', 'Title'], ['Description', 'Description'], ['Color', 'Color'], ['Owner', 'Owner'],

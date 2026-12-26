@@ -66,12 +66,18 @@ const useInhouseDriverReducer = create((set, get) => ({
             ? {
                 ...req,
                 status: data?.trip_status ?? tripStatus,
+                driver_status: status,
                 pickup_datetime: data?.pickup_datetime ?? (pickupDatetime || req.pickup_datetime),
                 drop_offdatetime: data?.drop_offdatetime ?? (dropOffDatetime || req.drop_offdatetime),
               }
             : req
         ),
       });
+      // Step times are stamped by the server; reload them without the table loader.
+      driverPortalService
+        .getRequestsByDriver()
+        .then(({ data: list }) => list?.data && set({ requestsData: list.data }))
+        .catch(() => {});
     } catch (error) {
       set({
         updateTripStatusError: error?.response?.data?.message ?? error.message,

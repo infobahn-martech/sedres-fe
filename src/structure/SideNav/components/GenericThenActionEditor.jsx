@@ -11,16 +11,68 @@ import DeadlineActionValue, { DeadlineModeDropdown } from './DeadlineActionValue
 import InlineTextDropdown from './InlineTextDropdown';
 import CreateCardActionCard from './CreateCardActionCard';
 import '../../../design/scss/business-rule-generic-action.scss';
-import { DEFAULT_LIST_MODE, EMPTY_CREATE_CARD, EMPTY_DEADLINE, LIST_MODE_CHOICES, EMPTY_GENERIC_ACTION_VALUE, NONE_FIELD_CHECKED, getActionFilterKind, getGenericFieldKey, hasSetToPhrase, isCopyValuesAction, isCreateCardsAction, isCustomGenericField, isRemoveStickersField, isRepeatableAction, isSetColorField, isSetDeadlineField, isSetTagsField, isTitleInCardAction, MULTI_VALUE_FIELD_KEYS } from './genericThenAction';
+import { BLINK_FIELD_KEY, DEFAULT_LIST_MODE, EMPTY_CREATE_CARD, EMPTY_DEADLINE, LIST_MODE_CHOICES, EMPTY_GENERIC_ACTION_VALUE, NONE_FIELD_CHECKED, getActionFilterKind, getGenericFieldKey, hasSetToPhrase, isCopyValuesAction, isCreateCardsAction, isCustomGenericField, isRemoveStickersField, isRepeatableAction, isSetColorField, isSetDeadlineField, isSetTagsField, isTitleInCardAction, MULTI_VALUE_FIELD_KEYS } from './genericThenAction';
 
 const OPTION_FIELD_TYPES = ['dropdown', 'radio', 'multiselect', 'checkbox'];
+
+// "Blink card ... until <field> is updated / has a value".
+function BlinkUntil({ field, triggerTypeId, value, onChange }) {
+  const { fieldDetailsByKey, getFieldDetails, blinkCustomFields, getBlinkCustomFields } = useBusinessRuleReducer((s) => s);
+
+  useEffect(() => {
+    getFieldDetails('regular', field.regular_field_id);
+    getBlinkCustomFields(triggerTypeId);
+  }, [field.regular_field_id, triggerTypeId]);
+
+  const regular = fieldDetailsByKey[`regular-${field.regular_field_id}`]?.blink_until?.regular_fields ?? [];
+  let selected = '';
+  if (value.untilCustomFieldId) selected = `custom:${value.untilCustomFieldId}`;
+  else if (value.untilField) selected = `regular:${value.untilField}`;
+
+  return (
+    <div className="d-flex flex-wrap align-items-center gap-2">
+      <span className="br-sticker-action-label">until</span>
+      <select
+        className="form-select form-select-sm w-auto"
+        value={selected}
+        aria-label="Field that stops the blinking"
+        onChange={(e) => {
+          const [type, id] = e.target.value.split(':');
+          onChange({ ...value, untilField: type === 'regular' ? id : '', untilCustomFieldId: type === 'custom' ? id : '' });
+        }}
+      >
+        <option value="">Select field</option>
+        {regular.map((f) => <option key={f.field_key} value={`regular:${f.field_key}`}>{f.field_label}</option>)}
+        {blinkCustomFields.map((f) => (
+          <option key={f.custom_field_id} value={`custom:${f.custom_field_id}`}>{f.field_label ?? f.field_name ?? f.custom_field_name}</option>
+        ))}
+      </select>
+      <select
+        className="form-select form-select-sm w-auto"
+        value={value.untilMode || 'updated'}
+        aria-label="Stop blinking when the field"
+        onChange={(e) => onChange({ ...value, untilMode: e.target.value })}
+      >
+        <option value="updated">is updated</option>
+        <option value="has_value">has a value</option>
+      </select>
+    </div>
+  );
+}
+
+BlinkUntil.propTypes = {
+  field: PropTypes.object.isRequired,
+  triggerTypeId: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+  value: PropTypes.object.isRequired,
+  onChange: PropTypes.func.isRequired,
+};
 
 // Editable THEN action built entirely from the backend's own catalog (guide 5.2): every
 // regular/custom field is drawn by the shared field value control. An action with a board
 // position (Move the card) draws its own "Move card to" card; any other action starts as an
 // "Add new action" link that opens the common field picker, and every picked field becomes
 // its own card, like the Link the card section.
-function GenericActionFields({ action, value, defaultBoardId, startOpen = false, inCard = false, onChange }) {
+function GenericActionFields({ action, value, defaultBoardId, startOpen = false, inCard = false, addLabel, triggerTypeId, onChange }) {
   const { thenActionFieldsByType, getThenActionFieldsByType, fieldDetailsByKey, getFieldDetails, ruleBoardIds } = useBusinessRuleReducer((s) => s);
   const entry = thenActionFieldsByType[String(action.action_type_id)];
   const [showFieldPicker, setShowFieldPicker] = useState(false);
@@ -82,7 +134,7 @@ function GenericActionFields({ action, value, defaultBoardId, startOpen = false,
   const setField = (key, next) => onChange({ ...value, fields: { ...value.fields, [key]: next } });
 
   const getDetails = (field) => {
-    if (isSetColorField(field)) return { ...field, field_type: 'color', has_input_value: 1 };
+    if (isSetColorField(field) || field.field_key === BLINK_FIELD_KEY) return { ...field, field_type: 'color', has_input_value: 1 };
     if (isSetTagsField(field)) return { ...field, field_type: 'tags', has_input_value: 1 };
     if (isRemoveStickersField(field)) {
       return {
@@ -293,6 +345,15 @@ function GenericActionFields({ action, value, defaultBoardId, startOpen = false,
                 </div>
               </div>
             ))}
+
+            {field.field_key === BLINK_FIELD_KEY && (
+              <BlinkUntil
+                field={field}
+                triggerTypeId={triggerTypeId}
+                value={value.blink ?? {}}
+                onChange={(blink) => onChange({ ...value, blink })}
+              />
+            )}
           </div>
         );
       })}
@@ -300,7 +361,7 @@ function GenericActionFields({ action, value, defaultBoardId, startOpen = false,
       <div className="br-link-footer-actions">
         <button type="button" className="business-rule-form-add-link" onClick={() => openFieldPicker()}>
           <FiPlus size={14} aria-hidden />
-          {isCopyValuesAction(action) ? 'Add new field' : 'Add new action'}
+          {addLabel ?? (isCopyValuesAction(action) ? 'Add new field' : 'Add new action')}
         </button>
         {addedFields.length > 1 && (
           <button type="button" className="business-rule-form-add-link" onClick={() => onChange({ ...value, fields: {}, extraValues: {}, deadlines: {}, listModes: {} })}>
@@ -344,15 +405,21 @@ const editorPropTypes = {
   onChange: PropTypes.func.isRequired,
 };
 
-GenericActionFields.propTypes = { ...editorPropTypes, startOpen: PropTypes.bool, inCard: PropTypes.bool };
+GenericActionFields.propTypes = {
+  ...editorPropTypes,
+  startOpen: PropTypes.bool,
+  inCard: PropTypes.bool,
+  addLabel: PropTypes.string,
+  triggerTypeId: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+};
 
 // The action's own fields, then (parent / child / relative actions) the filter box that limits
 // which related cards the action applies to.
-function GenericInstance({ action, value, defaultBoardId, renderPropertyPicker, filterCardLayout = false, startOpen = false, inCard = false, onChange }) {
+function GenericInstance({ action, value, defaultBoardId, renderPropertyPicker, filterCardLayout = false, startOpen = false, inCard = false, addLabel, triggerTypeId, onChange }) {
   const filterKind = getActionFilterKind(action);
   return (
     <div className="d-flex flex-column gap-3">
-      <GenericActionFields action={action} value={value} defaultBoardId={defaultBoardId} startOpen={startOpen} inCard={inCard} onChange={onChange} />
+      <GenericActionFields action={action} value={value} defaultBoardId={defaultBoardId} startOpen={startOpen} inCard={inCard} addLabel={addLabel} triggerTypeId={triggerTypeId} onChange={onChange} />
       {filterKind && renderPropertyPicker && (
         <RelativeFilterBox
           renderPropertyPicker={renderPropertyPicker}
@@ -371,6 +438,8 @@ GenericInstance.propTypes = {
   ...editorPropTypes,
   startOpen: PropTypes.bool,
   inCard: PropTypes.bool,
+  addLabel: PropTypes.string,
+  triggerTypeId: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
   renderPropertyPicker: PropTypes.func,
   filterCardLayout: PropTypes.bool,
 };
@@ -378,7 +447,7 @@ GenericInstance.propTypes = {
 // An action that moves a card to a board position can be added again, each time with its own target
 // and filter (value.more holds the extra ones): "Add new move action". The link's verb is the first
 // word of the action's own action_code (move_parent_card -> move).
-function GenericThenActionEditor({ action, title, value, defaultBoardId, renderPropertyPicker, filterCardLayout = false, onChange, allowRepeat = true }) {
+function GenericThenActionEditor({ action, title, value, defaultBoardId, renderPropertyPicker, filterCardLayout = false, onChange, allowRepeat = true, addLabel, triggerTypeId }) {
   const more = value.more ?? [];
   const hasFirstTarget = Object.values(value.position ?? {}).some(Boolean);
   const canRepeat = allowRepeat && isRepeatableAction(action) && (hasFirstTarget || more.length > 0);
@@ -438,6 +507,8 @@ function GenericThenActionEditor({ action, title, value, defaultBoardId, renderP
       <GenericInstance
         action={action}
         value={value}
+        addLabel={addLabel}
+        triggerTypeId={triggerTypeId}
         defaultBoardId={defaultBoardId}
         renderPropertyPicker={renderPropertyPicker}
         filterCardLayout={filterCardLayout}
@@ -482,6 +553,8 @@ GenericThenActionEditor.propTypes = {
   ...editorPropTypes,
   renderPropertyPicker: PropTypes.func,
   allowRepeat: PropTypes.bool,
+  addLabel: PropTypes.string,
+  triggerTypeId: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
   filterCardLayout: PropTypes.bool,
   title: PropTypes.string,
 };
