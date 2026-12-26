@@ -28,9 +28,11 @@ import { getApiMessage } from "./apiMessage";
   const isBlankValue = (value) => value === undefined || value === null || String(value).trim() === "";
 
   const formatPickup = (value) => {
-    if (isBlankValue(value)) return "";
+    if (isBlankValue(value) || String(value).startsWith("0000-00-00")) return "";
     const parsed = new Date(String(value).replace(" ", "T"));
     if (Number.isNaN(parsed.getTime())) return String(value);
+    // Backend sends 1899-12-30 (SQL zero date) when no date is set
+    if (parsed.getFullYear() < 1900) return "";
     return parsed.toLocaleString("en-GB", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
   };
 
@@ -68,6 +70,8 @@ import { getApiMessage } from "./apiMessage";
         driver_contact: member.driver_contact || request.third_party_driver_contact,
         pickup_from: request.from_location_det || request.from_location,
         drop_off_at: request.to_location_det || request.to_location,
+        pickup_time: formatPickup(member.pickup_datetime) || formatPickup(request.pickup_datetime),
+        drop_off_time: formatPickup(member.drop_offdatetime) || formatPickup(request.drop_offdatetime),
       })),
     }));
 
@@ -97,7 +101,9 @@ import { getApiMessage } from "./apiMessage";
     { label: "Driver contact", value: row?.driver_contact },
     { label: "Vehicle", value: [row?.vehicle_type, row?.plate_no].filter(Boolean).join(" · ") },
     { label: "Pickup from", value: row?.pickup_from },
+    { label: "Pickup time", value: row?.pickup_time },
     { label: "Drop-off at", value: row?.drop_off_at },
+    { label: "Drop-off time", value: row?.drop_off_time },
   ];
 
   const REQUEST_EMAIL_ACCEPT_ATTR = ".msg,.eml,.pdf,.doc,.docx";
