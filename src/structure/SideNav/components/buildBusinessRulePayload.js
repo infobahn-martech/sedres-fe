@@ -46,8 +46,11 @@ const buildConditions = (formState, ctx) => {
       // field's is_empty operator, so the empty choice is not lost as "is" with no value.
       const fieldDetails = fieldDetailsByKey[`${cond.fieldType}-${cond.fieldId}`];
       const emptyOperatorKey = getDateFieldEmptyOperatorKey(fieldDetails);
-      const emptyOperator = emptyOperatorKey && getOperatorKey(selectedOperator) === 'is' && String(row.value ?? '') === ''
-        ? (fieldDetails.operators ?? []).find((op) => getOperatorKey(op) === emptyOperatorKey)
+      // "is Not Moved" = is empty, "is not Not Moved" = is not empty.
+      const selectedKey = getOperatorKey(selectedOperator);
+      const emptyTargetKey = selectedKey === 'is' ? emptyOperatorKey : (selectedKey === 'is_not' ? 'is_not_empty' : null);
+      const emptyOperator = emptyOperatorKey && emptyTargetKey && String(row.value ?? '') === ''
+        ? (fieldDetails.operators ?? []).find((op) => getOperatorKey(op) === emptyTargetKey)
         : null;
       const operator = emptyOperator ?? selectedOperator;
       const entry = {

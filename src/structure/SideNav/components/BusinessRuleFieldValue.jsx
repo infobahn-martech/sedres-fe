@@ -17,6 +17,7 @@ import { isSubqueryField,
   fieldNeedsTimeUnit,
   getDateFieldEmptyLabel,
   getDatePeriods,
+  getOperatorKey,
   isChecklistField,
   isYesNoOptions,
   joinMultiValue,
@@ -138,9 +139,11 @@ function ValueControl({ details, operator, options, value, savedLabel, onChange,
     const currentValue = String(value ?? '');
     const isPeriodValue = periodKeys.includes(currentValue);
     const hasDate = (currentValue !== '' && !isPeriodValue) || isPickingDate;
-    const emptyLabel = dateEmptyLabel ?? SELECT_DATE_LABEL;
+    // "Not Moved" / "Not Set" only means something under is / is not.
+    const showEmptyChoice = !!dateEmptyLabel && ['is', 'is_not'].includes(getOperatorKey(operator));
+    const emptyLabel = showEmptyChoice ? dateEmptyLabel : SELECT_DATE_LABEL;
     const dropdownOptions = [
-      ...(dateEmptyLabel ? [{ value: '', label: dateEmptyLabel }] : []),
+      ...(showEmptyChoice ? [{ value: '', label: dateEmptyLabel }] : []),
       ...periods.map((p) => ({ value: String(p.option_value), label: p.option_label })),
       { value: SELECT_DATE_VALUE, label: SELECT_DATE_LABEL },
     ];
