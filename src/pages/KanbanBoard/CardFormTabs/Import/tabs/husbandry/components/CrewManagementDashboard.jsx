@@ -9,7 +9,6 @@ import { getApiMessage } from "./apiMessage";
 import CrewServiceSelectPage from "./CrewServiceSelectPage";
 import CrewUploadHub from "./CrewUploadHub";
 import CrewPasteModal from "./CrewPasteModal";
-import DatePickerField from "@/pages/KanbanBoard/CardFormTabs/shared/components/DatePickerField";
 import LaunchHireInlineForm from "./LaunchHireInlineForm";
 import useCrewReducer from "@/store/CrewReducer";
 import useCommonReducer from "@/store/CommonReducer";
@@ -882,6 +881,16 @@ const CrewManagementDashboard = ({ card, formValues, handleChange, cardColor, on
     [countedCrew]
   );
 
+  // [date, crew count] for every date a crew list was imported on, newest first.
+  const importDateCounts = useMemo(() => {
+    const counts = {};
+    uploadedCrewList.forEach((crew) => {
+      const date = String(crew?.import_date ?? "").slice(0, 10);
+      if (date) counts[date] = (counts[date] || 0) + 1;
+    });
+    return Object.entries(counts).sort(([a], [b]) => b.localeCompare(a));
+  }, [uploadedCrewList]);
+
   const totalSummaryItems = summaryTotal;
   const startSummaryItem = totalSummaryItems === 0 ? 0 : (effectiveSummaryPage - 1) * summaryPageSize + 1;
   const endSummaryItem = totalSummaryItems === 0 ? 0 : Math.min(effectiveSummaryPage * summaryPageSize, totalSummaryItems);
@@ -1312,24 +1321,20 @@ const CrewManagementDashboard = ({ card, formValues, handleChange, cardColor, on
                 </div>
               )}
 
-              <div className="crew-summary-date">
-                <span>Import date</span>
-                <DatePickerField
-                  dateValue={summaryDate}
-                  onDateChange={(e) => setSummaryDate(e.target.value)}
-                  placeholder="Import date"
-                />
-                {summaryDate && (
+              <div className="crew-summary-movement-filter crew-summary-date-filter" role="tablist" aria-label="Filter by import date">
+                {[["", uploadedCrewList.length], ...importDateCounts].map(([date, count]) => (
                   <button
+                    key={date || "all"}
                     type="button"
-                    className="crew-action-btn crew-summary-btn"
-                    aria-label="Clear date filter"
-                    title="Clear date filter"
-                    onClick={() => setSummaryDate("")}
+                    role="tab"
+                    aria-selected={summaryDate === date}
+                    className={`crew-summary-movement-filter__btn${summaryDate === date ? " crew-summary-movement-filter__btn--active" : ""}`}
+                    onClick={() => setSummaryDate(date)}
                   >
-                    <FiX size={14} />
+                    {date ? dayjs(date).format("DD/MM/YYYY") : "All dates"}
+                    <span className="crew-summary-movement-filter__count">{count}</span>
                   </button>
-                )}
+                ))}
               </div>
 
               <div className="crew-summary-search">
