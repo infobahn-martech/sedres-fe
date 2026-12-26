@@ -50,7 +50,7 @@ const useInhouseDriverReducer = create((set, get) => ({
   updateTripStatusError: '',
 
   // UPDATE_TRIP_STATUS_REQUEST / SUCCESS / FAILURE
-  updateTripStatus: async ({ transportRequestId, status, pickupDatetime, dropOffDatetime }) => {
+  updateTripStatus: async ({ transportRequestId, status, tripStatus = status, pickupDatetime, dropOffDatetime }) => {
     try {
       set({ isUpdatingTripStatus: true, updateTripStatusError: '' });
       const { data } = await driverPortalService.updateTripStatus({
@@ -65,7 +65,7 @@ const useInhouseDriverReducer = create((set, get) => ({
           req.transport_request_id === transportRequestId
             ? {
                 ...req,
-                status: data?.trip_status ?? status,
+                status: data?.trip_status ?? tripStatus,
                 pickup_datetime: data?.pickup_datetime ?? (pickupDatetime || req.pickup_datetime),
                 drop_offdatetime: data?.drop_offdatetime ?? (dropOffDatetime || req.drop_offdatetime),
               }

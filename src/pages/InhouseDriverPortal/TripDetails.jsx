@@ -8,6 +8,10 @@ import {
     FiMessageSquare,
     FiGlobe,
     FiTruck,
+    FiCheck,
+    FiMapPin,
+    FiUserCheck,
+    FiCheckCircle,
 } from 'react-icons/fi';
 import useInhouseDriverReducer from '../../store/InhouseDriverReducer';
 import TripUpdatePanel from '../../components/TripUpdatePanel';
@@ -15,6 +19,14 @@ import '../../design/scss/pages/dashboard/dashboard-content.scss';
 import '../../design/scss/vendor-portal.scss';
 
 const AVATAR_TONES = ['blue', 'violet', 'green', 'amber'];
+
+// What the driver taps, and the trip status each tap results in.
+const DRIVER_STATUS_OPTIONS = [
+    { value: 'Accepted', tripStatus: 'Pending', tone: 'amber', icon: <FiCheck /> },
+    { value: 'Arrived at Pickup', tripStatus: 'Pending', tone: 'violet', icon: <FiMapPin /> },
+    { value: 'Picked Up', stamps: 'pickupDatetime', tripStatus: 'In Progress', restores: 'In Progress', tone: 'blue', icon: <FiUserCheck /> },
+    { value: 'Dropped Off', stamps: 'dropOffDatetime', tripStatus: 'Completed', restores: 'Completed', tone: 'green', icon: <FiCheckCircle /> },
+];
 
 const getInitials = (name = '') =>
     name
@@ -31,7 +43,8 @@ function TripDetails({ row }) {
     const { isUpdatingTripStatus, updateTripStatus, getDriverTripStats } = useInhouseDriverReducer();
 
     const handleTripSave = async (changes) => {
-        await updateTripStatus({ transportRequestId: row.id, ...changes });
+        const tripStatus = DRIVER_STATUS_OPTIONS.find(({ value }) => value === changes.status)?.tripStatus;
+        await updateTripStatus({ transportRequestId: row.id, tripStatus, ...changes });
         getDriverTripStats();
     };
 
@@ -68,6 +81,8 @@ function TripDetails({ row }) {
                 fromDet={row.fromDet}
                 toDet={row.toDet}
                 status={row.status}
+                options={DRIVER_STATUS_OPTIONS}
+                tapToSave
                 rawPickup={row.rawPickup}
                 rawDropOff={row.rawDropOff}
                 isSaving={isUpdatingTripStatus}
