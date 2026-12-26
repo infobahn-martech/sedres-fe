@@ -7,7 +7,6 @@ import MoveTargetAction from './MoveTargetAction';
 import ThenFieldPickerModal from './ThenFieldPickerModal';
 import GenericThenActionEditor from './GenericThenActionEditor';
 import { EMPTY_BOARD_POSITION, EMPTY_GENERIC_ACTION_VALUE } from './genericThenAction';
-import { NOTIFICATION_BATCH_FIELDS } from './businessRulesData';
 
 const DA_BOARD_ID = '29';
 const OWN_BATCH = 'own';
@@ -203,11 +202,6 @@ function BatchItem({ value, onChange, onRemove, catalog, getOptions, boardIds, u
             <button type="button" className="business-rule-form-add-link" onClick={onEditMessage}>
               {value.notificationId ? 'Edit message' : 'Set up message'}
             </button>
-            <div className="d-flex flex-wrap gap-1">
-              {NOTIFICATION_BATCH_FIELDS.map((name) => (
-                <span key={name} className="business-rule-form-action-chip-label">{`{${name}}`}</span>
-              ))}
-            </div>
           </div>
         )}
         {renderFields(keys.filter(isAfterMessage))}
