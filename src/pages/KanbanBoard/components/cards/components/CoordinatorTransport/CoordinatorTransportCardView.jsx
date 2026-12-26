@@ -192,6 +192,11 @@ const flattenTransportRequestRows = (requests) => {
       crew_name: member?.crew_name ?? member?.crewName,
       crew_change_id: member?.crew_change_id,
       status: member?.pickup_status ?? member?.status ?? base.status,
+      // In house assigns per crew; third party has one driver for the whole request.
+      driver_name: member?.driver_name || base.third_party_driver_name,
+      driver_contact: member?.driver_contact || base.third_party_driver_contact,
+      vehicle_type: member?.vehicle_type,
+      plate_no: member?.plate_no,
     }));
   });
 };
@@ -265,8 +270,20 @@ const renderRouteCell = (from, to) => {
   );
 };
 
+const renderStackedCell = (primary, secondary) => {
+  if (!primary && !secondary) return <span className="coordinator-transport-table__empty-cell">{EMPTY_DISPLAY}</span>;
+  return (
+    <span className="coordinator-transport-datetime">
+      <span className="coordinator-transport-datetime__date">{primary || EMPTY_DISPLAY}</span>
+      <span className="coordinator-transport-datetime__time">{secondary || EMPTY_DISPLAY}</span>
+    </span>
+  );
+};
+
 const COORDINATOR_TRANSPORT_REQUEST_COLUMNS = [
   { key: "crew_name", header: "Crew Name", render: (r) => renderCrewCell(r?.crew_name) },
+  { key: "driver", header: "Driver", render: (r) => renderStackedCell(r?.driver_name, r?.driver_contact) },
+  { key: "vehicle", header: "Vehicle", render: (r) => renderStackedCell(r?.vehicle_type, r?.plate_no) },
   {
     key: "route",
     header: "Route",
