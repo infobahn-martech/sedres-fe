@@ -57,6 +57,8 @@ const EMPTY_TRANSPORT_FORM = {
   providerType: "inhouse",
   vehicleTypeId: "",
   inhouseDriverId: "",
+  // { [selected crew id]: { vehicleTypeId, driverId } } picked per crew on an in-house update.
+  crewAssignments: {},
   transportCompanyId: "",
   pickupDate: "",
   pickupTime: "",
@@ -369,6 +371,16 @@ const findOptionByLabel = (options, candidates) => {
 const withSavedOption = (options, value, label) =>
   !value || !label || options.some((o) => o.value === value) ? options : [...options, { value, label }];
 
+const NO_DRIVERS = [];
+
+const toDriverOptions = (drivers) =>
+  (drivers ?? NO_DRIVERS).map((d) => ({
+    value: String(d?.driver_id ?? ""),
+    label: d?.driver_name ?? "",
+    phone: d?.contact_no ?? "",
+    vehicleNumber: d?.plate_no ?? "",
+  }));
+
 const CoordinatorTransportCardView = ({ cardData, cardColor }) => {
   const documentsInputRef = useRef(null);
 
@@ -383,8 +395,7 @@ const CoordinatorTransportCardView = ({ cardData, cardColor }) => {
     loadingCompanies,
     vehicleTypes,
     loadingVehicleTypes,
-    inhouseDrivers,
-    loadingInhouseDrivers,
+    driversByVehicleType,
     invoiceBranches,
     loadingInvoiceBranches,
     isSavingTransport,
@@ -418,6 +429,7 @@ const CoordinatorTransportCardView = ({ cardData, cardColor }) => {
       : null;
 
   const [transportForm, setTransportForm] = useState(EMPTY_TRANSPORT_FORM);
+  const [crewOptions, setCrewOptions] = useState([]);
   const [isDraggingDocuments, setIsDraggingDocuments] = useState(false);
   // Set once a save is blocked by a missing pickup date/time, so the field is
   // only highlighted after the user has tried to submit.
@@ -477,6 +489,7 @@ const CoordinatorTransportCardView = ({ cardData, cardColor }) => {
       toLocation: detail.to_location_det || previous.toLocation,
       remarks: detail.remarks || previous.remarks,
       savedCrew: crew,
+      crewAssignments: {},
       selectedCrew: crewIds.length > 0 ? crewIds : previous.selectedCrew,
       selectedCrewManualCrewIds:
         crewIds.length > 0 ? (isManualCrew ? crewIds : null) : previous.selectedCrewManualCrewIds,
@@ -520,10 +533,73 @@ const CoordinatorTransportCardView = ({ cardData, cardColor }) => {
     }
   }, [transportForm.providerType, isFormLoading, fetchTransportCompanies, fetchVehicleTypes, fetchInvoiceBranches]);
 
+  const vehicleTypeOptions = useMemo(
+    () =>
+      vehicleTypes.map((v) => ({
+        value: String(v?.vehicle_type_id ?? ""),
+        label: v?.vehicle_name ?? "",
+      })),
+    [vehicleTypes]
+  );
+
+  // Updating an in-house request takes a vehicle and driver for each crew member.
+  const isPerCrew = Boolean(transportRequestId) && transportForm.providerType === "inhouse";
+  const inhouseDrivers = driversByVehicleType[transportForm.vehicleTypeId] ?? NO_DRIVERS;
+  const loadingInhouseDrivers =
+    Boolean(transportForm.vehicleTypeId) && driversByVehicleType[transportForm.vehicleTypeId] === null;
+
+  // One row per selected crew: the user's pick, else what was saved. Newly added crew start empty.
+  const crewRows = (isPerCrew ? transportForm.selectedCrew : []).map((value) => {
+    const id = String(value);
+    const option = crewOptions.find((o) => String(o.value) === id);
+    const saved = transportForm.savedCrew.find((c) =>
+      option?.crew_id != null
+        ? String(c?.crew_id) === String(option.crew_id)
+        : String(c?.crew_change_id ?? c?.crew_id) === id
+    );
+    const picked = transportForm.crewAssignments[id];
+    // The saved crew has no vehicle type id, so match its assignment's type name and seater count.
+    const assignment = detail?.assignments?.find((a) => String(a?.assignment_id) === String(saved?.assignment_id));
+    const savedType = assignment?.vehicle_type
+      ? findOptionByLabel(vehicleTypeOptions, [
+          `${assignment.vehicle_type} (${assignment.seater} Seater)`,
+          assignment.vehicle_type,
+        ])?.value
+      : undefined;
+    const vehicleTypeId =
+      picked?.vehicleTypeId ?? (saved ? String(savedType ?? transportForm.vehicleTypeId) : "");
+    const driverId = picked?.driverId ?? (saved ? String(saved.driver_id ?? transportForm.inhouseDriverId) : "");
+    const drivers = driversByVehicleType[vehicleTypeId];
+    const driver = drivers?.find((d) => String(d?.driver_id ?? "") === driverId);
+    // Keep the saved vehicle while the saved driver is unchanged and not in the list.
+    const savedVehicleId =
+      saved && !picked ? saved.vehicle_id ?? (String(detail?.driver_id) === driverId ? detail?.vehicle_id : null) : null;
+    return {
+      id,
+      name: option?.label ?? saved?.crew_name ?? `Crew ${id}`,
+      vehicleTypeId,
+      driverId,
+      drivers,
+      driver,
+      driverName: saved?.inhouse_driver_name ?? saved?.driver_name ?? detail?.inhouse_driver_name,
+      vehicleId: Number(driver?.driver_vehicle_id ?? savedVehicleId),
+    };
+  });
+
+  const driverTypeIds = [...new Set([transportForm.vehicleTypeId, ...crewRows.map((r) => r.vehicleTypeId)])]
+    .filter(Boolean)
+    .join(",");
+
   useEffect(() => {
     if (isFormLoading || transportForm.providerType !== "inhouse") return;
-    fetchInhouseDrivers(transportForm.vehicleTypeId);
-  }, [isFormLoading, transportForm.providerType, transportForm.vehicleTypeId, fetchInhouseDrivers]);
+    driverTypeIds.split(",").forEach((id) => fetchInhouseDrivers(id));
+  }, [isFormLoading, transportForm.providerType, driverTypeIds, fetchInhouseDrivers]);
+
+  const assignCrew = (crewId, vehicleTypeId, driverId) =>
+    setTransportForm((previous) => ({
+      ...previous,
+      crewAssignments: { ...previous.crewAssignments, [crewId]: { vehicleTypeId, driverId } },
+    }));
 
   const callTypeSummary = firstNonEmpty(detail?.call_type, cardDetail?.call_type, cardData?.typeOfCall);
   const billingEntitySummary = firstNonEmpty(cardDetail?.billing_entity);
@@ -591,7 +667,7 @@ const CoordinatorTransportCardView = ({ cardData, cardColor }) => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submittingRef = useRef(false);
 
-  const submitTransportRequest = useCallback(async () => {
+  const submitTransportRequest = async () => {
     // The API's vehicle_id is the driver's assigned vehicle, not the vehicle type.
     const driverVehicleId = Number(
       inhouseDrivers.find((d) => String(d?.driver_id ?? "") === transportForm.inhouseDriverId)?.driver_vehicle_id
@@ -606,7 +682,17 @@ const CoordinatorTransportCardView = ({ cardData, cardColor }) => {
       return;
     }
     setPickupSubmitAttempted(false);
-    if (transportForm.providerType === "inhouse") {
+    if (isPerCrew) {
+      const incomplete = crewRows.find((r) => !r.driverId || !r.vehicleId);
+      if (incomplete) {
+        notify(`Select vehicle type and driver for ${incomplete.name}.`, "error", "top-center");
+        return;
+      }
+      if (!transportForm.invoiceBranch) {
+        notify("Invoice branch is required.", "error", "top-center");
+        return;
+      }
+    } else if (transportForm.providerType === "inhouse") {
       if (!transportForm.vehicleTypeId) {
         notify("Vehicle type is required.", "error", "top-center");
         return;
@@ -677,10 +763,11 @@ const CoordinatorTransportCardView = ({ cardData, cardColor }) => {
 
       if (transportForm.providerType === "inhouse") {
         // The update API takes the driver and vehicle on each crew row.
-        updatePayload.crew = crewPayload.map((row) => ({
+        // crewPayload and crewRows are both in selectedCrew order.
+        updatePayload.crew = crewPayload.map((row, index) => ({
           ...row,
-          driver_id: Number(transportForm.inhouseDriverId),
-          vehicle_id: driverVehicleId,
+          driver_id: Number(crewRows[index].driverId),
+          vehicle_id: crewRows[index].vehicleId,
         }));
         updatePayload.invoice_branch = transportForm.invoiceBranch || "";
       } else {
@@ -742,18 +829,9 @@ const CoordinatorTransportCardView = ({ cardData, cardColor }) => {
     } catch (error) {
       notify(error?.response?.data?.message || "Failed to create transport request", "error", "top-center");
     }
-  }, [
-    callId,
-    transportForm,
-    inhouseDrivers,
-    transportRequestId,
-    createTransportRequest,
-    updateTransportRequestDetail,
-    refreshTransportRequestDetail,
-    resetForm,
-  ]);
+  };
 
-  const handleSave = useCallback(async () => {
+  const handleSave = async () => {
     if (submittingRef.current) return;
     submittingRef.current = true;
     setIsSubmitting(true);
@@ -763,7 +841,7 @@ const CoordinatorTransportCardView = ({ cardData, cardColor }) => {
       submittingRef.current = false;
       setIsSubmitting(false);
     }
-  }, [submitTransportRequest]);
+  };
 
   const companyOptions = useMemo(
     () =>
@@ -772,15 +850,6 @@ const CoordinatorTransportCardView = ({ cardData, cardColor }) => {
         label: c?.transport_company ?? "",
       })),
     [transportCompanies]
-  );
-
-  const vehicleTypeOptions = useMemo(
-    () =>
-      vehicleTypes.map((v) => ({
-        value: String(v?.vehicle_type_id ?? ""),
-        label: v?.vehicle_name ?? "",
-      })),
-    [vehicleTypes]
   );
 
   const invoiceBranchOptions = useMemo(
@@ -792,16 +861,7 @@ const CoordinatorTransportCardView = ({ cardData, cardColor }) => {
     [invoiceBranches]
   );
 
-  const inhouseDriverOptions = useMemo(
-    () =>
-      inhouseDrivers.map((d) => ({
-        value: String(d?.driver_id ?? ""),
-        label: d?.driver_name ?? "",
-        phone: d?.contact_no ?? "",
-        vehicleNumber: d?.plate_no ?? "",
-      })),
-    [inhouseDrivers]
-  );
+  const inhouseDriverOptions = useMemo(() => toDriverOptions(inhouseDrivers), [inhouseDrivers]);
 
   // The saved request's vehicle_id / driver_id may not line up with the ids in the vehicle / driver
   // lists. When the saved id isn't listed, re-select the option matching the request's names
@@ -863,7 +923,9 @@ const CoordinatorTransportCardView = ({ cardData, cardColor }) => {
   const stepComplete = {
     email: Boolean(transportForm.requestEmail?.[0]),
     crew: crewCount > 0,
-    provider: isInhouse
+    provider: isPerCrew
+      ? crewRows.length > 0 && crewRows.every((r) => r.driverId && r.vehicleId)
+      : isInhouse
       ? Boolean(transportForm.vehicleTypeId && transportForm.inhouseDriverId)
       : Boolean(transportForm.transportCompanyId),
     route: Boolean(
@@ -872,7 +934,9 @@ const CoordinatorTransportCardView = ({ cardData, cardColor }) => {
   };
   const requiredStepCount = Object.keys(stepComplete).length;
   const completedStepCount = Object.values(stepComplete).filter(Boolean).length;
-  const providerStatus = isInhouse
+  const providerStatus = isPerCrew
+    ? `${crewRows.filter((r) => r.driverId && r.vehicleId).length}/${crewRows.length} assigned`
+    : isInhouse
     ? findOptionLabel(driverSelectOptions, transportForm.inhouseDriverId) ||
       findOptionLabel(vehicleSelectOptions, transportForm.vehicleTypeId) ||
       "In house"
@@ -997,6 +1061,7 @@ const CoordinatorTransportCardView = ({ cardData, cardColor }) => {
                   callId={callId}
                   selected={transportForm.selectedCrew}
                   savedCrew={transportForm.savedCrew}
+                  onOptionsChange={setCrewOptions}
                   onChange={(ids, meta) =>
                     setTransportForm((previous) => ({
                       ...previous,
@@ -1056,6 +1121,48 @@ const CoordinatorTransportCardView = ({ cardData, cardColor }) => {
 
                 {isInhouse ? (
                   <FieldRow>
+                    {isPerCrew ? (
+                      <>
+                        {crewRows.length === 0 ? (
+                          <div className="cf-field-full small text-muted">Select crew to assign vehicles and drivers.</div>
+                        ) : null}
+                        {crewRows.map((row) => (
+                          <div key={row.id} className="cf-field-full">
+                            <div className="fw-semibold small mb-1">{row.name}</div>
+                            <FieldRow>
+                              <FormField label="Vehicle Type">
+                                <FormSelect
+                                  value={row.vehicleTypeId}
+                                  onChange={(e) => assignCrew(row.id, e.target.value, "")}
+                                  options={withSavedOption(
+                                    vehicleTypeOptions,
+                                    row.vehicleTypeId,
+                                    firstNonEmpty(detail?.inhouse_vehicle_name, detail?.inhouse_vehicle_type)
+                                  )}
+                                  placeholder={loadingVehicleTypes ? "Loading..." : "Select vehicle type..."}
+                                  disabled={loadingVehicleTypes}
+                                />
+                              </FormField>
+                              <FormField label="Inhouse Driver">
+                                <FormSelect
+                                  value={row.driverId}
+                                  onChange={(e) => assignCrew(row.id, row.vehicleTypeId, e.target.value)}
+                                  options={withSavedOption(toDriverOptions(row.drivers), row.driverId, row.driverName)}
+                                  placeholder={row.vehicleTypeId ? "Select driver..." : "Select vehicle type first"}
+                                  disabled={!row.vehicleTypeId || !row.drivers}
+                                />
+                              </FormField>
+                              {row.driver ? (
+                                <div className="cf-field-full small text-muted">
+                                  Phone: {row.driver.contact_no || "Not available"} · Vehicle: {row.driver.plate_no || "Not available"}
+                                </div>
+                              ) : null}
+                            </FieldRow>
+                          </div>
+                        ))}
+                      </>
+                    ) : (
+                    <>
                     <FormField label="Vehicle Type">
                       <FormSelect
                         value={transportForm.vehicleTypeId}
@@ -1090,6 +1197,8 @@ const CoordinatorTransportCardView = ({ cardData, cardColor }) => {
                         </FormField>
                       </>
                     ) : null}
+                    </>
+                    )}
                     <FormField label="Invoice Branch" className="cf-field-full">
                       <FormSelect
                         value={transportForm.invoiceBranch}

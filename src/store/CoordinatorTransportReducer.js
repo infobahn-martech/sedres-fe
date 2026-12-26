@@ -32,8 +32,8 @@ const useCoordinatorTransportReducer = create((set) => ({
   loadingCompanies: false,
   vehicleTypes: [],
   loadingVehicleTypes: false,
-  inhouseDrivers: [],
-  loadingInhouseDrivers: false,
+  // Drivers per vehicle type id: undefined = not fetched, null = loading or failed.
+  driversByVehicleType: {},
   invoiceBranches: [],
   loadingInvoiceBranches: false,
   isSavingTransport: false,
@@ -104,16 +104,14 @@ const useCoordinatorTransportReducer = create((set) => ({
   },
 
   fetchInhouseDrivers: async (vehicleTypeId) => {
-    if (!vehicleTypeId) {
-      set({ inhouseDrivers: [] });
-      return;
-    }
-    set({ loadingInhouseDrivers: true });
+    if (!vehicleTypeId) return;
+    const put = (list) =>
+      set((state) => ({ driversByVehicleType: { ...state.driversByVehicleType, [vehicleTypeId]: list } }));
+    put(null);
     try {
-      const response = await vehicleService.getDriversByVehicleType(vehicleTypeId);
-      set({ inhouseDrivers: extractListEnvelope(response), loadingInhouseDrivers: false });
+      put(extractListEnvelope(await vehicleService.getDriversByVehicleType(vehicleTypeId)));
     } catch {
-      set({ inhouseDrivers: [], loadingInhouseDrivers: false });
+      put(null);
     }
   },
 
