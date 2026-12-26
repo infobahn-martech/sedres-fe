@@ -48,7 +48,7 @@ const normalizeStatus = (status, options) => {
  * Shared by the Inhouse Driver trip view and the Transport Company order view.
  * `onSave({ status, pickupDatetime, dropOffDatetime })` must throw on failure.
  * With `tapToSave`, times are read-only, a tap saves at once, steps only go forward, and an option's
- * `stamps` key names the datetime that is set to now.
+ * `stamps` key names the datetime that is set to now and its `time` is shown once reached.
  */
 function TripUpdatePanel({ from, to, fromDet, toDet, status, rawPickup, rawDropOff, isSaving, onSave, options = TRIP_STATUS_OPTIONS, tapToSave = false }) {
     const initialStatus = normalizeStatus(status, options);
@@ -96,7 +96,6 @@ function TripUpdatePanel({ from, to, fromDet, toDet, status, rawPickup, rawDropO
             setSelectedStatus(value);
             return;
         }
-        if (value === selectedStatus) return;
         const previous = selectedStatus;
         setSelectedStatus(value);
         const saved = await save({
@@ -173,17 +172,20 @@ function TripUpdatePanel({ from, to, fromDet, toDet, status, rawPickup, rawDropO
             <div className="trip-details__card trip-details__status">
                 <p className="trip-details__card-title">Update Trip Status</p>
                 <div className={`trip-details__status-options ${tapToSave ? 'flex-column mb-0' : ''}`} role="radiogroup" aria-label="Trip status">
-                    {options.map(({ value, tone, icon, stamps }, step) => (
+                    {options.map(({ value, tone, icon, stamps, time }, step) => (
                         <button
                             key={value}
                             type="button"
                             role="radio"
                             aria-checked={selectedStatus === value}
                             className={`trip-details__status-pill tone-${tone} ${selectedStatus === value ? 'is-active' : ''} ${step < currentStep ? 'opacity-50' : ''} ${tapToSave ? 'justify-content-center py-2' : ''}`}
-                            disabled={tapToSave && (isSaving || step < currentStep)}
+                            disabled={tapToSave && (isSaving || step <= currentStep)}
                             onClick={() => handleTap({ value, stamps })}
                         >
                             {icon} {value}
+                            {toApiValue(toPickerParts(time)) && (
+                                <small className="ms-2">{formatParts(toPickerParts(time))}</small>
+                            )}
                         </button>
                     ))}
                 </div>

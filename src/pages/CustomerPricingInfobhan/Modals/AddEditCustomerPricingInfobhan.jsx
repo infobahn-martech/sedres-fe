@@ -362,7 +362,6 @@ export function AddEditCustomerPricingInfobhan({ showModal, closeModal, onSucces
                                                             }
                                                             searchPlaceholder="Search service code..."
                                                             hasError={Boolean(errors.ports?.[i]?.service_code_id)}
-                                                            disabled={pf.tariff_id != null}
                                                         />
                                                     )}
                                                 />

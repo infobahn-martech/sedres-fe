@@ -30,6 +30,14 @@ export const toTripRow = (req) => ({
     rawDropOff: req.drop_offdatetime,
     vehicle: [req.plate_no, req.vehicle_type].filter(Boolean).join(' · ') || '—',
     status: req.status,
+    // The driver's own step: Accepted / Arrived at Pickup leave the trip status at Pending.
+    driverStatus: req.driver_status,
+    stepTimes: {
+        Accepted: req.accepted_datetime,
+        'Arrived at Pickup': req.arrived_pickup_datetime,
+        'Picked Up': req.picked_up_datetime,
+        'Dropped Off': req.dropped_off_datetime,
+    },
     fromDet: req.from_location_det,
     toDet: req.to_location_det,
     remarks: req.remarks,

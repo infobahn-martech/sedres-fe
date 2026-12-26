@@ -83,6 +83,9 @@ function ThenFieldPickerModal({ show, fields, addedKeys = EMPTY_LIST, changingKe
     </div>
   );
 
+  // Fields that name a group (batch actions) are listed under it instead of one section.
+  const groups = [...new Set(regularFields.map((f) => f.group).filter(Boolean))];
+
   let title = isCopy ? 'Select a field' : 'Card property match';
   let regularTitle = isCopy ? 'Properties' : 'Regular fields';
   if (isAction) [title, regularTitle] = ['Add new action', 'Possible actions'];
@@ -118,7 +121,12 @@ function ThenFieldPickerModal({ show, fields, addedKeys = EMPTY_LIST, changingKe
 
           {available.length === 0 && <div className="br-property-picker-empty">No fields found</div>}
 
-          {regularFields.length > 0 && renderSection(regularTitle, regularFields, expandedRegular, setExpandedRegular)}
+          {groups.map((group) => (
+            <div key={group}>
+              {renderSection(group, regularFields.filter((f) => f.group === group), expandedRegular, setExpandedRegular)}
+            </div>
+          ))}
+          {groups.length === 0 && regularFields.length > 0 && renderSection(regularTitle, regularFields, expandedRegular, setExpandedRegular)}
 
           {customFields.length > 0 && renderSection('Custom fields', customFields, expandedCustom, setExpandedCustom, true)}
         </div>

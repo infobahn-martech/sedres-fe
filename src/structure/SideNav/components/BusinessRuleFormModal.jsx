@@ -5059,6 +5059,9 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
   // dump instead, keyed by the THEN section id they'd otherwise belong to.
   const [rawSummaryBySectionId, setRawSummaryBySectionId] = useState({});
   const [genericActionValues, setGenericActionValues] = useState({});
+  // The message of a "Notify about the batch" item, edited in the same modal. Kept in state so the
+  // modal gets one stable initialSettings object.
+  const [batchMessage, setBatchMessage] = useState(null);
   const [boardConditionRows, setBoardConditionRows] = useState([{ id: 'board-0', boardId: '', joinWord: 'OR' }]);
   const ruleBoardIds = boardConditionRows.map((row) => row.boardId).filter(Boolean).join(',');
   const setStoreRuleBoardIds = useBusinessRuleReducer((state) => state.setRuleBoardIds);
@@ -7277,6 +7280,7 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
   };
 
   const handleOpenNotificationSettings = (id) => {
+    setBatchMessage(null);
     setActiveNotifyActionId(id);
     setShowNotificationSettings(true);
     const action = notifyActions.find((a) => a.id === id);
@@ -7287,7 +7291,25 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
     }
   };
 
+
+  const handleOpenBatchMessage = (actionKey, index, notificationId) => {
+    setBatchMessage({ actionKey, index, settings: { notification_id: notificationId } });
+    setActiveNotifyActionId(null);
+    setShowNotificationSettings(true);
+    if (notificationId) getNotificationSettings(notificationId);
+    else resetNotificationSettings();
+  };
+
   const handleSaveNotificationSettings = ({ notificationId, ...settings }) => {
+    if (batchMessage) {
+      const { actionKey, index } = batchMessage;
+      setGenericActionValues((prev) => {
+        const value = prev[actionKey];
+        const items = [value, ...(value.more ?? [])].map((item, i) => (i === index ? { ...item, notificationId } : item));
+        return { ...prev, [actionKey]: { ...items[0], more: items.slice(1) } };
+      });
+      return;
+    }
     setNotifyActions((prev) => prev.map((a) => (a.id === activeNotifyActionId
       ? { ...a, ...settings, notification_id: notificationId ?? a.notification_id, configured: true }
       : a)));
@@ -8327,6 +8349,9 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
                         action={section.action}
                         value={genericActionValues[String(section.action.action_type_id)] ?? EMPTY_GENERIC_ACTION_VALUE}
                         onChange={(next) => setGenericActionValues((prev) => ({ ...prev, [String(section.action.action_type_id)]: next }))}
+                        updateAction={sortedTriggerActions.find((a) => a.group_type === 'update_card')}
+                        triggerTypeId={rule.id}
+                        onEditMessage={(index, notificationId) => handleOpenBatchMessage(String(section.action.action_type_id), index, notificationId)}
                       />
                     )}
 
@@ -10281,7 +10306,7 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
       show={showNotificationSettings}
       onClose={() => setShowNotificationSettings(false)}
       onSave={handleSaveNotificationSettings}
-      initialSettings={activeNotifyAction}
+      initialSettings={batchMessage?.settings ?? activeNotifyAction}
       triggerTypeId={rule.id}
       triggerName={rule.name}
       fetchedSettings={notificationSettings}
