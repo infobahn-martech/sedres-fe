@@ -5919,6 +5919,104 @@
   font-weight: 500;
 }
 
+// Paste modal: large (same sizing as the other big modals), blue header, table fills the body, buttons pinned as the footer.
+.crew-paste-modal {
+  .modal-dialog {
+    width: 96vw;
+    max-width: 1600px;
+    height: min(750px, calc(100vh - 5rem));
+    margin: 1.5rem auto;
+  }
+
+  .modal-content {
+    height: 100%;
+    padding: 0 !important;
+    border: none;
+    border-radius: 16px !important;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .modal-header {
+    align-self: stretch;
+    width: 100%;
+    margin: 0;
+    border-radius: 0;
+    background: #00368c;
+    padding: 18px 24px;
+
+    h5 {
+      color: #fff;
+    }
+
+  }
+
+  &__close {
+    background: rgba(255, 255, 255, 0.08);
+    border: none;
+    border-radius: 8px;
+    color: #fff;
+    width: 30px;
+    height: 30px;
+    font-size: 20px;
+    line-height: 1;
+
+    &:hover {
+      background: rgba(255, 255, 255, 0.16);
+    }
+  }
+
+  .modal-body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+    padding: 16px 0 0;
+  }
+
+  .crew-import-date {
+    padding: 0 24px;
+  }
+
+  .husb-crew-grid {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+    border: 0;
+    border-radius: 0;
+
+    &__scroll {
+      flex: 1;
+      max-height: none;
+      margin: 0 24px 16px;
+      border: 1px solid var(--border-primary);
+      border-radius: 10px;
+    }
+
+    &__footer {
+      padding: 14px 24px;
+    }
+
+    &__cancel,
+    &__submit {
+      min-width: 110px;
+      border-radius: 8px;
+      padding: 9px 20px;
+      font-size: 13px;
+    }
+
+    &__cancel {
+      border: 1px solid var(--border-primary);
+      background: transparent;
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+  }
+}
+
 // Crew list import date (upload header + paste modal) and Crew Summary date filter.
 .crew-import-date,
 .crew-summary-date {
@@ -5962,4 +6060,13 @@
 // Same height as the search box beside it.
 .crew-summary-date {
   --crew-date-height: 38px;
+}
+
+.crew-mgmt-summary-section .crew-summary-date-filter {
+  flex-wrap: wrap;
+
+  .crew-summary-movement-filter__btn--active {
+    background: var(--card-color, #00368c);
+    color: #fff;
+  }
 }

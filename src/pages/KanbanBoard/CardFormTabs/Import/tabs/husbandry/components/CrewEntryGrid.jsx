@@ -18,7 +18,7 @@ const isHeaderRow = (cells) => /name/i.test(cells[0] ?? "") && cells.length > 1;
  * Rows are controlled by the parent so they survive toggling views. Rows already saved (`_saved`)
  * stay visible but locked; only new rows are submitted, so the same crew is never saved twice.
  */
-const CrewEntryGrid = ({ rows, onRowsChange: setRows, onSubmit, onDeleteSaved, submitting = false, columns = CREW_ENTRY_COLUMNS }) => {
+const CrewEntryGrid = ({ rows, onRowsChange: setRows, onSubmit, onDeleteSaved, onCancel, submitting = false, columns = CREW_ENTRY_COLUMNS }) => {
   const createEmptyRow = () => createEmptyCrewRow(columns);
   const nationalities = useCommonReducer((state) => state.nationalities);
   const nationalitiesLoading = useCommonReducer((state) => state.nationalitiesLoading);
@@ -240,6 +240,11 @@ const CrewEntryGrid = ({ rows, onRowsChange: setRows, onSubmit, onDeleteSaved, s
           <button type="button" className="husb-crew-grid__link" onClick={handleAddRow} disabled={submitting}>
             + Add row
           </button>
+          {onCancel && (
+            <button type="button" className="husb-crew-grid__cancel" onClick={onCancel} disabled={submitting}>
+              Cancel
+            </button>
+          )}
           <button
             type="button"
             className="husb-crew-grid__submit"
@@ -260,6 +265,7 @@ CrewEntryGrid.propTypes = {
   onSubmit: PropTypes.func.isRequired,
   /** Deletes a saved row's crew from the backend; resolves truthy when the row can be removed from the grid. */
   onDeleteSaved: PropTypes.func,
+  onCancel: PropTypes.func,
   submitting: PropTypes.bool,
   columns: PropTypes.arrayOf(PropTypes.object),
 };

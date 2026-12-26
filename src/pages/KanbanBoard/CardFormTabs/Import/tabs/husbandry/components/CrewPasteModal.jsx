@@ -7,7 +7,7 @@ import { CREW_PASTE_COLUMNS, createEmptyCrewRows } from "./Husbandry.constants";
 
 // Paste crew straight from Excel into a grid; onSave(rows) persists them (crew/save_crew) and resolves truthy on success.
 const CrewPasteModal = ({ show, importDate, onImportDateChange, onSave, onClose }) => {
-  const [rows, setRows] = useState(() => createEmptyCrewRows(5, CREW_PASTE_COLUMNS));
+  const [rows, setRows] = useState(() => createEmptyCrewRows(15, CREW_PASTE_COLUMNS));
   const [saving, setSaving] = useState(false);
 
   const handleSubmit = async (submitted) => {
@@ -27,11 +27,11 @@ const CrewPasteModal = ({ show, importDate, onImportDateChange, onSave, onClose 
       closeModal={onClose}
       createModal
       className="modal fade crew-paste-modal"
-      dialgName="modal-dialog modal-dialog-centered modal-xl"
+      dialgName="modal-dialog modal-dialog-centered"
       header={
         <div className="d-flex justify-content-between align-items-center w-100">
           <h5 className="m-0">Paste crew from Excel</h5>
-          <button type="button" className="btn-close" onClick={onClose} aria-label="Close" />
+          <button type="button" className="crew-paste-modal__close" onClick={onClose} aria-label="Close">×</button>
         </div>
       }
       body={
@@ -40,7 +40,7 @@ const CrewPasteModal = ({ show, importDate, onImportDateChange, onSave, onClose 
             <span>Import date</span>
             <DatePickerField dateValue={importDate} onDateChange={(e) => e.target.value && onImportDateChange(e.target.value)} disabled={saving} />
           </div>
-          <CrewEntryGrid rows={rows} onRowsChange={setRows} onSubmit={handleSubmit} submitting={saving} columns={CREW_PASTE_COLUMNS} />
+          <CrewEntryGrid rows={rows} onRowsChange={setRows} onSubmit={handleSubmit} submitting={saving} columns={CREW_PASTE_COLUMNS} onCancel={onClose} />
         </>
       }
     />
