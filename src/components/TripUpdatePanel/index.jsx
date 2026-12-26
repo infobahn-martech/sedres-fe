@@ -27,20 +27,31 @@ const toPickerParts = (value) => {
 /** DateTimePickerField parts → API datetime ('' when not fully set). */
 const toApiValue = ({ date, time }) => (date && time ? `${date} ${time}:00` : '');
 
+const formatParts = (parts) => toDayjs(parts)?.format('DD/MM/YYYY HH:mm') ?? '—';
+
 const toDayjs = (parts) => (parts.date && parts.time ? dayjs(`${parts.date} ${parts.time}`) : null);
 
-/** Matches the API status case-insensitively to one of the selectable options. */
-const normalizeStatus = (status) =>
-    TRIP_STATUS_OPTIONS.find(({ value }) => value.toLowerCase() === String(status || '').toLowerCase())?.value ??
-    status;
+/**
+ * Matches the API status case-insensitively to one of the selectable options, either by its value
+ * or by `restores` (the trip status that the option stands for after a reload).
+ */
+const normalizeStatus = (status, options) => {
+    const wanted = String(status || '').toLowerCase();
+    const match =
+        options.find(({ value }) => value.toLowerCase() === wanted) ??
+        options.find(({ restores }) => restores?.toLowerCase() === wanted);
+    return match?.value ?? status;
+};
 
 /**
  * Route with editable pickup / drop-off times plus the trip status selector.
  * Shared by the Inhouse Driver trip view and the Transport Company order view.
  * `onSave({ status, pickupDatetime, dropOffDatetime })` must throw on failure.
+ * With `tapToSave`, times are read-only, a tap saves at once, steps only go forward, and an option's
+ * `stamps` key names the datetime that is set to now.
  */
-function TripUpdatePanel({ from, to, fromDet, toDet, status, rawPickup, rawDropOff, isSaving, onSave }) {
-    const initialStatus = normalizeStatus(status);
+function TripUpdatePanel({ from, to, fromDet, toDet, status, rawPickup, rawDropOff, isSaving, onSave, options = TRIP_STATUS_OPTIONS, tapToSave = false }) {
+    const initialStatus = normalizeStatus(status, options);
     const initialPickup = toApiValue(toPickerParts(rawPickup));
     const initialDropOff = toApiValue(toPickerParts(rawDropOff));
 
@@ -52,24 +63,49 @@ function TripUpdatePanel({ from, to, fromDet, toDet, status, rawPickup, rawDropO
     const dropOffValue = toApiValue(dropOffParts);
     const pickupDayjs = toDayjs(pickupParts);
     const dropOffDayjs = toDayjs(dropOffParts);
+    // -1 (nothing matched, e.g. Pending) leaves every step available.
+    const currentStep = tapToSave ? options.findIndex(({ value }) => value === selectedStatus) : -1;
 
     const isUnchanged =
         selectedStatus === initialStatus && pickupValue === initialPickup && dropOffValue === initialDropOff;
     const isDropOffBeforePickup = !!pickupDayjs && !!dropOffDayjs && dropOffDayjs.isBefore(pickupDayjs);
 
-    const handleSave = async () => {
+    const save = async (changes) => {
+        try {
+            await onSave(changes);
+            notify('Trip updated successfully', 'success');
+            return true;
+        } catch (error) {
+            const message = error?.response?.data?.message;
+            notify(typeof message === 'string' ? message : 'Failed to update trip', 'error');
+            return false;
+        }
+    };
+
+    const handleSave = () => {
         if (isUnchanged) return;
         if (isDropOffBeforePickup) {
             notify('Drop-off time cannot be before pickup time', 'error');
             return;
         }
-        try {
-            await onSave({ status: selectedStatus, pickupDatetime: pickupValue, dropOffDatetime: dropOffValue });
-            notify('Trip updated successfully', 'success');
-        } catch (error) {
-            const message = error?.response?.data?.message;
-            notify(typeof message === 'string' ? message : 'Failed to update trip', 'error');
+        save({ status: selectedStatus, pickupDatetime: pickupValue, dropOffDatetime: dropOffValue });
+    };
+
+    const handleTap = async ({ value, stamps }) => {
+        if (!tapToSave) {
+            setSelectedStatus(value);
+            return;
         }
+        if (value === selectedStatus) return;
+        const previous = selectedStatus;
+        setSelectedStatus(value);
+        const saved = await save({
+            status: value,
+            pickupDatetime: pickupValue,
+            dropOffDatetime: dropOffValue,
+            ...(stamps && { [stamps]: dayjs().format('YYYY-MM-DD HH:mm:ss') }),
+        });
+        if (!saved) setSelectedStatus(previous);
     };
 
     return (
@@ -87,12 +123,16 @@ function TripUpdatePanel({ from, to, fromDet, toDet, status, rawPickup, rawDropO
                             <span className="trip-details__eyebrow">
                                 <FiClock /> Pickup time
                             </span>
-                            <DateTimePickerField
-                                dateValue={pickupParts.date}
-                                timeValue={pickupParts.time}
-                                onDateTimeChange={setPickupParts}
-                                placeholder="Select pickup time"
-                            />
+                            {tapToSave ? (
+                                <p className="trip-details__tile-value">{formatParts(toPickerParts(rawPickup))}</p>
+                            ) : (
+                                <DateTimePickerField
+                                    dateValue={pickupParts.date}
+                                    timeValue={pickupParts.time}
+                                    onDateTimeChange={setPickupParts}
+                                    placeholder="Select pickup time"
+                                />
+                            )}
                         </div>
                     </div>
                 </div>
@@ -110,14 +150,18 @@ function TripUpdatePanel({ from, to, fromDet, toDet, status, rawPickup, rawDropO
                             <span className="trip-details__eyebrow">
                                 <FiClock /> Drop-off time
                             </span>
-                            <DateTimePickerField
-                                dateValue={dropOffParts.date}
-                                timeValue={dropOffParts.time}
-                                onDateTimeChange={setDropOffParts}
-                                minDate={pickupParts.date || undefined}
-                                hasError={isDropOffBeforePickup}
-                                placeholder="Select drop-off time"
-                            />
+                            {tapToSave ? (
+                                <p className="trip-details__tile-value">{formatParts(toPickerParts(rawDropOff))}</p>
+                            ) : (
+                                <DateTimePickerField
+                                    dateValue={dropOffParts.date}
+                                    timeValue={dropOffParts.time}
+                                    onDateTimeChange={setDropOffParts}
+                                    minDate={pickupParts.date || undefined}
+                                    hasError={isDropOffBeforePickup}
+                                    placeholder="Select drop-off time"
+                                />
+                            )}
                             {isDropOffBeforePickup && (
                                 <p className="trip-details__error">Drop-off cannot be before pickup</p>
                             )}
@@ -128,28 +172,31 @@ function TripUpdatePanel({ from, to, fromDet, toDet, status, rawPickup, rawDropO
 
             <div className="trip-details__card trip-details__status">
                 <p className="trip-details__card-title">Update Trip Status</p>
-                <div className="trip-details__status-options" role="radiogroup" aria-label="Trip status">
-                    {TRIP_STATUS_OPTIONS.map(({ value, tone, icon }) => (
+                <div className={`trip-details__status-options ${tapToSave ? 'flex-column mb-0' : ''}`} role="radiogroup" aria-label="Trip status">
+                    {options.map(({ value, tone, icon, stamps }, step) => (
                         <button
                             key={value}
                             type="button"
                             role="radio"
                             aria-checked={selectedStatus === value}
-                            className={`trip-details__status-pill tone-${tone} ${selectedStatus === value ? 'is-active' : ''}`}
-                            onClick={() => setSelectedStatus(value)}
+                            className={`trip-details__status-pill tone-${tone} ${selectedStatus === value ? 'is-active' : ''} ${step < currentStep ? 'opacity-50' : ''} ${tapToSave ? 'justify-content-center py-2' : ''}`}
+                            disabled={tapToSave && (isSaving || step < currentStep)}
+                            onClick={() => handleTap({ value, stamps })}
                         >
                             {icon} {value}
                         </button>
                     ))}
                 </div>
-                <button
-                    type="button"
-                    className="trip-details__save"
-                    disabled={isSaving || isUnchanged || isDropOffBeforePickup}
-                    onClick={handleSave}
-                >
-                    <FiCheck /> {isSaving ? 'Saving...' : 'Save Changes'}
-                </button>
+                {!tapToSave && (
+                    <button
+                        type="button"
+                        className="trip-details__save"
+                        disabled={isSaving || isUnchanged || isDropOffBeforePickup}
+                        onClick={handleSave}
+                    >
+                        <FiCheck /> {isSaving ? 'Saving...' : 'Save Changes'}
+                    </button>
+                )}
             </div>
         </div>
     );
