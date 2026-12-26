@@ -502,6 +502,7 @@ export default function WorkflowColumns({
   const columnByCardId = useBatchMoveStore((state) => state.columnByCardId);
   const batchByCardId = useBatchMoveStore((state) => state.batchByCardId);
   const batchIdByNumber = useBatchMoveStore((state) => state.batchIdByNumber);
+  const ownBatchByNumber = useBatchMoveStore((state) => state.ownBatchByNumber);
   const submissionIdByCardId = useBatchMoveStore((state) => state.submissionIdByCardId);
 
   const loadExportApprovalStatuses = useExportApprovalStatusStore((state) => state.loadStatuses);
@@ -627,6 +628,7 @@ export default function WorkflowColumns({
         id: `${laneId}-${colKey}-${batchNumber}`,
         title: batchNumber,
         cards: batchCards,
+        ownBatch: ownBatchByNumber[batchNumber] ?? null,
       });
     });
     return batches;

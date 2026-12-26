@@ -80,7 +80,8 @@ const getSeCreationEmailDraft = (batchId, callIds = []) =>
 /** @returns {Promise<{ data: { status: 'success', data: Array<{ batch_id: number, batch_number: string,
  *   category: string, card_ids: number[] }> } | { status: 'error', message: string } }>}
  * Every hub batch created so far, with the cards grouped under it. */
-const getBatches = () => Gateway.get('/da/batches');
+/** @param {string|number} [boardId] - the board's batches only: DA board client batches, Chandling boards "Other batch" batches, none elsewhere. */
+const getBatches = (boardId) => Gateway.get('/da/batches', boardId ? { params: { board_id: boardId } } : undefined);
 /** @param {FormData} formData - batch_id, se_document (SE excel sheet, required on the first upload),
  * se_approval_email (pdf/eml/msg/jpg/jpeg/png), multipart/form-data.
  * @returns {Promise<{ data: { status: 'success', stage_document_id: number, document_url: string }
