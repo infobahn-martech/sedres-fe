@@ -11,26 +11,23 @@ import {
 import useWorkSpaceReducer from "../../../store/WorkSpaceReducer";
 import kanbanBoardService from "../../../services/kanbanBoardService";
 import daService from "../../../services/daService";
-import { DA_DESK_BOARD_ID } from "../../../shared/constants/kanbanConfig";
 import useBatchMoveStore from "../../../store/batchMoveStore";
 import { findWorkflowByCardId } from "../utils/boardHelpers";
 import { reorderWorkflowsByPinState } from "../utils/workflowHelpers";
 import { DEFAULT_CARD_SCOPE } from "../utils/cardScopeFilter";
-import { isDaSupervisorWorkflow } from "../utils/columnTitles";
 
 const isOperatorBoardId = (id) => String(id ?? "").toLowerCase() === "operator";
 
-/* Batch grouping for the board's cards (matched by card_id). Only the Centralized DA Desk board and boards with the
-   "DA" / "DA Supervisor" workflow call da/batches; every other board has its grouping cleared. A failure leaves the
-   board ungrouped. */
-const loadBatches = (boardId, workflows = []) => {
-  const hasDaWorkflow = workflows.some((workflow) => isDaSupervisorWorkflow(workflow?.title));
-  if (String(boardId ?? "") !== DA_DESK_BOARD_ID && !hasDaWorkflow) {
+/* Batch grouping for the board's cards (matched by card_id). Every board asks da/batches with its board_id and the
+   backend decides: DA board = client batches, Chandling boards = "Other batch" batches, other boards = none.
+   A failure leaves the board ungrouped. */
+const loadBatches = (boardId) => {
+  if (!/^\d+$/.test(String(boardId ?? ""))) {
     useBatchMoveStore.getState().setBatches([]);
     return Promise.resolve();
   }
   return daService
-    .getBatches()
+    .getBatches(boardId)
     .then(({ data }) => {
       if (data?.status === "success") useBatchMoveStore.getState().setBatches(data.data);
     })
@@ -149,7 +146,7 @@ export default function useKanbanBoardState(selectedBoardId) {
         cardScopeRef.current
       );
       if (boardIdRef.current !== selectedBoardId) return;
-      loadBatches(selectedBoardId, mapped);
+      loadBatches(selectedBoardId);
       setWorkflows(mapped);
       setBoardBackground(extractFullBoardBackground(payload));
       setSelectedCard((prev) => {
@@ -205,7 +202,7 @@ export default function useKanbanBoardState(selectedBoardId) {
       try {
         const { payload, mapped } = await fetchBoardWithScopes(selectedBoardId);
         if (cancelled) return;
-        loadBatches(selectedBoardId, mapped);
+        loadBatches(selectedBoardId);
         setWorkflows(mapped);
         setBoardBackground(extractFullBoardBackground(payload));
         setBoardLoadError(null);

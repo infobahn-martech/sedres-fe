@@ -71,6 +71,8 @@ export default function BatchGroup({
 
   /* Loose cards render as a plain grid: no header, never collapsed. */
   const isUngrouped = Boolean(batch.isUngrouped);
+  /* "Other batch" batches (Chandling boards) show name, number and card count only: no DA actions or ticks. */
+  const ownBatch = batch.ownBatch ?? null;
   /* BGP "Ready to Submit": the same invoice submission email, for the ticked cards not yet sent (no Awaiting proof sticker). */
   const isBgpReadyToSubmitBatch =
     !isUngrouped && isBgpReadyToSubmit(workflowTitle, columnTitle, batch.cards[0]?.swimlaneTitle);
@@ -79,6 +81,7 @@ export default function BatchGroup({
   /* The DA Supervisor's BGP and Lamprell Saudi lanes have no SE steps either, and their ticks must reach the board-wide selection. */
   const isSeFlowBatch =
     !isUngrouped &&
+    !ownBatch &&
     !isBgpReadyToSubmitBatch &&
     !isSupervisorLaneBatch &&
     !MCDERMOTT_WORKFLOW_PATTERN.test(workflowTitle ?? "");
@@ -92,15 +95,17 @@ export default function BatchGroup({
     !isUngrouped && !isSeFlowBatch && REQUESTED_PO_COLUMN_PATTERN.test((columnTitle ?? "").trim());
   /* Lamprell Algihaz: "Send SO" and "Upload approved SOs" work on the ticked cards, or on the whole batch when
      none is ticked. */
-  const isSendSoBatch = !isUngrouped && isLamprellAlgihazSendSoColumn(workflowTitle, columnTitle);
-  const isUploadApprovedSosBatch = !isUngrouped && isLamprellAlgihazAwaitingSoColumn(workflowTitle, columnTitle);
+  const isSendSoBatch = !isUngrouped && !ownBatch && isLamprellAlgihazSendSoColumn(workflowTitle, columnTitle);
+  const isUploadApprovedSosBatch = !isUngrouped && !ownBatch && isLamprellAlgihazAwaitingSoColumn(workflowTitle, columnTitle);
   const isIssueArInvoiceBatch =
     !isUngrouped &&
+    !ownBatch &&
     ZAMIL_WORKFLOW_PATTERN.test(workflowTitle ?? "") &&
     CONVERT_TO_AR_INVOICE_COLUMN_PATTERN.test((columnTitle ?? "").trim());
   const isSubmitByEmailBatch =
     isBgpReadyToSubmitBatch ||
     (!isUngrouped &&
+      !ownBatch &&
       SUBMIT_BY_EMAIL_WORKFLOW_PATTERN.test(workflowTitle ?? "") &&
       SUBMIT_BY_EMAIL_COLUMN_PATTERN.test((columnTitle ?? "").trim()));
   /* Batches already emailed for SE creation sit in "Awaiting SE" (live title "Awaiting for SE"). */
@@ -251,7 +256,13 @@ export default function BatchGroup({
             <span className="batch-group__title">{batch.title}</span>
           </button>
 
-          {isSendSoBatch ? (
+          {ownBatch ? (
+            <span className="batch-group__info" title={ownBatch.closedDate ? "Batch closed" : "Batch open"}>
+              {[ownBatch.name, `${batch.cards.length} card${batch.cards.length === 1 ? "" : "s"}`, ownBatch.closedDate ? "Closed" : null]
+                .filter(Boolean)
+                .join(" · ")}
+            </span>
+          ) : isSendSoBatch ? (
             <button type="button" className="batch-group__action" onClick={handleSendSo} disabled={isSoDraftLoading}>
               Send SO
             </button>

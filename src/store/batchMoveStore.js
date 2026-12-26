@@ -56,6 +56,8 @@ const useBatchMoveStore = create((set, get) => ({
   batchByCardId: {},
   /** { [batchNumber]: batchId } — backend id from create_hub_batch, used for the SE email draft. */
   batchIdByNumber: {},
+  /** { [batchNumber]: { name, closedDate } } — "Other batch" batches of a Chandling board (plain header, no DA actions). */
+  ownBatchByNumber: {},
   /** { [batchId]: true } — batches whose SE document is already uploaded, so later uploads may skip it. */
   seDocumentUploadedByBatchId: {},
   /** { [cardId]: bool } — per-card SE approval from da/upload_se_approval's se_review.cards. */
@@ -250,7 +252,7 @@ const useBatchMoveStore = create((set, get) => ({
 
   /** Forgets where the app itself placed cards (batch column moves and batch grouping), so the next board
    * load decides, as it does after a page reload. */
-  resetCardPlacement: () => set({ columnByCardId: {}, batchByCardId: {}, batchIdByNumber: {} }),
+  resetCardPlacement: () => set({ columnByCardId: {}, batchByCardId: {}, batchIdByNumber: {}, ownBatchByNumber: {} }),
 
   setSubmissionId: (cardIds, submissionId) =>
     set((state) => {
@@ -278,14 +280,17 @@ const useBatchMoveStore = create((set, get) => ({
     set(() => {
       const batchByCardId = {};
       const batchIdByNumber = {};
+      const ownBatchByNumber = {};
       (Array.isArray(batches) ? batches : []).forEach((batch) => {
         if (!batch?.batch_number) return;
         if (batch.batch_id != null) batchIdByNumber[batch.batch_number] = batch.batch_id;
+        /* "Other batch" batches (Chandling boards) carry their name and get a plain header with no DA actions. */
+        if (batch.type === "own_batch") ownBatchByNumber[batch.batch_number] = { name: batch.category, closedDate: batch.closed_date };
         (batch.card_ids || []).forEach((cardId) => {
           batchByCardId[String(cardId)] = batch.batch_number;
         });
       });
-      return { batchByCardId, batchIdByNumber };
+      return { batchByCardId, batchIdByNumber, ownBatchByNumber };
     }),
 
   clearMoves: () =>
@@ -293,6 +298,7 @@ const useBatchMoveStore = create((set, get) => ({
       columnByCardId: {},
       batchByCardId: {},
       batchIdByNumber: {},
+      ownBatchByNumber: {},
       seDocumentUploadedByBatchId: {},
       seApprovedByCardId: {},
       seTickedByCardId: {},

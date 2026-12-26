@@ -34,6 +34,20 @@ import { getApiMessage } from "./apiMessage";
     return parsed.toLocaleString("en-GB", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
   };
 
+  const hasCrewDriver = (request) => (request?.crew || []).some((member) => member?.driver_name);
+
+  // Per-crew driver and vehicle come from the request detail when the list omits them.
+  const withCrewAssignments = async (request) => {
+    if (hasCrewDriver(request) || !request?.transport_request_id) return request;
+    try {
+      const response = await transportContentService.getTransportRequestDetail(request.transport_request_id);
+      const crew = response?.data?.data?.crew;
+      return Array.isArray(crew) ? { ...request, crew } : request;
+    } catch {
+      return request;
+    }
+  };
+
   // One card per transport request (same card list as CG / Zawil pass), crew listed inside.
   const buildTransportRequestGroups = (requests) =>
     (Array.isArray(requests) ? requests : []).map((request, index) => ({
@@ -43,13 +57,17 @@ import { getApiMessage } from "./apiMessage";
       from: request.from_location || request.from_location_det || "",
       to: request.to_location || request.to_location_det || "",
       pickupDatetime: request.pickup_datetime,
-      driver: request.inhouse_driver_name || request.third_party_driver_name || "",
+      driver: hasCrewDriver(request) ? "" : request.inhouse_driver_name || request.third_party_driver_name || "",
       transportCompany: request.transport_company || "",
       requestEmailUrl: request.request_email || "",
       crew: (Array.isArray(request.crew) ? request.crew : []).map((member, crewIndex) => ({
         ...member,
         id: member.crew_change_id ?? `${request.transport_request_id ?? index}-${crewIndex}`,
         status: member.pickup_status,
+        driver_name: member.driver_name || request.third_party_driver_name,
+        driver_contact: member.driver_contact || request.third_party_driver_contact,
+        pickup_from: request.from_location_det || request.from_location,
+        drop_off_at: request.to_location_det || request.to_location,
       })),
     }));
 
@@ -75,8 +93,11 @@ import { getApiMessage } from "./apiMessage";
     { label: "Rank", value: row?.rank },
     { label: "Nationality", value: row?.nationality },
     { label: "Passport", value: row?.passport_no ?? row?.passport },
-    { label: "Pickup", value: formatPickup(row?.pickup_datetime) },
-    { label: "Drop-off", value: formatPickup(row?.drop_offdatetime ?? row?.dropoff_datetime) },
+    { label: "Driver", value: row?.driver_name },
+    { label: "Driver contact", value: row?.driver_contact },
+    { label: "Vehicle", value: [row?.vehicle_type, row?.plate_no].filter(Boolean).join(" · ") },
+    { label: "Pickup from", value: row?.pickup_from },
+    { label: "Drop-off at", value: row?.drop_off_at },
   ];
 
   const REQUEST_EMAIL_ACCEPT_ATTR = ".msg,.eml,.pdf,.doc,.docx";
@@ -118,7 +139,7 @@ import { getApiMessage } from "./apiMessage";
       setLoadingTransportRequests(true);
       try {
         const response = await transportContentService.getTransportRequest(callId);
-        const list = extractTransportRequestsFromEnvelope(response);
+        const list = await Promise.all(extractTransportRequestsFromEnvelope(response).map(withCrewAssignments));
         setTransportRequests(list);
         onRequestCountChange?.(list.length);
       } catch {
@@ -547,7 +568,7 @@ import { getApiMessage } from "./apiMessage";
                   renderGroupTitle={renderTransportRoute}
                   getGroupFacts={getTransportFacts}
                   getGroupDocumentUrl={(group) => group.requestEmailUrl}
-                  getGroupSearchText={(group) => `${group.from} ${group.to} ${group.driver}`}
+                  getGroupSearchText={(group) => `${group.from} ${group.to} ${group.driver} ${group.crew.map((c) => c.driver_name || "").join(" ")}`}
                   getCrewMeta={getTransportCrewMeta}
                   getCrewDetails={getTransportCrewDetails}
                   searchPlaceholder="Search crew, location or driver"
