@@ -23,6 +23,7 @@ const useFormTemplateReducer = create((set) => ({
   isLoadingTemplateFirstTab: false,
   isSaving: false,
   isDeleting: false,
+  isCopying: false,
 
   getFieldTypes: async () => {
     try {
@@ -178,6 +179,21 @@ const useFormTemplateReducer = create((set) => ({
       const { error: showError } = useAlertReducer.getState();
       set({ isSaving: false });
       showError(error?.response?.data?.message ?? error?.message ?? 'Failed to save custom template');
+    }
+  },
+
+  copyTemplate: async ({ templateId, payload, cb }) => {
+    try {
+      set({ isCopying: true });
+      const { data } = await formTemplateService.copyTemplate(templateId, payload);
+      const { success } = useAlertReducer.getState();
+      success(data?.message ?? 'Custom template copied successfully');
+      set({ isCopying: false });
+      cb?.(data);
+    } catch (error) {
+      const { error: showError } = useAlertReducer.getState();
+      set({ isCopying: false });
+      showError(error?.response?.data?.message ?? error?.message ?? 'Failed to copy custom template');
     }
   },
 
