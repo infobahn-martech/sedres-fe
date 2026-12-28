@@ -53,7 +53,8 @@
 
   .general-add-template-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    // At most 4 columns, stretched to the full width; fewer when 230px no longer fits.
+    grid-template-columns: repeat(auto-fill, minmax(max(230px, calc((100% - 48px) / 4)), 1fr));
     gap: 14px 16px;
     align-items: start;
 
@@ -62,9 +63,11 @@
       min-width: 0;
     }
 
-    // File drop zones take a whole row.
-    > :has(input[type="file"]) {
-      grid-column: 1 / -1;
+    // File drop zones get their own row, spanning as many columns as the section's other fields.
+    @for $cols from 1 through 2 {
+      &--cols-#{$cols} > :has(input[type="file"]) {
+        grid-column: 1 / span $cols;
+      }
     }
 
     // A textarea takes one column like the other inputs, at the same height.

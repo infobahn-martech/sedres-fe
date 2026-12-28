@@ -2320,7 +2320,12 @@ function GeneralAdd({
                               className={`general-add-template-section${group[0].sectionTitle ? " has-title" : ""}`}
                             >
                               {group[0].sectionTitle && <h3 className="form-group-title">{group[0].sectionTitle}</h3>}
-                              <div className="general-add-template-grid">
+                              <div
+                                className={`general-add-template-grid general-add-template-grid--cols-${Math.min(
+                                  group.filter((field) => field.type !== "file").length || 1,
+                                  2
+                                )}`}
+                              >
                                 {group.map((field) => (
                                   <TemplateFieldPreview
                                     key={field.id}
