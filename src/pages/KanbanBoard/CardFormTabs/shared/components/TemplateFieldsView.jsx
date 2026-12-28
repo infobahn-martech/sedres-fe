@@ -1,11 +1,14 @@
 import PropTypes from "prop-types";
-import { useMemo, useState } from "react";
+import { useContext, useEffect, useMemo, useState } from "react";
 import { FiEye } from "react-icons/fi";
 import {
   DetailBox,
   DetailChips,
   DetailRow,
 } from "@/pages/KanbanBoard/CardFormTabs/Import/tabs/appointment/GeneralViewAppointmentDetails";
+import TemplateStageForm from "@/pages/KanbanBoard/CardFormTabs/Import/tabs/operation/TemplateStageForm";
+import { CallDetailContext } from "@/pages/KanbanBoard/CardFormTabs/shared/callDetailContext";
+import { isChandlingBoard } from "@/pages/KanbanBoard/CardFormTabs/shared/utils/isChandlingBoard";
 import OperationTabs from "@/pages/KanbanBoard/CardFormTabs/Import/tabs/operation/components/OperationTabs";
 import {
   buildTemplateFieldDisplay,
@@ -86,8 +89,22 @@ const UNAVAILABLE_TEXT = "This section isn't available in this version of the ap
 
 // Fallback for a configured tab/subtab whose tab_key has no existing component: shows its
 // configured fields read-only, or an explanatory empty state. A tab with subtabs gets the
-// same side menu as Operation, one subtab at a time.
-export function TemplateTabPanel({ tab, detail }) {
+// same side menu as Operation, one subtab at a time. With `editable`, Chandling boards get
+// the auto-saving stage form instead; every other workspace stays read-only.
+export function TemplateTabPanel({ tab, detail, editable = false, boardId, cardColor }) {
+  const sharedCall = useContext(CallDetailContext);
+  const [isChandling, setIsChandling] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    setIsChandling(false);
+    if (editable) {
+      isChandlingBoard(boardId).then((value) => alive && setIsChandling(value));
+    }
+    return () => {
+      alive = false;
+    };
+  }, [editable, boardId]);
+
   const subtabs = useMemo(() => normalizeTemplateTabs(tab?.rawSubtabs), [tab]);
   const [pickedId, setPickedId] = useState(null);
 
@@ -97,7 +114,21 @@ export function TemplateTabPanel({ tab, detail }) {
   const sections = subtabs.length && tab.fields?.length ? [tab, ...subtabs] : subtabs;
   const active = sections.find((section) => section.id === pickedId) ?? sections[0] ?? tab;
 
-  const body = (
+  const canEdit = editable && isChandling && Boolean(sharedCall?.callId) && Boolean(active.fields?.length);
+  const body = canEdit ? (
+    <TemplateStageForm
+      key={`${sharedCall.callId}:${active.tabId}`}
+      stageKey={active.key}
+      stage={active}
+      detail={detail}
+      callId={sharedCall.callId}
+      refetchCallDetail={sharedCall.refetch}
+      cardColor={cardColor}
+      canPreviewEmail={false}
+      canAddTimeObject={false}
+      canDeleteTimeObject={false}
+    />
+  ) : (
     <div className="cardform-body card-form-panel general-tab-body general-tab-body--view-mode">
       <div className="general-view-detail-boxes">
         {active.fields?.length ? (
@@ -124,6 +155,9 @@ export function TemplateTabPanel({ tab, detail }) {
 }
 
 TemplateTabPanel.propTypes = {
+  editable: PropTypes.bool,
+  boardId: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+  cardColor: PropTypes.string,
   tab: PropTypes.shape({
     id: PropTypes.string,
     label: PropTypes.string,
