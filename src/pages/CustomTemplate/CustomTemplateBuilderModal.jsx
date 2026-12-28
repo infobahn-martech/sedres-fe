@@ -1296,7 +1296,12 @@ function TemplateBuilderBody({ initialTemplate = null, onClose, onSaved }) {
 
     const handleToggleTab = (tabId) => {
         recordHistory();
-        setTabs((prev) => prev.map((t) => (t.id === tabId ? { ...t, isEnabled: t.isEnabled === false } : t)));
+        setTabs((prev) => prev.map((t) => {
+            if (t.id !== tabId) return t;
+            const isEnabled = t.isEnabled === false;
+            // Subtabs follow the main tab, so the two never disagree.
+            return { ...t, isEnabled, subTabs: (t.subTabs ?? []).map((s) => ({ ...s, isEnabled })) };
+        }));
     };
 
     const handleTabDragEnd = () => {
@@ -1367,11 +1372,14 @@ function TemplateBuilderBody({ initialTemplate = null, onClose, onSaved }) {
 
     const handleToggleSubTab = (subTabId) => {
         recordHistory();
-        setTabs((prev) => prev.map((t) => (
-            t.id === activeTabId
-                ? { ...t, subTabs: t.subTabs.map((s) => (s.id === subTabId ? { ...s, isEnabled: s.isEnabled === false } : s)) }
-                : t
-        )));
+        setTabs((prev) => prev.map((t) => {
+            if (t.id !== activeTabId) return t;
+            const subTabs = t.subTabs.map((s) => (s.id === subTabId ? { ...s, isEnabled: s.isEnabled === false } : s));
+            // The main tab follows: off once no subtab is on, on again when one is turned on.
+            const turnedOn = subTabs.some((s) => s.id === subTabId && s.isEnabled);
+            const isEnabled = subTabs.some((s) => s.isEnabled !== false) && (turnedOn || t.isEnabled !== false);
+            return { ...t, isEnabled, subTabs };
+        }));
     };
 
     // Lookup fields already in the active tab/subtab aren't offered again.
