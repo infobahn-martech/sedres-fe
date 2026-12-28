@@ -35,7 +35,7 @@ import DocumentListModal from "./DocumentListModal";
 import UploadInvoiceModal from "@/components/UploadInvoiceModal";
 import { compressPdfFiles } from "@/shared/utils/compressPdf";
 import { isApprovalRequestedColumnTitle, isSailedColumnTitle, isApprovalReceivedColumnTitle, isSentToDaColumnTitle, isRejectedByDaColumnTitle, isLntSwimlane, isSubseaSwimlane, isBgpSwimlane, isLamprellSaudiSwimlane, isPoshSaudiSwimlane } from "@/pages/KanbanBoard/utils/columnTitles";
-import { SO_TYPE_OPTIONS, VERIFIED_ITEM_STATUS, areAllSosVerified } from "@/pages/KanbanBoard/utils/soItemsVerification";
+import { SO_TYPE_OPTIONS, VERIFIED_ITEM_STATUS, areAllSosVerified, isSoSendable } from "@/pages/KanbanBoard/utils/soItemsVerification";
 import SeApprovalUploadModal from "@/pages/KanbanBoard/components/board/SeApprovalUploadModal";
 import CustomModal from "@/components/CustomModal";
 import DeleteConfirmationModal from "@/components/DeleteConfirmationModal";
@@ -922,6 +922,13 @@ const SalesOrderList = ({
     isCardAtSoApprovalColumn && !isOperatorSrtApprovalFlow && soActionState?.button_state === "approved" && !didApproveSoInSession
       ? "send"
       : soActionState?.button_state;
+  // Operator Subsea 7: one call has several SOs, so send / approve / reject act on the open panel's SO only.
+  const cardSalesOrders = (isOperatorSrtApprovalFlow && soActionState?.sales_orders) || [];
+  const openSo = cardSalesOrders.find((so) => String(so.sales_order_id) === String(formValues.salesOrderId));
+  const canSendSrt = openSo ? isSoSendable(openSo) : effectiveSoButtonState === "send" && hasVerifiedAllItems;
+  const canSendAllSrt = cardSalesOrders.length > 1 && cardSalesOrders.every(isSoSendable);
+  // SO of the email being written; undefined sends every SO of the card.
+  const emailSalesOrderIdRef = useRef(undefined);
   // The Sales Order tab's own "Action" column (Verify + Delete, further below) needs a
   // different, column-POSITION-driven flag rather than isCardAtSoApprovalColumn's text match —
   // each department/client swimlane on the multi-workflow board runs its own column set (see
@@ -1190,7 +1197,8 @@ const SalesOrderList = ({
   // document_url (added to the response 2026-09-15) is that same document's file URL — passed
   // through as this entry's `url` so SoApprovalEmailModal's handleOpenAttachment can actually
   // open/preview it instead of the name-only placeholder from before.
-  const handleOpenSoApprovalEmailModal = async (actionLabel) => {
+  const handleOpenSoApprovalEmailModal = async (actionLabel, salesOrderId) => {
+    emailSalesOrderIdRef.current = salesOrderId;
     setModalActionLabel(actionLabel || daActionButtonLabel);
 
     const docs = [];
@@ -1201,7 +1209,7 @@ const SalesOrderList = ({
       return;
     }
     try {
-      const { data } = await daService.getActionEmailDraft(callId, boardCardId);
+      const { data } = await daService.getActionEmailDraft(callId, boardCardId, salesOrderId);
       // The SRT request has no manual fallback: the backend refuses the draft until the SO Confirmation exists.
       if (isSrtFlow && data?.status === "error") {
         useAlertReducer.getState().error(data.message || "Failed to load the SRT request email draft.");
@@ -1404,6 +1412,7 @@ const SalesOrderList = ({
       const formData = new FormData();
       formData.append("call_id", callId);
     if (boardCardId) formData.append("card_id", boardCardId);
+      if (emailSalesOrderIdRef.current) formData.append("sales_order_id", emailSalesOrderIdRef.current);
       formData.append("to", emailData?.to ?? "");
       formData.append("cc", emailData?.cc ?? "");
       formData.append("subject", emailData?.subject ?? "");
@@ -1477,7 +1486,12 @@ const SalesOrderList = ({
     }
     setIsRecordingDaClientDecision(true);
     try {
-      const { data } = await daService.recordClientDecision({ call_id: callId, card_id: boardCardId, decision });
+      const { data } = await daService.recordClientDecision({
+        call_id: callId,
+        card_id: boardCardId,
+        decision,
+        ...(openSo ? { sales_order_id: openSo.sales_order_id } : {}),
+      });
       if (!data || data.status === "error" || data.status === false) {
         useAlertReducer.getState().error(data?.message || "Failed to record the client's decision.");
         return null;
@@ -1517,13 +1531,15 @@ const SalesOrderList = ({
     const wasSoApprovalDecision =
       isAtSoApprovalDecisionColumn ||
       isAtAwaitingSoPrColumn ||
+      Boolean(openSo) ||
       (isCardAtSoApprovalColumn && soActionState?.button_state === "awaiting_approval");
     const data = await recordDaClientDecision(1);
     if (data && wasSoApprovalDecision) {
       // Optimistic — fetchSoActionState() inside recordDaClientDecision above will confirm/
       // correct this shortly; this just avoids a flash back to Approve/Reject while that
       // refetch is still in flight and the column hasn't moved on yet.
-      setSoActionState((prev) => ({ ...prev, button_state: "approved" }));
+      // One SO approved does not make the whole card approved; the refetch reports the card's state.
+      if (!openSo) setSoActionState((prev) => ({ ...prev, button_state: "approved" }));
       setDidApproveSoInSession(true);
       useAlertReducer.getState().success("Approved successfully.");
       // Per request 2026-09-11: move exactly ONE column forward (whatever immediately follows
@@ -1532,8 +1548,11 @@ const SalesOrderList = ({
       // ahead in one Approve click.
       // Operator Subsea 7: the card stays open so the SRT can be uploaded, unless the backend moved it.
       if (isOperatorSrtApprovalFlow) {
-        const movedTo = data.card_positions?.[0]?.column_name;
-        if (movedTo && !isApprovalRequestedColumnTitle(movedTo)) onCloseCard?.();
+        // A split returns several cards and the first can be the one that did not move.
+        const hasMoved = (data.card_positions ?? []).some(
+          (position) => position.column_name && !isApprovalRequestedColumnTitle(position.column_name)
+        );
+        if (hasMoved) onCloseCard?.();
         return;
       }
       // Other operator swimlanes: the backend moves the card itself; closing refetches the board to show it.
@@ -2123,6 +2142,8 @@ const SalesOrderList = ({
         orderId,
         nextStatus ? nextStatus === VERIFIED_ITEM_STATUS : isNowVerified
       );
+      // The per-SO send button reads lines_verified from action_state.
+      if (isOperatorSrtApprovalFlow) fetchSoActionState();
       if (nextStatus && nextStatus !== targetStatus) {
         // The row and the backend were out of step, so this single flip landed on the opposite
         // status. The checkbox follows the backend rather than the click; say why instead of
@@ -3357,7 +3378,8 @@ const SalesOrderList = ({
               ) : isSrtFlow ? (
                 // DA board: no Approve / Reject. The signed SRT upload belongs to "SRT Received"
                 // only; "Awaiting SRT" with every item verified offers the request.
-                isOperatorSrtApprovalFlow && effectiveSoButtonState === "awaiting_approval" ? (
+                isOperatorSrtApprovalFlow &&
+                (openSo ? openSo.sent && !openSo.decision : effectiveSoButtonState === "awaiting_approval") ? (
                   <div className="sales-order-da-status-group">
                     <span className="sales-order-da-status-button sales-order-da-status-button--label">
                       <FiClipboard />
@@ -3383,7 +3405,9 @@ const SalesOrderList = ({
                     </button>
                   </div>
                 ) : (isAtSrtReceivedColumn && hasVerifiedAllItems) ||
-                  (isOperatorSrtApprovalFlow && (effectiveSoButtonState === "approved" || isSrtResubmit)) ? (
+                  (isOperatorSrtApprovalFlow &&
+                    !(openSo && canSendSrt) &&
+                    (effectiveSoButtonState === "approved" || isSrtResubmit)) ? (
                   <button
                     type="button"
                     className="sales-order-da-status-button"
@@ -3393,17 +3417,31 @@ const SalesOrderList = ({
                     <FiUpload />
                     {isOperatorSrtFlow ? "Upload SRT / Documents" : "Upload SRT"}
                   </button>
-                ) : !isAtSrtReceivedColumn && effectiveSoButtonState === "send" && hasVerifiedAllItems ? (
-                  <button
-                    type="button"
-                    className="sales-order-da-status-button"
-                    disabled={isAdvancingDaStage}
-                    title='Open "SRT request" email'
-                    onClick={() => handleOpenSoApprovalEmailModal("Send SRT request")}
-                  >
-                    <FiClipboard />
-                    Send SRT request
-                  </button>
+                ) : !isAtSrtReceivedColumn && canSendSrt ? (
+                  <div className="sales-order-da-status-group">
+                    <button
+                      type="button"
+                      className="sales-order-da-status-button"
+                      disabled={isAdvancingDaStage}
+                      title='Open "SRT request" email'
+                      onClick={() => handleOpenSoApprovalEmailModal("Send SRT request", openSo?.sales_order_id)}
+                    >
+                      <FiClipboard />
+                      Send SRT request
+                    </button>
+                    {canSendAllSrt && (
+                      <button
+                        type="button"
+                        className="sales-order-da-status-button"
+                        disabled={isAdvancingDaStage}
+                        title='Open "SRT request" email for every sales order of this card'
+                        onClick={() => handleOpenSoApprovalEmailModal("Send SRT request")}
+                      >
+                        <FiClipboard />
+                        Send all
+                      </button>
+                    )}
+                  </div>
                 ) : null
               ) : effectiveSoButtonState === "awaiting_approval" || isAtAwaitingSoPrColumn ? (
                 <div className="sales-order-da-status-group">

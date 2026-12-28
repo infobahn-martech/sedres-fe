@@ -526,10 +526,13 @@ ApiCardChecklistRejectedBadge.propTypes = {
   setSelectedCard: PropTypes.func.isRequired,
 };
 
-/** Warning strip on a "Rejected by DA" card: why it was rejected. Clicking it opens the card. */
+/** Warning strip on a card rejected by the DA or by the client. Clicking it opens the card. */
 function ApiCardDaRejectedBadge({ card, setSelectedCard }) {
-  const reason = useDaReturnedStore((state) => state.reasonByCardId[String(card.id)]);
-  if (!card.isRejectedByDa || !reason) return null;
+  const daReason = useDaReturnedStore((state) => state.reasonByCardId[String(card.id)]);
+  const isClientRejected = card.da_return?.state === "client_rejected";
+  const reason = isClientRejected ? card.da_return.reason : card.isRejectedByDa && daReason;
+  if (!reason) return null;
+  const label = isClientRejected ? "Rejected by client" : `Rejected · ${reason}`;
 
   return (
     <button
@@ -539,11 +542,11 @@ function ApiCardDaRejectedBadge({ card, setSelectedCard }) {
         e.stopPropagation();
         setSelectedCard(card);
       }}
-      aria-label={`Rejected by DA: ${reason}`}
+      aria-label={isClientRejected ? reason : `Rejected by DA: ${reason}`}
       title={reason}
     >
       <FiAlertTriangle size={12} aria-hidden />
-      <span className="card-api-checklist-rejected-text">Rejected · {reason}</span>
+      <span className="card-api-checklist-rejected-text">{label}</span>
     </button>
   );
 }
@@ -552,6 +555,7 @@ ApiCardDaRejectedBadge.propTypes = {
   card: PropTypes.shape({
     callId: PropTypes.string,
     isRejectedByDa: PropTypes.bool,
+    da_return: PropTypes.shape({ state: PropTypes.string, reason: PropTypes.string }),
   }).isRequired,
   setSelectedCard: PropTypes.func.isRequired,
 };
@@ -1275,9 +1279,11 @@ function CardItem({
   useEffect(() => {
     if (isRejectedByDa && card.callId) loadDaReturnedReason(card.callId, card.id);
   }, [isRejectedByDa, card.callId, card.id, loadDaReturnedReason]);
+  /* A card the client rejected blinks red the same way. */
+  const isRedRejected = isRejectedByDa || (isApiCard && card.da_return?.state === "client_rejected");
   const checklistRejectedClass =
-    hasChecklistRejected || hasDocsReuploaded || isRejectedByDa
-      ? `kanban-card--checklist-rejected ${isRejectedByDa ? "kanban-card--da-rejected" : ""}`
+    hasChecklistRejected || hasDocsReuploaded || isRedRejected
+      ? `kanban-card--checklist-rejected ${isRedRejected ? "kanban-card--da-rejected" : ""}`
       : "";
   const canSelectForAction =
     (isDaBoardCard ||

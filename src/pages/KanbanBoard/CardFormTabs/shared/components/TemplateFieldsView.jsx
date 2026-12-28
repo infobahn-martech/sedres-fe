@@ -1,11 +1,12 @@
 import PropTypes from "prop-types";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { FiEye } from "react-icons/fi";
 import {
   DetailBox,
   DetailChips,
   DetailRow,
 } from "@/pages/KanbanBoard/CardFormTabs/Import/tabs/appointment/GeneralViewAppointmentDetails";
+import OperationTabs from "@/pages/KanbanBoard/CardFormTabs/Import/tabs/operation/components/OperationTabs";
 import {
   buildTemplateFieldDisplay,
   flattenTimeObjects,
@@ -81,29 +82,42 @@ TemplateFieldsView.propTypes = {
   detail: PropTypes.object,
 };
 
+const UNAVAILABLE_TEXT = "This section isn't available in this version of the app yet.";
+
 // Fallback for a configured tab/subtab whose tab_key has no existing component: shows its
-// configured fields (and subtab fields) read-only, or an explanatory empty state.
+// configured fields read-only, or an explanatory empty state. A tab with subtabs gets the
+// same side menu as Operation, one subtab at a time.
 export function TemplateTabPanel({ tab, detail }) {
   const subtabs = useMemo(() => normalizeTemplateTabs(tab?.rawSubtabs), [tab]);
-  const hasFields = (tab?.fields?.length ?? 0) > 0 || subtabs.some((sub) => sub.fields.length > 0);
+  const [pickedId, setPickedId] = useState(null);
 
   if (!tab) return null;
 
-  return (
+  // The tab's own fields, if any, become the first menu entry.
+  const sections = subtabs.length && tab.fields?.length ? [tab, ...subtabs] : subtabs;
+  const active = sections.find((section) => section.id === pickedId) ?? sections[0] ?? tab;
+
+  const body = (
     <div className="cardform-body card-form-panel general-tab-body general-tab-body--view-mode">
       <div className="general-view-detail-boxes">
-        {hasFields ? (
-          <>
-            <TemplateFieldsView title={tab.label} fields={tab.fields} detail={detail} />
-            {subtabs.map((sub) => (
-              <TemplateFieldsView key={sub.tabId} title={sub.label} fields={sub.fields} detail={detail} />
-            ))}
-          </>
+        {active.fields?.length ? (
+          <TemplateFieldsView key={active.id} title={active.label} fields={active.fields} detail={detail} />
         ) : (
-          <DetailBox title={tab.label}>
-            <span className="detail-row-empty">This section isn&apos;t available in this version of the app yet.</span>
+          <DetailBox key={active.id} title={active.label}>
+            <span className="detail-row-empty">{UNAVAILABLE_TEXT}</span>
           </DetailBox>
         )}
+      </div>
+    </div>
+  );
+
+  if (!sections.length) return body;
+
+  return (
+    <div className="operation-wrapper" style={{ "--card-color": "#00368c" }}>
+      <div className="operation-content-container">
+        <OperationTabs activeTab={active.id} onTabChange={setPickedId} tabs={sections} />
+        <div className="operation-right">{body}</div>
       </div>
     </div>
   );
@@ -111,7 +125,7 @@ export function TemplateTabPanel({ tab, detail }) {
 
 TemplateTabPanel.propTypes = {
   tab: PropTypes.shape({
-    tabId: PropTypes.string,
+    id: PropTypes.string,
     label: PropTypes.string,
     fields: PropTypes.array,
     rawSubtabs: PropTypes.array,

@@ -893,6 +893,7 @@ export default function WorkflowColumns({
                   onUploadSccDocuments?.(cards, { workflowId: workflow.workflow_id ?? workflow.id, isApprovedScc: true }),
                 sendInvoice: ([card, ...queuedCards]) => onColumnSendInvoice?.(card, {
                     isFinalInvoice: isSubseaWorkflow(workflow) || isSubseaLaneAction,
+                    chooseInvoices: isSubseaWorkflow(workflow) || isSubseaLaneAction,
                     isZamilCrew: isZamilCrewColumn,
                     isZamilMarine: isZamilMarineWorkflow(workflow),
                     queuedCards: isZamilCrewColumn ? queuedCards : [],
