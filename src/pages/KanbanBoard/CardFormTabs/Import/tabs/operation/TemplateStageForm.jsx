@@ -48,6 +48,7 @@ import {
   OperationSaveStatus,
   useAutoSave,
 } from "./components/OperationCommon";
+import "./TemplateStageForm.scss";
 import { OPERATION_STAGE_IDS } from "./operationConstants";
 import { extractReportTemplateFields } from "./operationReportTemplate";
 import { resolveReportBodyHtml } from "./operationReportMessageHtml";
@@ -268,6 +269,7 @@ function TemplateStageForm({
   canSendReport = true,
   canAddTimeObject = true,
   canDeleteTimeObject = true,
+  narrowColumn = false,
   onDirtyChange,
 }) {
   // A SABER / Weather Forecast change re-requests get_call_detail with those values; its response
@@ -1253,7 +1255,7 @@ function TemplateStageForm({
           <div className={formClassName}>
             <div className="operation-two-column-grid operation-two-column-grid--split-scroll">
               <OperationFormCard
-                className="operation-form-column"
+                className={`operation-form-column${narrowColumn ? " stage-form-column--narrow" : ""}`}
                 topRightAction={
                   !isViewOnly && canAddTimeObject ? (
                     <AdditionalTimeObjectAddButton
@@ -1371,6 +1373,7 @@ TemplateStageForm.propTypes = {
   canSendReport: PropTypes.bool,
   canAddTimeObject: PropTypes.bool,
   canDeleteTimeObject: PropTypes.bool,
+  narrowColumn: PropTypes.bool,
   onDirtyChange: PropTypes.func,
 };
 

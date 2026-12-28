@@ -127,6 +127,7 @@ export function TemplateTabPanel({ tab, detail, editable = false, boardId, cardC
       canPreviewEmail={false}
       canAddTimeObject={false}
       canDeleteTimeObject={false}
+      narrowColumn
     />
   ) : (
     <div className="cardform-body card-form-panel general-tab-body general-tab-body--view-mode">

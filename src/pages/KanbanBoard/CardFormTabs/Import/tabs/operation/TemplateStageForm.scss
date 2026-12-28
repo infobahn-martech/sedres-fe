@@ -1,0 +1,5 @@
+// Without an email preview the form column would take the full width; keep it the
+// same width as the form column on the Operation tab.
+.operation-two-column-grid.operation-two-column-grid--split-scroll .operation-form-column.stage-form-column--narrow {
+  grid-column: 1;
+}
