@@ -12,6 +12,17 @@
     .form-group-title {
       margin: 0 0 14px;
     }
+
+    // One column beside the email preview; the gap keeps drop zones off the next heading.
+    > .general-add-template-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+
+      > * {
+        margin: 0;
+      }
+    }
   }
 }
 

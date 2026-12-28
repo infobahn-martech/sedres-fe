@@ -171,6 +171,12 @@ const groupTemplateFields = (fields) =>
     return groups;
   }, []);
 
+// The builder sets email preview per subtab when a tab has subtabs, so either level turns it on.
+const hasTemplateEmailPreview = (tab) =>
+  [tab, ...(tab?.subtabs ?? []).filter((sub) => String(sub?.is_enabled ?? "1") !== "0")].some(
+    (item) => Number(item?.email_preview) === 1
+  );
+
 // Template datetime values are "YYYY-MM-DDTHH:mm"; first_tab expects "YYYY-MM-DD HH:mm".
 // Partial values (date picked, time not yet) return "".
 const toTemplateTimeObjectValue = (value) => {
@@ -502,7 +508,7 @@ function GeneralAdd({
         const tab = chandling ? data?.tab : { ...data?.tab, subtabs: [] };
         setIsChandling(chandling);
         setTemplateFields(mapTemplateTab(tab));
-        setTemplateEmailPreviewEnabled(Number(data?.tab?.email_preview) === 1);
+        setTemplateEmailPreviewEnabled(hasTemplateEmailPreview(tab));
         setTemplateFieldValues(extractTemplateFieldValues(getTemplateTabRawFields(tab), data));
         applyTemplateEmailPreview(data?.email_preview);
         // Preselect the template's card type in the topbar; the topbar resolves its name / icon.
