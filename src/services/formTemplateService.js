@@ -41,6 +41,8 @@ const getTemplateFirstTab = (templateId, boardId, payload) => {
 
 const saveCardTemplate = (payload) => Gateway.post('/form_template/save_card_template', payload);
 
+const copyTemplate = (templateId, payload) => Gateway.post(`/form_template/copy/${templateId}`, payload);
+
 const deleteTemplate = (templateId) => Gateway.delete(`/form_template/delete/${templateId}`);
 
 export default {
@@ -53,5 +55,6 @@ export default {
   getTemplateById,
   getTemplateFirstTab,
   saveCardTemplate,
+  copyTemplate,
   deleteTemplate,
 };

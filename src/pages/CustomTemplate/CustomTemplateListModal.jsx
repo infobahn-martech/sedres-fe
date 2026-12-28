@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { Spinner } from "react-bootstrap";
-import { FiSearch, FiChevronRight, FiEdit2, FiTrash2, FiPlus, FiArrowLeft, FiAlertCircle, FiRotateCcw, FiFileText } from "react-icons/fi";
+import { FiSearch, FiChevronRight, FiEdit2, FiTrash2, FiPlus, FiArrowLeft, FiAlertCircle, FiRotateCcw, FiFileText, FiCopy } from "react-icons/fi";
 import DeleteConfirmationModal from "../../components/DeleteConfirmationModal";
 import { TemplateBuilderBody, buildTabsFromTemplate } from "./CustomTemplateBuilderModal";
+import TemplateCopyPanel from "./TemplateCopyPanel";
 import { buildFieldGrid } from "./templateFieldGrid";
 import TemplateFieldPreview from "./TemplateFieldPreview";
 import TemplateEmailPreview, { TemplateEmailFieldsColumn } from "./TemplateEmailPreview";
@@ -50,7 +51,7 @@ function TemplateListSkeleton() {
     );
 }
 
-function TemplateListCard({ template, isActive, isDeleting, deleteDisabled, onSelect, onDelete }) {
+function TemplateListCard({ template, isActive, isDeleting, deleteDisabled, onSelect, onCopy, onDelete }) {
     const { tabCount } = template;
     return (
         <div
@@ -65,6 +66,16 @@ function TemplateListCard({ template, isActive, isDeleting, deleteDisabled, onSe
                     {tabCount} tab{tabCount === 1 ? "" : "s"}
                 </span>
             </div>
+            <button
+                type="button"
+                className="ctl-template-copy-btn"
+                aria-label="Copy template"
+                title="Copy template"
+                disabled={isDeleting}
+                onClick={(e) => { e.stopPropagation(); onCopy(); }}
+            >
+                <FiCopy size={14} />
+            </button>
             <button
                 type="button"
                 className="ctl-template-delete-btn"
@@ -93,6 +104,7 @@ function CustomTemplateListModal({ show, onClose }) {
     const [activeTabIndex, setActiveTabIndex] = useState(0);
     const [activeSubTabIndex, setActiveSubTabIndex] = useState(0);
     const [deleteRequestId, setDeleteRequestId] = useState(null);
+    const [copySource, setCopySource] = useState(null);
     // The template whose delete request is in flight (cleared by the store's isDeleting).
     const [pendingDeleteId, setPendingDeleteId] = useState(null);
     // Set once the first list request goes out, so a failed load (templates still
@@ -273,15 +285,25 @@ function CustomTemplateListModal({ show, onClose }) {
                                                     )
                                                 ) : (
                                                     filteredTemplates.map((tpl) => (
-                                                        <TemplateListCard
-                                                            key={tpl.id}
-                                                            template={tpl}
-                                                            isActive={tpl.id === selectedId}
-                                                            isDeleting={tpl.id === deletingId}
-                                                            deleteDisabled={isDeleting}
-                                                            onSelect={() => handleSelectTemplate(tpl.id)}
-                                                            onDelete={() => setDeleteRequestId(tpl.id)}
-                                                        />
+                                                        <Fragment key={tpl.id}>
+                                                            <TemplateListCard
+                                                                template={tpl}
+                                                                isActive={tpl.id === selectedId}
+                                                                isDeleting={tpl.id === deletingId}
+                                                                deleteDisabled={isDeleting}
+                                                                onSelect={() => handleSelectTemplate(tpl.id)}
+                                                                onCopy={() => { handleSelectTemplate(tpl.id); setCopySource((prev) => (prev?.id === tpl.id ? null : tpl)); }}
+                                                                onDelete={() => setDeleteRequestId(tpl.id)}
+                                                            />
+                                                            {copySource?.id === tpl.id && (
+                                                                <TemplateCopyPanel
+                                                                    key={tpl.id}
+                                                                    template={tpl}
+                                                                    onClose={() => setCopySource(null)}
+                                                                    onCopied={() => { setCopySource(null); getTemplateList(); }}
+                                                                />
+                                                            )}
+                                                        </Fragment>
                                                     ))
                                                 )}
                                             </div>
