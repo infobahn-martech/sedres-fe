@@ -1830,13 +1830,13 @@ const renderTabContent = (
     }
   } else {
     // Template tab whose tab_key has no existing component: show its configured fields
-    // read-only instead of falling through to another tab's content.
+    // (editable on Chandling boards only) instead of falling through to another tab's content.
     if (isUnmappedTemplateTabId(activeTab)) {
       return (
         <TemplateTabPanel
           tab={templateTabById?.get(activeTab)}
           detail={callDetail}
-          editable={activeTab === templateTabById?.keys().next().value}
+          editable
           boardId={boardId}
           cardColor={card?.color}
         />
