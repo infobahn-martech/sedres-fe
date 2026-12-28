@@ -1832,7 +1832,15 @@ const renderTabContent = (
     // Template tab whose tab_key has no existing component: show its configured fields
     // read-only instead of falling through to another tab's content.
     if (isUnmappedTemplateTabId(activeTab)) {
-      return <TemplateTabPanel tab={templateTabById?.get(activeTab)} detail={callDetail} />;
+      return (
+        <TemplateTabPanel
+          tab={templateTabById?.get(activeTab)}
+          detail={callDetail}
+          editable={activeTab === templateTabById?.keys().next().value}
+          boardId={boardId}
+          cardColor={card?.color}
+        />
+      );
     }
     // Full mode - all tabs
     switch (activeTab) {

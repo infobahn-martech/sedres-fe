@@ -3,6 +3,8 @@ import { useMemo, useRef, useState, useEffect, useCallback } from "react";
 import "@/design/scss/general.scss";
 import "@/design/css/common/CardForm.css";
 import "@/design/scss/pages/callTypeBuilder.scss";
+import "./GeneralAdd.scss";
+import { isChandlingBoard } from "@/pages/KanbanBoard/CardFormTabs/shared/utils/isChandlingBoard";
 import callFileService from "@/services/callFileService";
 import mailService from "@/services/mailService";
 import billingEntityService from "@/services/billingEntityService";
@@ -36,7 +38,6 @@ import {
 } from "./GeneralFormFields";
 import EmailPreviewPanel from "./EmailPreviewPanel";
 import DefaultLineItemsModal from "./DefaultLineItemsModal";
-import useKanbanManagementReducer from "@/store/KanbanManagementReducer";
 import {
   APPOINTMENT_TYPE_OPTIONS,
   appointmentTypeShowsBargeFields,
@@ -144,6 +145,31 @@ const mapTemplateTabFields = (fields) =>
           field?.field_source === "time_object" ? String(field?.source_time_object_id ?? "").trim() : "",
       };
     });
+
+// A tab's own fields, then each enabled subtab's. A tab with subtabs can have none of its own.
+const getTemplateTabSections = (tab) => [
+  { fields: tab?.fields },
+  ...[...(tab?.subtabs ?? [])]
+    .filter((sub) => String(sub?.is_enabled ?? "1") !== "0")
+    .sort((a, b) => Number(a?.display_order ?? 0) - Number(b?.display_order ?? 0))
+    .map((sub) => ({ title: sub.tab_label, fields: sub.fields })),
+].filter((section) => section.fields?.length);
+
+// Each subtab's first field carries its name, rendered as the group heading.
+const mapTemplateTab = (tab) =>
+  getTemplateTabSections(tab).flatMap(({ title, fields }) =>
+    mapTemplateTabFields(fields).map((field, i) => (i === 0 ? { ...field, sectionTitle: title } : field))
+  );
+
+const getTemplateTabRawFields = (tab) => getTemplateTabSections(tab).flatMap((section) => section.fields);
+
+// Splits the flat field list back into one group per section heading.
+const groupTemplateFields = (fields) =>
+  fields.reduce((groups, field) => {
+    if (field.sectionTitle || !groups.length) groups.push([field]);
+    else groups[groups.length - 1].push(field);
+    return groups;
+  }, []);
 
 // Template datetime values are "YYYY-MM-DDTHH:mm"; first_tab expects "YYYY-MM-DD HH:mm".
 // Partial values (date picked, time not yet) return "".
@@ -400,6 +426,8 @@ function GeneralAdd({
   const [templateFields, setTemplateFields] = useState(null);
   // first_tab's tab.email_preview flag ("1" / "0"): a template only shows the Email Preview panel when it is on.
   const [templateEmailPreviewEnabled, setTemplateEmailPreviewEnabled] = useState(false);
+  // Subtab fields and the full-width layout are for Chandling boards only.
+  const [isChandling, setIsChandling] = useState(false);
   const [templateFieldValues, setTemplateFieldValues] = useState({});
   const [templateFieldErrors, setTemplateFieldErrors] = useState({});
   const templateRefetchRequestIdRef = useRef(0);
@@ -446,6 +474,7 @@ function GeneralAdd({
 
   useEffect(() => {
     setTemplateFields(null);
+    setIsChandling(false);
     setTemplateEmailPreviewEnabled(false);
     setTemplateFieldValues({});
     setTemplateFieldErrors({});
@@ -465,14 +494,16 @@ function GeneralAdd({
     setTemplateRefetchFileFieldId(null);
     if (!selectedTemplateId) return;
     let cancelled = false;
-    getTemplateFirstTab({
+    isChandlingBoard(templateBoardId).catch(() => false).then((chandling) => cancelled ? null : getTemplateFirstTab({
       templateId: selectedTemplateId,
       boardId: templateBoardId,
       cb: (data) => {
         if (cancelled) return;
-        setTemplateFields(mapTemplateTabFields(data?.tab?.fields));
+        const tab = chandling ? data?.tab : { ...data?.tab, subtabs: [] };
+        setIsChandling(chandling);
+        setTemplateFields(mapTemplateTab(tab));
         setTemplateEmailPreviewEnabled(Number(data?.tab?.email_preview) === 1);
-        setTemplateFieldValues(extractTemplateFieldValues(data?.tab?.fields, data));
+        setTemplateFieldValues(extractTemplateFieldValues(getTemplateTabRawFields(tab), data));
         applyTemplateEmailPreview(data?.email_preview);
         // Preselect the template's card type in the topbar; the topbar resolves its name / icon.
         const templateCardTypeId = firstNonEmptyString(data?.card_type_id);
@@ -483,7 +514,7 @@ function GeneralAdd({
           handleChange("card_type_id")({ target: { value: templateCardTypeId, name: "card_type_id" } });
         }
       },
-    }).finally(() => {
+    })).finally(() => {
       if (!cancelled) setSettledTemplateId(selectedTemplateId);
     });
     return () => {
@@ -716,8 +747,9 @@ function GeneralAdd({
         payload,
         cb: (data) => {
           if (requestId !== templateRefetchRequestIdRef.current) return;
-          const fields = data?.tab?.fields;
-          if (Array.isArray(fields) && fields.length) setTemplateFields(mapTemplateTabFields(fields));
+          const tab = isChandling ? data?.tab : { ...data?.tab, subtabs: [] };
+          const fields = getTemplateTabRawFields(tab);
+          if (fields.length) setTemplateFields(mapTemplateTab(tab));
           const boundValues = extractTemplateFieldValues(fields, data);
           // Trigger fields the user has filled keep their latest value (they may have kept typing during
           // the request). Empty trigger fields accept the backend value, e.g. Service Requestor Email
@@ -744,7 +776,7 @@ function GeneralAdd({
         }
       });
     },
-    [selectedTemplateId, templateBoardId, templateFields, getTemplateFirstTab, applyTemplateEmailPreview]
+    [selectedTemplateId, templateBoardId, templateFields, isChandling, getTemplateFirstTab, applyTemplateEmailPreview]
   );
 
   const handleTemplateFieldChange = useCallback(
@@ -808,16 +840,6 @@ function GeneralAdd({
     const field = (templateFields || []).find((f) => f.bindingKeys?.includes(bindingKey));
     const value = field ? templateFieldValues[field.id] : "";
     return firstNonEmptyString(Array.isArray(value) ? value[0] : value);
-  };
-
-  // Chandling boards create the call file without the line items modal.
-  const isChandlingBoard = async (id) => {
-    const store = useKanbanManagementReducer;
-    if (!store.getState().workspaceBoardOptions.length) await store.getState().fetchWorkspaceBoardPickerOptions();
-    const workspace = store.getState().workspaceBoardOptions.find((w) =>
-      w.boards.some((b) => String(b.board_id) === String(id))
-    );
-    return /chandl/i.test(workspace?.workspace_name ?? "");
   };
 
   const handleTemplateSubmit = async () => {
@@ -2258,6 +2280,8 @@ function GeneralAdd({
     ? tugTypeSelectOptions
     : vesselTypeSelectOptions;
 
+  const showEmailPreview = canViewEmail && (!isTemplateMode || templateEmailPreviewEnabled);
+
   if (isTemplateFieldsLoading) {
     return (
       <div className="cardform-body card-form-panel general-tab-body general-tab-body--loading">
@@ -2272,7 +2296,7 @@ function GeneralAdd({
         <div className="cf-section general-info-section general-info-section--add-mode">
           <div className="cf-section-body">
             <div className="general-add-mode-wrapper">
-              <div className="general-info-two-column general-add-3col-layout general-add-card-layout general-tab-form-layout">
+              <div className={`general-info-two-column general-add-3col-layout general-add-card-layout general-tab-form-layout${isChandling && !showEmailPreview ? " general-add-layout--form-only" : ""}`}>
                 {canViewBasicFields && (
                   <div className="general-info-left general-add-form-panel">
                     {showTemplateRefetchStatus && (
@@ -2284,15 +2308,25 @@ function GeneralAdd({
                     <div className="general-add-form-scroll">
                       {templateFields ? (
                         <div className="pre-arrival-form">
-                          {templateFields.map((field) => (
-                            <TemplateFieldPreview
-                              key={field.id}
-                              field={field}
-                              value={templateFieldValues[field.id]}
-                              onChange={handleTemplateFieldChange(field)}
-                              error={templateFieldErrors[field.id]}
-                              loading={isTemplateRefetching && templateRefetchFileFieldId === field.id}
-                            />
+                          {groupTemplateFields(templateFields).map((group) => (
+                            <div
+                              key={group[0].id}
+                              className={`general-add-template-section${group[0].sectionTitle ? " has-title" : ""}`}
+                            >
+                              {group[0].sectionTitle && <h3 className="form-group-title">{group[0].sectionTitle}</h3>}
+                              <div className="general-add-template-grid">
+                                {group.map((field) => (
+                                  <TemplateFieldPreview
+                                    key={field.id}
+                                    field={field}
+                                    value={templateFieldValues[field.id]}
+                                    onChange={handleTemplateFieldChange(field)}
+                                    error={templateFieldErrors[field.id]}
+                                    loading={isTemplateRefetching && templateRefetchFileFieldId === field.id}
+                                  />
+                                ))}
+                              </div>
+                            </div>
                           ))}
                         </div>
                       ) : (
@@ -2883,7 +2917,7 @@ function GeneralAdd({
                   </div>
                 )}
 
-                {canViewEmail && (!isTemplateMode || templateEmailPreviewEnabled) && (
+                {showEmailPreview && (
                   <div className="general-info-right">
                     <EmailPreviewPanel
                       ownerOptions={ownerOptions}

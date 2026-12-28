@@ -1354,7 +1354,7 @@ function TemplateStageForm({
 }
 
 TemplateStageForm.propTypes = {
-  stageKey: PropTypes.oneOf(["pre_arrival", "arrival", "departure"]).isRequired,
+  stageKey: PropTypes.string.isRequired,
   stage: PropTypes.shape({
     tabId: PropTypes.string,
     label: PropTypes.string,

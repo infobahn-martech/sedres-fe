@@ -1,0 +1,70 @@
+// Template fields: one block per subtab, separated by a line.
+.general-add-template-section {
+  flex: none;
+
+  &.has-title {
+    padding: 20px 4px;
+
+    & + & {
+      border-top: 1px solid var(--border-primary);
+    }
+
+    .form-group-title {
+      margin: 0 0 14px;
+    }
+  }
+}
+
+// Without a subtab heading the wrappers don't affect layout (every non-Chandling template).
+.general-add-card-layout:not(.general-add-layout--form-only) {
+  .general-add-template-section:not(.has-title),
+  .general-add-template-section:not(.has-title) > .general-add-template-grid {
+    display: contents;
+  }
+}
+
+// No email preview: the form takes the whole width.
+.cf-section.general-info-section.general-info-section--add-mode .general-add-3col-layout.general-add-layout--form-only {
+  // CardForm.css sets the 2-column grid with !important.
+  grid-template-columns: minmax(0, 1fr) !important;
+
+  // Section name on the left, its fields on the right.
+  .general-add-template-section.has-title {
+    display: grid;
+    grid-template-columns: 180px minmax(0, 1fr);
+    gap: 20px;
+    align-items: start;
+
+    .form-group-title {
+      margin: 0;
+    }
+  }
+
+  .general-add-template-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: 14px 16px;
+    align-items: start;
+
+    > * {
+      margin: 0;
+      min-width: 0;
+    }
+
+    // File drop zones take a whole row.
+    > :has(input[type="file"]) {
+      grid-column: 1 / -1;
+    }
+
+    // A textarea takes one column like the other inputs, at the same height.
+    > .ct-preview-span-full:has(textarea) {
+      grid-column: auto;
+
+      textarea {
+        height: 44px;
+        min-height: 44px;
+        resize: vertical;
+      }
+    }
+  }
+}
