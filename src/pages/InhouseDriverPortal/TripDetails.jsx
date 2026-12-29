@@ -40,13 +40,22 @@ const hasValue = (value) => value != null && value !== '' && value !== '—';
 
 /** Expanded trip view (route, status update, info, crew, attachments). `row` comes from toTripRow. */
 function TripDetails({ row }) {
-    const { isUpdatingTripStatus, updateTripStatus, getDriverTripStats } = useInhouseDriverReducer();
+    const { isUpdatingTripStatus, updateTripStatus, editStepTime, getDriverTripStats } = useInhouseDriverReducer();
 
     const handleTripSave = async (changes) => {
         const tripStatus = DRIVER_STATUS_OPTIONS.find(({ value }) => value === changes.status)?.tripStatus;
         await updateTripStatus({ transportRequestId: row.id, tripStatus, ...changes });
         getDriverTripStats();
     };
+
+    const handleEditTime = ({ step, datetime, reason }) =>
+        editStepTime({
+            transport_request_id: row.id,
+            assignment_id: row.assignmentId,
+            driver_status: step,
+            datetime,
+            reason,
+        });
 
     const infoTiles = [
         { label: 'Vehicle', value: row.vehicle, icon: <FiTruck />, tone: 'green' },
@@ -87,6 +96,7 @@ function TripDetails({ row }) {
                 rawDropOff={row.rawDropOff}
                 isSaving={isUpdatingTripStatus}
                 onSave={handleTripSave}
+                onEditTime={handleEditTime}
             />
 
             {!!infoTiles.length && (

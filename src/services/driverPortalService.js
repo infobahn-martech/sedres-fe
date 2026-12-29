@@ -14,7 +14,11 @@ const getRequestsByDriver = () =>
 const updateTripStatus = (payload) =>
   Gateway.post('transport/update_trip_status', payload);
 
+const editStepTime = (payload) =>
+  Gateway.post('transport/edit_step_time', payload);
+
 export default {
+  editStepTime,
   getDriverTripStats,
   getRequestsByDriver,
   updateTripStatus,
