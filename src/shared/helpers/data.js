@@ -123,6 +123,8 @@ function mapChildCardsFromApi(groups) {
         id: String(c.card_id),
         title: String(c.title ?? "").trim() || `Card #${c.card_id}`,
         columnName: String(c.column_name ?? "").trim(),
+        stageName: String(c.stage_name ?? "").trim(),
+        stageColor: String(c.stage_color ?? "").trim(),
         typeName: String(group.type_name ?? "").trim(),
         typeColor: String(group.color_code ?? "").trim(),
       }))
