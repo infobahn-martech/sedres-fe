@@ -602,10 +602,10 @@ function TemplateStageForm({
     }
   };
 
-  const setFieldFile = (fieldId, file) => {
+  const setFieldFiles = (fieldId, files) => {
     setNewFiles((prev) => {
       const next = { ...prev };
-      if (file) next[fieldId] = file;
+      if (files.length) next[fieldId] = files;
       else delete next[fieldId];
       return next;
     });
@@ -939,12 +939,13 @@ function TemplateStageForm({
     formData.append("fields", JSON.stringify(fieldsPayload));
     // Only newly selected files are uploaded; existing attachments are left untouched.
     const visibleFieldsById = new Map(visibleFields.map((field) => [String(field.field_id), field]));
-    Object.entries(newFiles).forEach(([fieldId, file]) => {
+    Object.entries(newFiles).forEach(([fieldId, files]) => {
       const field = visibleFieldsById.get(String(fieldId));
-      if (!(file instanceof File) || !field) return;
+      if (!field) return;
       // Fields from get_saber_attachment carry their own upload key (e.g. "saber_attachments[]").
-      const uploadKey = String(field.upload_key ?? "").trim() || `field_${fieldId}`;
-      formData.append(uploadKey, file);
+      let uploadKey = String(field.upload_key ?? "").trim() || `field_${fieldId}`;
+      if (files.length > 1 && !uploadKey.endsWith("[]")) uploadKey += "[]";
+      files.forEach((file) => formData.append(uploadKey, file));
     });
     const report = {
       from_email: String(reportDraft.from || "").trim(),
@@ -1169,13 +1170,13 @@ function TemplateStageForm({
     if (type === "file") {
       const existingName = !isEmptyTemplateValue(field.value) ? String(field.value) : "";
       const existingUrl = String(field.file_url ?? "").trim();
-      const pending = newFiles[id];
+      const pending = newFiles[id] ?? [];
       const savedName = existingName || existingUrl.split("/").pop();
       const hasSaved = Boolean(existingName || existingUrl);
       return (
         <div className="operation-file-field">
           {hasSaved && (
-            <div className={`operation-file-card${pending ? " operation-file-card--replaced" : ""}`}>
+            <div className={`operation-file-card${pending.length ? " operation-file-card--replaced" : ""}`}>
               <span className="operation-file-card__icon" aria-hidden>
                 <FiFileText size={16} />
               </span>
@@ -1184,7 +1185,7 @@ function TemplateStageForm({
                   {savedName}
                 </span>
                 <span className="operation-file-card__meta">
-                  {pending ? "Will be replaced on save" : "Uploaded"}
+                  {pending.length ? "Will be replaced on save" : "Uploaded"}
                 </span>
               </span>
               <button
@@ -1199,14 +1200,14 @@ function TemplateStageForm({
               </button>
             </div>
           )}
-          {pending && (
-            <div className="operation-file-card operation-file-card--pending">
+          {pending.map((file, index) => (
+            <div key={`${file.name}-${index}`} className="operation-file-card operation-file-card--pending">
               <span className="operation-file-card__icon" aria-hidden>
                 <FiFileText size={16} />
               </span>
               <span className="operation-file-card__body">
-                <span className="operation-file-card__name" title={pending.name}>
-                  {pending.name}
+                <span className="operation-file-card__name" title={file.name}>
+                  {file.name}
                 </span>
                 <span className="operation-file-card__meta">New file · uploads on save</span>
               </span>
@@ -1214,25 +1215,22 @@ function TemplateStageForm({
                 <button
                   type="button"
                   className="operation-file-card__action operation-file-card__action--danger"
-                  onClick={() => setFieldFile(id, null)}
+                  onClick={() => setFieldFiles(id, pending.filter((_, i) => i !== index))}
                   title="Remove selected file"
-                  aria-label={`Remove ${pending.name}`}
+                  aria-label={`Remove ${file.name}`}
                 >
                   <FiX size={15} strokeWidth={2.2} aria-hidden />
                 </button>
               )}
             </div>
-          )}
+          ))}
           {!disabled && (
             <OperationFileUpload
               files={[]}
-              onAddFiles={(attachments) => {
-                const file = attachments[0]?.file ?? null;
-                setFieldFile(id, file);
-              }}
+              onAddFiles={(attachments) => setFieldFiles(id, [...pending, ...attachments.map((item) => item.file)])}
               isViewOnly={disabled}
-              ariaLabel={`Upload ${field.field_label || "file"}`}
-              prompt={hasSaved || pending ? "Drop a file to replace, or" : undefined}
+              ariaLabel={`Upload ${field.field_label || "files"}`}
+              prompt={hasSaved && !pending.length ? "Drop files to replace, or" : undefined}
             />
           )}
         </div>

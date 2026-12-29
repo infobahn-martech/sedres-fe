@@ -342,7 +342,7 @@ const isFileLike = (value) =>
 /**
  * Builds multipart/form-data for POST /call_file/create_call_file_new (Add Card with a template).
  * Non-file values go into the `fields` JSON keyed by field_id (checkbox groups as option_value arrays);
- * each file field is sent on its own as `field_<field_id>`.
+ * a file field is sent on its own as `field_<field_id>`, or repeated as `field_<field_id>[]` for several files.
  *
  * @param {{
  *   boardId?: unknown,
@@ -364,8 +364,10 @@ export function buildCreateTemplateCallFileFormData(payload = {}) {
   const fields = {};
 
   Object.entries(payload.fieldValues || {}).forEach(([fieldId, value]) => {
-    if (isFileLike(value)) {
-      fd.append(`field_${fieldId}`, value);
+    const files = [].concat(value).filter(isFileLike);
+    if (files.length) {
+      const key = files.length > 1 ? `field_${fieldId}[]` : `field_${fieldId}`;
+      files.forEach((file) => fd.append(key, file));
       return;
     }
     if (Array.isArray(value)) {

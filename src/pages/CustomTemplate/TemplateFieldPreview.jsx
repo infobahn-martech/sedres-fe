@@ -268,14 +268,18 @@ function TemplateFieldPreview({ field, value, onChange, error = "", loading = fa
         }
         case "file":
             if (isControlled) {
+                // DocumentUpload calls onAdd once per picked file, so they accumulate here before the re-render.
+                const files = [].concat(value || []);
                 return (
                     <div className={fieldClassName}>
                         <label>{label}{requiredMark}</label>
                         <DocumentUpload
-                            attachments={value ? [value] : []}
-                            onAdd={onChange}
-                            onRemove={() => onChange(null)}
-                            allowMultiple={false}
+                            attachments={files}
+                            onAdd={(file) => {
+                                files.push(file);
+                                onChange([...files]);
+                            }}
+                            onRemove={(index) => onChange(files.filter((_, i) => i !== index))}
                             hasError={Boolean(error)}
                             disabled={disabled}
                             isLoading={loading}

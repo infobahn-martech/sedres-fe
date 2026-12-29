@@ -1044,7 +1044,8 @@ function EditWorkflows() {
                         <Dropdown.Toggle as="button" type="button" className="workflow-action-link" disabled={wfMutationPending}>
                           Add stage
                         </Dropdown.Toggle>
-                        <Dropdown.Menu renderOnMount popperConfig={{ strategy: 'fixed' }}>
+                        {/* Responsive align turns Popper off: its math is wrong under .workflows-content zoom */}
+                        <Dropdown.Menu align={{ sm: 'end' }}>
                           {missingStages[workflow.id].map((stage) => (
                             <Dropdown.Item
                               as="button"
