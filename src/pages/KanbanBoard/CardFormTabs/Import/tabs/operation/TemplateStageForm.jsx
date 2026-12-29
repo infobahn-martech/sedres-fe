@@ -859,12 +859,22 @@ function TemplateStageForm({
     }
   };
 
+  // Chandling card tabs (`narrowColumn`) keep Billing Entity editable even when the template disables it.
+  const isFieldLocked = (field) =>
+    isTemplateFieldDisabled(field) &&
+    !(
+      narrowColumn &&
+      [field.master_key, field.field_key, field.field_label].some((key) =>
+        /^billing[ _]?entity([ _]?id)?$/i.test(String(key ?? "").trim())
+      )
+    );
+
   // ---- Validation & submit ----
   const validate = () => {
     const nextErrors = {};
     visibleFields.forEach((field) => {
       // Disabled fields can't be filled by the user, so they never block the save.
-      if (!isTemplateFieldRequired(field) || isTemplateFieldDisabled(field)) return;
+      if (!isTemplateFieldRequired(field) || isFieldLocked(field)) return;
       const type = getTemplateFieldType(field);
       const id = field.field_id;
       let missing;
@@ -1064,7 +1074,7 @@ function TemplateStageForm({
     const type = getTemplateFieldType(field);
     const value = getValue(id);
     const hasError = Boolean(errors[id]);
-    const isLocked = isTemplateFieldDisabled(field);
+    const isLocked = isFieldLocked(field);
     if (isLocked && type !== "file") return renderLockedValue(field);
     const disabled = isViewOnly || isLocked;
 
@@ -1261,7 +1271,7 @@ function TemplateStageForm({
       </div>
       <FormSection icon={GroupSettingsIcon} title="">
         <div className="operation-tab-layout">
-          <div className={formClassName}>
+          <div className={`stage-form-body ${formClassName}`}>
             <div className="operation-two-column-grid operation-two-column-grid--split-scroll">
               <OperationFormCard
                 className={`operation-form-column${narrowColumn ? " stage-form-column--narrow" : ""}`}

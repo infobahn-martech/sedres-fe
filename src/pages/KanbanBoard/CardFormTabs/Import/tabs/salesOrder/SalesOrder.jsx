@@ -50,6 +50,7 @@ function SalesOrder({
   isSimplifiedMode = false,
   isDAModule = false,
   isDaCardContext = false,
+  boardId,
   salesOrderApiLoading = false,
   salesOrderApiError = null,
   refreshSalesOrder,
@@ -234,6 +235,7 @@ function SalesOrder({
             showPOStatus={isDAModule}
             isDAModule={isDAModule}
             isDaCardContext={isDaCardContext}
+            boardId={boardId}
             isLoadingSalesOrder={salesOrderApiLoading}
             salesOrderError={salesOrderApiError}
             refreshSalesOrder={refreshSalesOrder}
@@ -368,6 +370,7 @@ SalesOrder.propTypes = {
   isSimplifiedMode: PropTypes.bool,
   isDAModule: PropTypes.bool,
   isDaCardContext: PropTypes.bool,
+  boardId: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
   salesOrderApiLoading: PropTypes.bool,
   salesOrderApiError: PropTypes.oneOfType([PropTypes.string, PropTypes.oneOf([null])]),
   refreshSalesOrder: PropTypes.func,
