@@ -23,6 +23,7 @@ export const ROLES = {
   CEO: '23',
   CREW_COORDINATOR: '25',
   DA_COORDINATOR: '26',
+  CHANDLING_DRIVER: '40',
 };
 
 /**
@@ -57,4 +58,5 @@ export const ROLE_NAMES = {
   [ROLES.CEO]: 'CEO',
   [ROLES.CREW_COORDINATOR]: 'Crew Coordinator',
   [ROLES.DA_COORDINATOR]: 'DA Coordinator',
+  [ROLES.CHANDLING_DRIVER]: 'Chandling Driver',
 };

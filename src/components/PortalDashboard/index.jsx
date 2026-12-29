@@ -10,6 +10,7 @@ const STATUS_CLASS_MAP = {
     'paid': 'status-paid',
     'reserved': 'status-paid',
     'completed': 'status-completed',
+    'delivered': 'status-completed',
     'in progress': 'status-pending',
     'assigned': 'status-approved',
     'cancelled': 'status-rejected',
@@ -48,7 +49,7 @@ function PortalDashboard({
         setExpandedRowId((prev) => (prev === key ? null : key));
     };
 
-    const colSpan = tableColumns.length + (expandable ? 1 : 0);
+    const colSpan = (tableColumns?.length ?? 0) + (expandable ? 1 : 0);
 
     return (
         <div className="dashboard-container portal-dashboard">
@@ -105,95 +106,97 @@ function PortalDashboard({
                 </div>
             )}
 
-            <div className="vendor-dashboard-section">
-                <div className="vendor-section-header">
-                    <h3 className="vendor-section-title">{tableTitle}</h3>
-                    {tableHeaderAction}
-                </div>
-                <div className="vendor-table-wrapper">
-                    <div className="vendor-table-scroll">
-                        <table className="vendor-table">
-                            <thead>
-                                <tr>
-                                    {expandable && (
-                                        <th className="vendor-table__expand-col" aria-label="Expand row" />
-                                    )}
-                                    {tableColumns.map((col, i) => (
-                                        <th key={i}>{col.label}</th>
-                                    ))}
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {isTableLoading ? (
+            {!!tableColumns && (
+                <div className="vendor-dashboard-section">
+                    <div className="vendor-section-header">
+                        <h3 className="vendor-section-title">{tableTitle}</h3>
+                        {tableHeaderAction}
+                    </div>
+                    <div className="vendor-table-wrapper">
+                        <div className="vendor-table-scroll">
+                            <table className="vendor-table">
+                                <thead>
                                     <tr>
-                                        <td colSpan={colSpan} className="vendor-table__state">
-                                            Loading...
-                                        </td>
+                                        {expandable && (
+                                            <th className="vendor-table__expand-col" aria-label="Expand row" />
+                                        )}
+                                        {tableColumns.map((col, i) => (
+                                            <th key={i}>{col.label}</th>
+                                        ))}
                                     </tr>
-                                ) : !tableRows.length ? (
-                                    <tr>
-                                        <td colSpan={colSpan} className="vendor-table__state">
-                                            {emptyMessage}
-                                        </td>
-                                    </tr>
-                                ) : (
-                                    tableRows.map((row, rowIdx) => {
-                                        const key = getRowKey(row, rowIdx);
-                                        const isExpanded = expandable && expandedRowId === key;
+                                </thead>
+                                <tbody>
+                                    {isTableLoading ? (
+                                        <tr>
+                                            <td colSpan={colSpan} className="vendor-table__state">
+                                                Loading...
+                                            </td>
+                                        </tr>
+                                    ) : !tableRows.length ? (
+                                        <tr>
+                                            <td colSpan={colSpan} className="vendor-table__state">
+                                                {emptyMessage}
+                                            </td>
+                                        </tr>
+                                    ) : (
+                                        tableRows.map((row, rowIdx) => {
+                                            const key = getRowKey(row, rowIdx);
+                                            const isExpanded = expandable && expandedRowId === key;
 
-                                        return (
-                                            <Fragment key={key}>
-                                                <tr
-                                                    className={expandable ? 'vendor-table__row--expandable' : ''}
-                                                    onClick={expandable ? () => toggleRow(key) : undefined}
-                                                >
-                                                    {expandable && (
-                                                        <td
-                                                            className="vendor-table__expand-col"
-                                                            aria-label={isExpanded ? 'Collapse row' : 'Expand row'}
-                                                        >
-                                                            <FiChevronRight
-                                                                className={`vendor-table__expand-icon ${isExpanded ? 'is-open' : ''}`}
-                                                            />
-                                                        </td>
-                                                    )}
-                                                    {tableColumns.map((col, colIdx) => (
-                                                        <td key={colIdx}>
-                                                            {col.render ? (
-                                                                col.render(row)
-                                                            ) : col.isStatus ? (
-                                                                <span className={`vendor-status-badge ${getStatusClass(row[col.key])}`}>
-                                                                    {row[col.key]}
-                                                                </span>
-                                                            ) : (
-                                                                row[col.key]
-                                                            )}
-                                                        </td>
-                                                    ))}
-                                                </tr>
-
-                                                {isExpanded && (
-                                                    <tr className="vendor-table__expanded-row">
-                                                        <td colSpan={colSpan}>
-                                                            <div
-                                                                className="vendor-table__expanded-content"
-                                                                onClick={(e) => e.stopPropagation()}
-                                                                role="presentation"
+                                            return (
+                                                <Fragment key={key}>
+                                                    <tr
+                                                        className={expandable ? 'vendor-table__row--expandable' : ''}
+                                                        onClick={expandable ? () => toggleRow(key) : undefined}
+                                                    >
+                                                        {expandable && (
+                                                            <td
+                                                                className="vendor-table__expand-col"
+                                                                aria-label={isExpanded ? 'Collapse row' : 'Expand row'}
                                                             >
-                                                                {renderExpandedRow?.(row)}
-                                                            </div>
-                                                        </td>
+                                                                <FiChevronRight
+                                                                    className={`vendor-table__expand-icon ${isExpanded ? 'is-open' : ''}`}
+                                                                />
+                                                            </td>
+                                                        )}
+                                                        {tableColumns.map((col, colIdx) => (
+                                                            <td key={colIdx}>
+                                                                {col.render ? (
+                                                                    col.render(row)
+                                                                ) : col.isStatus ? (
+                                                                    <span className={`vendor-status-badge ${getStatusClass(row[col.key])}`}>
+                                                                        {row[col.key]}
+                                                                    </span>
+                                                                ) : (
+                                                                    row[col.key]
+                                                                )}
+                                                            </td>
+                                                        ))}
                                                     </tr>
-                                                )}
-                                            </Fragment>
-                                        );
-                                    })
-                                )}
-                            </tbody>
-                        </table>
+
+                                                    {isExpanded && (
+                                                        <tr className="vendor-table__expanded-row">
+                                                            <td colSpan={colSpan}>
+                                                                <div
+                                                                    className="vendor-table__expanded-content"
+                                                                    onClick={(e) => e.stopPropagation()}
+                                                                    role="presentation"
+                                                                >
+                                                                    {renderExpandedRow?.(row)}
+                                                                </div>
+                                                            </td>
+                                                        </tr>
+                                                    )}
+                                                </Fragment>
+                                            );
+                                        })
+                                    )}
+                                </tbody>
+                            </table>
+                        </div>
                     </div>
                 </div>
-            </div>
+            )}
         </div>
     );
 }
