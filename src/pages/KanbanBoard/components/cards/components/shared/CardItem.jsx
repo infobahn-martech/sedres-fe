@@ -357,7 +357,7 @@ function ApiCardChildLinks({ card, cardsById, setSelectedCard }) {
   return (
     <div className="card-api-child-links" onClick={(e) => e.stopPropagation()}>
       {links.map((link) => {
-        const tooltip = [link.typeName, link.title, link.columnName].filter(Boolean).join(" · ");
+        const tooltip = [link.typeName, link.title, link.columnName, link.stageName].filter(Boolean).join(" · ");
         return (
           <button
             key={link.id}
@@ -367,7 +367,7 @@ function ApiCardChildLinks({ card, cardsById, setSelectedCard }) {
             // shortcut: opens only cards loaded on this board (child_cards has no board_id to deep-link with).
             onClick={() => cardsById?.[link.id] && setSelectedCard(cardsById[link.id])}
           >
-            <FiArrowRight size={12} color={link.typeColor || "currentColor"} aria-hidden />
+            <FiArrowRight size={12} color={link.stageColor || link.typeColor || "currentColor"} aria-hidden />
             <span className="card-api-child-link-title">{link.title}</span>
           </button>
         );
