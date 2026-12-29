@@ -759,7 +759,9 @@ function GeneralAdd({
         }
         if (!field.refetchParam) return;
         triggerIds.push(field.id);
-        if (isFileValue(value) || hasMeaningfulValue(value)) payload.append(field.refetchParam, value);
+        // Extraction reads one file (e.g. appointment_email_file): the first one picked.
+        const sent = Array.isArray(value) && isFileValue(value[0]) ? value[0] : value;
+        if (isFileValue(sent) || hasMeaningfulValue(sent)) payload.append(field.refetchParam, sent);
       });
       // Multipart (for appointment_email_file), so the array goes as a JSON string like create_call_file.
       if (timeObjects.length) payload.append("time_objects", JSON.stringify(timeObjects));
@@ -835,7 +837,7 @@ function GeneralAdd({
         }, TEMPLATE_REFETCH_DEBOUNCE_MS);
         return;
       }
-      refetchTemplateFirstTab(nextValues, isFileValue(nextValue) ? fieldId : null);
+      refetchTemplateFirstTab(nextValues, field.type === "file" ? fieldId : null);
     },
     [templateFields, refetchTemplateFirstTab, clearTemplateRefetchTimer]
   );

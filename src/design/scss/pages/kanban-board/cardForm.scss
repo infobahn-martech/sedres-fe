@@ -6787,3 +6787,50 @@ $gro-supervisor-control-border: #d0d5dd;
 .gro-dynamic-popover-grid.gro-dynamic-popover-grid--stacked {
   grid-template-columns: minmax(0, 1fr);
 }
+
+// No coloured accent borders on the boxes inside the card modal, in any tab.
+.cardform-panel {
+  .daily-task-todo-wrapper,
+  .operation-form-column,
+  .operation-document-column,
+  .operation-email-column,
+  .operation-task-card,
+  .crew-card,
+  .crew-pass-request-details-card,
+  .crew-pass-requests-table-card {
+    border-top: 1px solid var(--border-primary);
+
+    &:hover {
+      border-color: var(--border-primary);
+    }
+  }
+
+  .detail-box-header::before,
+  .cf-section-header::before,
+  .operation-content-title::before,
+  .form-group-title::before {
+    display: none;
+  }
+
+  // Comments tab: feed on top, composer at the bottom (the DOM is already in this order).
+  .comments-tab-list {
+    order: 1;
+  }
+
+  .comments-tab-editor {
+    order: 2;
+  }
+
+  // The composer sits at the bottom, so the @mention list opens upwards.
+  .comments-tab-mention-dropdown {
+    top: auto;
+    bottom: 100%;
+  }
+
+  // !important: the editing and dark-theme variants outrank this selector. Drag highlight stays.
+  .comments-tab-card--editor:not(.is-dragging),
+  .notes-tab-panel--editor {
+    border-color: var(--border-primary) !important;
+    box-shadow: none !important;
+  }
+}
