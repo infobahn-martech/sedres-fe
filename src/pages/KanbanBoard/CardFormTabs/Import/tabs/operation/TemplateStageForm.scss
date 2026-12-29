@@ -3,3 +3,13 @@
 .operation-two-column-grid.operation-two-column-grid--split-scroll .operation-form-column.stage-form-column--narrow {
   grid-column: 1;
 }
+
+// Only the pre-arrival/arrival/departure forms had a bounded height, so other stages
+// (e.g. Chandling Job Details) clipped their fields instead of scrolling.
+.operation-tab-layout > .stage-form-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+}

@@ -25,8 +25,11 @@ function CreateCardActionCard({ action, catalog, defaultBoardId, copyable = true
   const titleCopyKey = copyFields.find((f) => String(f.field_label).trim().toLowerCase() === 'title')?.field_key;
   const isTitleCopied = action.copyKeys.includes(titleCopyKey);
 
-  // Same detection as the subtask action (key or label): a child card has no email to preview.
-  const isChildAction = action.relationType === 'child' || (action.label ?? '').toLowerCase().includes('child');
+  // Same detection as the subtask action (key or label).
+  const isRelation = (type) => action.relationType === type || (action.label ?? '').toLowerCase().includes(type);
+  const isChildAction = isRelation('child');
+  // Child and relative cards have no email to preview.
+  const showEmailPreview = !isChildAction && !isRelation('relative');
 
   const set = (patch) => onChange({ ...action, ...patch });
 
@@ -96,7 +99,7 @@ function CreateCardActionCard({ action, catalog, defaultBoardId, copyable = true
         cardFields={cardFields}
         titleCopied={isTitleCopied}
         copyFields={copyFields}
-        showEmailPreview={!isChildAction}
+        showEmailPreview={showEmailPreview}
         isChild={isChildAction}
         // A typed title replaces copying it from the originator, so both are never sent.
         onChange={(patch) => set(patch.title ? { ...patch, copyKeys: action.copyKeys.filter((k) => k !== titleCopyKey) } : patch)}

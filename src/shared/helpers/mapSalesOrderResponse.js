@@ -12,6 +12,11 @@ const toUserId = (v) => {
   return String(v).trim();
 };
 
+const toMembers = (list) =>
+  (Array.isArray(list) ? list : [])
+    .map((v) => ({ id: toUserId(v), name: String(v?.name ?? v?.user_name ?? "") }))
+    .filter((m) => m.id || m.name);
+
 /**
  * Billing-entity-specific SO header fields (e.g. PO No, Project Name, SRN No). Labels, order,
  * type and required flag are all configured per billing entity on the backend.
@@ -59,6 +64,9 @@ export function mapSalesOrderResponse(apiData) {
       soOwner: "",
       soDaSupervisorIds: [],
       soDaCoordinatorIds: [],
+      soDaSupervisors: [],
+      soDaCoordinators: [],
+      soDaLaneTeam: null,
       soBillingEntityFields: [],
       soDaCardId: "",
       soCanMoveBackToOperations: false,
@@ -181,6 +189,12 @@ export function mapSalesOrderResponse(apiData) {
   const asNumString = (v) =>
     v != null && String(v).trim() !== "" && !Number.isNaN(Number(String(v).trim())) ? String(Number(String(v).trim())) : "";
 
+  const daTeam = apiData.da_team;
+  // da_team.supervisor is the first of da_team.supervisors.
+  const soDaSupervisors = toMembers(daTeam?.supervisors ?? [daTeam?.supervisor]);
+  const soDaCoordinators = toMembers(daTeam?.coordinators);
+  const lane = daTeam?.lane_team;
+
   return {
     soCustomerCode: apiData.customer_code != null ? String(apiData.customer_code) : "",
     soCustomerName,
@@ -201,12 +215,21 @@ export function mapSalesOrderResponse(apiData) {
     lineItemTotal,
     // SO owner & totals (do not use `owner` — that key is the card owner user id in CardForm)
     soOwner: apiData.owner != null ? String(apiData.owner).trim() : "",
-    soDaSupervisorIds: apiData.da_team
-      ? [toUserId(apiData.da_team.supervisor)].filter(Boolean)
+    soDaSupervisorIds: daTeam
+      ? soDaSupervisors.map((m) => m.id).filter(Boolean)
       : toIdArray(apiData.da_supervisor_ids),
-    soDaCoordinatorIds: apiData.da_team
-      ? (Array.isArray(apiData.da_team.coordinators) ? apiData.da_team.coordinators : []).map(toUserId).filter(Boolean)
+    soDaCoordinatorIds: daTeam
+      ? soDaCoordinators.map((m) => m.id).filter(Boolean)
       : toIdArray(apiData.da_coordinator_ids),
+    soDaSupervisors,
+    soDaCoordinators,
+    // The team an operations card gets from its swimlane.
+    soDaLaneTeam: lane
+      ? {
+          swimlaneName: String(lane.swimlane_name ?? ""),
+          members: [...toMembers(lane.supervisors), ...toMembers(lane.coordinators)],
+        }
+      : null,
     soBillingEntityFields: mapBillingEntityFields(apiData.billing_entity_fields),
     // card_id that da/assign_da_team expects for this sales order's card.
     soDaCardId: apiData.da_team?.card_id != null ? String(apiData.da_team.card_id) : "",

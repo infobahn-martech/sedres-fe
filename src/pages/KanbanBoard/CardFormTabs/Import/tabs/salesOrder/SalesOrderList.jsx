@@ -34,7 +34,7 @@ import SoApprovalEmailModal from "./SoApprovalEmailModal";
 import DocumentListModal from "./DocumentListModal";
 import UploadInvoiceModal from "@/components/UploadInvoiceModal";
 import { compressPdfFiles } from "@/shared/utils/compressPdf";
-import { isApprovalRequestedColumnTitle, isSailedColumnTitle, isApprovalReceivedColumnTitle, isSentToDaColumnTitle, isRejectedByDaColumnTitle, isLntSwimlane, isSubseaSwimlane, isBgpSwimlane, isLamprellSaudiSwimlane, isPoshSaudiSwimlane } from "@/pages/KanbanBoard/utils/columnTitles";
+import { isApprovalRequestedColumnTitle, isSailedColumnTitle, isApprovalReceivedColumnTitle, isRejectedByDaColumnTitle, DA_BOARD_ID, isLntSwimlane, isSubseaSwimlane, isBgpSwimlane, isLamprellSaudiSwimlane, isPoshSaudiSwimlane } from "@/pages/KanbanBoard/utils/columnTitles";
 import { SO_TYPE_OPTIONS, VERIFIED_ITEM_STATUS, areAllSosVerified, isSoSendable } from "@/pages/KanbanBoard/utils/soItemsVerification";
 import SeApprovalUploadModal from "@/pages/KanbanBoard/components/board/SeApprovalUploadModal";
 import CustomModal from "@/components/CustomModal";
@@ -385,6 +385,7 @@ const SalesOrderList = ({
   readOnly = false,
   isDAModule = false,
   isDaCardContext = false,
+  boardId,
   isLoadingSalesOrder = false,
   salesOrderError = null,
   refreshSalesOrder,
@@ -856,23 +857,16 @@ const SalesOrderList = ({
     currentStep != null &&
     isApprovalRequestedColumnTitle(stepLabels[currentStep - 1]);
   const isOperatorApprovalFlow = isOperatorSrtFlow || isOperatorSoApprovalFlow;
-  const isAtSentToDaColumn =
-    Array.isArray(stepLabels) && currentStep != null && isSentToDaColumnTitle(stepLabels[currentStep - 1]);
   // "Rejected by DA": the card lacks details needed before the DA board, or the DA sent it back.
   const isAtRejectedByDa =
     Array.isArray(stepLabels) && currentStep != null && isRejectedByDaColumnTitle(stepLabels[currentStep - 1]);
-  // Operator board L&T and Subsea 7 "Approval Received": the DA team is assigned here too; the backend then moves
-  // the card on to the DA board (a card with details missing goes to "Rejected by DA"). An unsigned SRT card waits.
+  // Operator board L&T and Subsea 7 "Approval Received": "Move Back to Operations" stays hidden.
   const isAtDaAssignApprovalReceived =
     (isLntSwimlane({ title: card?.swimlaneTitle }) &&
       Array.isArray(stepLabels) &&
       currentStep != null &&
       isApprovalReceivedColumnTitle(stepLabels[currentStep - 1])) ||
     (isOperatorSrtReceivedFlow && !isSrtResubmit);
-  // Operations boards (any client): "Assign DA team" from "Approval Received" onwards.
-  const approvalReceivedStepIndex = Array.isArray(stepLabels) ? stepLabels.findIndex(isApprovalReceivedColumnTitle) : -1;
-  const isAtOrPastApprovalReceived =
-    approvalReceivedStepIndex >= 0 && currentStep != null && currentStep - 1 >= approvalReceivedStepIndex;
   const isSrtApprovalContext = isDaVerifyContext || isOperatorApprovalFlow;
   // Operator board: a card of those swimlanes on "Approval Received" takes the signed SO the client sent and,
   // optionally, the client's approval email (da/da_upload_so_approval_proof); the backend then moves the
@@ -1908,12 +1902,19 @@ const SalesOrderList = ({
     }
   };
 
-  // "Assign DA team": one button for the whole card opens a popup (supervisor + coordinators). Save sends one
-  // da/assign_da_team call, which replaces the whole team. In "Approval Received" the backend then moves the card
-  // on (cards_positions can hold 2 cards), so the card closes and the board reloads.
+  // "Assign DA team" (DA board only; operations cards get their lane's team from the backend): one button for the
+  // whole card opens a popup. Save sends one da/assign_da_team call, which replaces the whole team.
   const daCardId = formValues.soDaCardId || card?.card_id || card?.cardId || "";
-  // Not the card's da_board flag: operator cards carry it from "Sailed" on (it only enables the DA tab).
-  const isDaBoardCard = isDaCardContext;
+  // Not isDaCardContext (it also covers Port Operator/Manager on operations cards) nor the card's da_board flag.
+  const isDaBoardCard = String(boardId ?? "") === DA_BOARD_ID;
+  const daUserNames = (members, options) =>
+    (Array.isArray(members) ? members : [])
+      .map((m) => m.name || options.find((o) => o.value === m.id)?.label)
+      .filter(Boolean)
+      .join(", ");
+  const daSupervisorNames = daUserNames(formValues.soDaSupervisors, daSupervisorOptions);
+  const daCoordinatorNames = daUserNames(formValues.soDaCoordinators, daCoordinatorOptions);
+  const laneTeamNames = daUserNames(formValues.soDaLaneTeam?.members, [...daSupervisorOptions, ...daCoordinatorOptions]);
   const toApiUserId = (id) => (/^\d+$/.test(String(id)) ? Number(id) : id);
   const [showDaTeamModal, setShowDaTeamModal] = useState(false);
   const [selectedDaSupervisorIds, setSelectedDaSupervisorIds] = useState([]);
@@ -1927,7 +1928,7 @@ const SalesOrderList = ({
   const closeDaTeamModal = () => {
     if (!isSavingDaTeam) setShowDaTeamModal(false);
   };
-  const canSaveDaTeam = selectedDaSupervisorIds.filter(Boolean).length > 0 && selectedDaCoordinatorIds.length > 0;
+  const canSaveDaTeam = selectedDaSupervisorIds.length > 0 && selectedDaCoordinatorIds.length > 0;
   const handleSaveDaTeam = async () => {
     if (!canSaveDaTeam || isSavingDaTeam) return;
     if (!daCardId) {
@@ -1938,7 +1939,7 @@ const SalesOrderList = ({
     try {
       const { data } = await daService.assignDaTeam({
         card_id: toApiUserId(daCardId),
-        supervisor_id: toApiUserId(selectedDaSupervisorIds[0]),
+        supervisor_ids: selectedDaSupervisorIds.map(toApiUserId),
         coordinator_ids: selectedDaCoordinatorIds.map(toApiUserId),
       });
       if (data?.status && data.status !== "success") {
@@ -1947,9 +1948,7 @@ const SalesOrderList = ({
       }
       useAlertReducer.getState().success(data?.message || "DA team assigned.");
       setShowDaTeamModal(false);
-      if (isAtDaAssignApprovalReceived) {
-        onCloseCard?.();
-      } else if (refreshSalesOrder) {
+      if (refreshSalesOrder) {
         await refreshSalesOrder({ silent: true });
       }
     } catch (err) {
@@ -3274,6 +3273,19 @@ const SalesOrderList = ({
         </div>
       )}
 
+      {isDaBoardCard
+        ? (daSupervisorNames || daCoordinatorNames) && (
+            <div className="small mb-2">
+              {daSupervisorNames && <div><strong>DA supervisors:</strong> {daSupervisorNames}</div>}
+              {daCoordinatorNames && <div><strong>DA coordinators:</strong> {daCoordinatorNames}</div>}
+            </div>
+          )
+        : laneTeamNames && (
+            <div className="small mb-2">
+              DA team from the {formValues.soDaLaneTeam.swimlaneName} lane: {laneTeamNames}
+            </div>
+          )}
+
       <div className="sales-order-list-header">
         {!embedded && (
         <div className="sales-order-list-header-left">
@@ -3562,8 +3574,7 @@ const SalesOrderList = ({
             </button>
           )}
 
-          {/* One button for the whole card: Sent to DA, Approval Received, Rejected by DA and the DA board. */}
-          {(isAtSentToDaColumn || isAtDaAssignApprovalReceived || isAtRejectedByDa || isAtOrPastApprovalReceived || isDaBoardCard) && !readOnly && (
+          {isDaBoardCard && !readOnly && (
             <button type="button" className="sales-order-da-status-button" onClick={openDaTeamModal}>
               <FiUsers />
               Assign DA team
@@ -4578,7 +4589,7 @@ const SalesOrderList = ({
         />
       )}
 
-      {(isAtSentToDaColumn || isAtDaAssignApprovalReceived || isAtRejectedByDa || isAtOrPastApprovalReceived || isDaBoardCard) && (
+      {isDaBoardCard && (
         <CustomModal
           createModal
           className="modal change-pass fade employee-modal logout-modal gro-doc-action-modal"
@@ -4589,17 +4600,15 @@ const SalesOrderList = ({
               <div className="popup-title">Assign DA team</div>
               <div className="gro-doc-action-modal__details">
                 <div className="so-header-field">
-                  <label className="so-header-label">DA Supervisor</label>
+                  <label className="so-header-label">DA Supervisors</label>
                   <PremiumSelect
-                    value={selectedDaSupervisorIds[0] ?? ""}
+                    isMulti
+                    value={selectedDaSupervisorIds}
                     options={daSupervisorOptions}
-                    placeholder={daSupervisorsLoading ? "Loading users..." : "Select DA supervisor"}
+                    placeholder={daSupervisorsLoading ? "Loading users..." : "Select DA supervisors"}
                     noResultsText={daSupervisorsLoading ? "Loading users..." : "No DA supervisors found"}
                     disabled={isSavingDaTeam}
-                    onChange={(e) => {
-                      const id = e?.target?.value;
-                      setSelectedDaSupervisorIds(id === undefined || id === null || id === "" ? [] : [id]);
-                    }}
+                    onChange={(e) => setSelectedDaSupervisorIds(Array.isArray(e?.target?.value) ? e.target.value : [])}
                   />
                 </div>
                 <div className="so-header-field">
@@ -4738,6 +4747,7 @@ SalesOrderList.propTypes = {
   showPOStatus: PropTypes.bool,
   isDAModule: PropTypes.bool,
   isDaCardContext: PropTypes.bool,
+  boardId: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
   isLoadingSalesOrder: PropTypes.bool,
   salesOrderError: PropTypes.oneOfType([PropTypes.string, PropTypes.oneOf([null])]),
   refreshSalesOrder: PropTypes.func,
