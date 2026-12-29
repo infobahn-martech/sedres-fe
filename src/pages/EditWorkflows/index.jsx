@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { FiArrowLeft, FiChevronDown, FiSlash, FiCheckCircle } from 'react-icons/fi';
 import { Tooltip } from 'react-tooltip';
+import { Dropdown } from 'react-bootstrap';
 import { DragDropContext, Droppable, Draggable } from '@hello-pangea/dnd';
 import '../../design/scss/EditWorkflows.scss';
 import DeleteConfirmationModal from '../../components/DeleteConfirmationModal';
@@ -9,6 +10,7 @@ import CreateWorkflowModal from './CreateWorkflowModal';
 import CopyWorkflowModal from './CopyWorkflowModal';
 import CreateSwimlaneModal from './CreateSwimlaneModal';
 import WorkflowBoard from './WorkflowBoard';
+import useWorkflowStageReducer from '../../store/WorkflowStageReducer';
 import {
   getColumnKey,
   buildCreateWorkflowColumnPayload,
@@ -89,6 +91,8 @@ function EditWorkflows() {
   } = useWorkFlowReducer();
 
   const { error: showError } = useAlertReducer();
+
+  const { missingStages, getMissingStages, restoreWorkflowStage } = useWorkflowStageReducer();
 
   const { workspaces, listAllWorkspaces } = useWorkSpaceReducer();
 
@@ -171,6 +175,11 @@ function EditWorkflows() {
     setWorkflows(normalizedWorkflows);
     setHoveredColumn(null);
   }, [apiWorkflows]);
+
+  // Runs on load and after every refetch, so deleting or restoring a stage updates the list
+  useEffect(() => {
+    apiWorkflows?.forEach((workflow) => getMissingStages({ workflowId: workflow.id }));
+  }, [apiWorkflows, getMissingStages]);
 
   useEffect(() => {
     const clearHover = () => {
@@ -529,6 +538,17 @@ function EditWorkflows() {
     if (boardId) {
       getWorkflowByBoard({ boardId, silent: true });
     }
+  };
+
+  const handleRestoreStage = (workflowId, stageName) => {
+    const wfKey = `wf:${workflowId}`;
+    if (!startMutation(wfKey, 'restore-stage')) return;
+    restoreWorkflowStage({
+      workflowId,
+      stageName,
+      cb: refetchBoardWorkflows,
+      onSettled: () => clearMutationKey(wfKey),
+    });
   };
 
   const handleCreateWorkflow = ({ workflow_name, role_id, port_id }) => {
@@ -1019,6 +1039,25 @@ function EditWorkflows() {
                     )}
                   </div>
                   <div className="workflow-header-right">
+                    {canAddColumns && missingStages[workflow.id]?.length ? (
+                      <Dropdown align="end">
+                        <Dropdown.Toggle as="button" type="button" className="workflow-action-link" disabled={wfMutationPending}>
+                          Add stage
+                        </Dropdown.Toggle>
+                        <Dropdown.Menu renderOnMount popperConfig={{ strategy: 'fixed' }}>
+                          {missingStages[workflow.id].map((stage) => (
+                            <Dropdown.Item
+                              as="button"
+                              type="button"
+                              key={stage.stage_name}
+                              onClick={() => handleRestoreStage(workflow.id, stage.stage_name)}
+                            >
+                              {stage.stage_name}
+                            </Dropdown.Item>
+                          ))}
+                        </Dropdown.Menu>
+                      </Dropdown>
+                    ) : null}
                     {canCreateWorkflow ? (
                       <button
                         type="button"
