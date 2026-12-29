@@ -24,7 +24,7 @@ function CardLinkRow({ link, arrow, onOpen }) {
       <span className="card-link-row-arrow" aria-hidden><Arrow size={13} /></span>
       <div className="card-link-row-main">
         <div className="card-link-row-title">
-          <span className="card-link-row-id">#{link.card_id}</span> {link.title}
+          <span className="card-link-row-id">#{link.card_id}</span> {link.display_label ?? link.title}
           {isSplitLink(link) && <span className="card-link-tag">Split</span>}
           {isArchived && <span className="card-link-tag card-link-tag--archived">Archived</span>}
         </div>

@@ -122,6 +122,7 @@ function mapChildCardsFromApi(groups) {
       .map((c) => ({
         id: String(c.card_id),
         title: String(c.title ?? "").trim() || `Card #${c.card_id}`,
+        label: String(c.display_label ?? c.title ?? "").trim() || `Card #${c.card_id}`,
         columnName: String(c.column_name ?? "").trim(),
         stageName: String(c.stage_name ?? "").trim(),
         stageColor: String(c.stage_color ?? "").trim(),
@@ -509,6 +510,7 @@ export function mapBoardWorkflowFromApi(workflow) {
             swimlaneTitle: swimlanes[laneKey]?.title,
             taskCards: mapTaskCardsFromApi(card.task_cards),
             childCards: mapChildCardsFromApi(card.child_cards),
+            relativeCards: mapChildCardsFromApi(card.relative_cards),
             raw: card,
             cardSource: "api",
             // Task Card modal (kanban_card/create_task_card) cards always live under the

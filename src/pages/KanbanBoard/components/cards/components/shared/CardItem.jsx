@@ -33,6 +33,7 @@ import {
   FiRefreshCw,
   FiArrowRight,
 } from "react-icons/fi";
+import { TbArrowsLeftRight } from "react-icons/tb";
 import { resolveIconComponentStrict } from "@/structure/SideNav/components/DynamicIcon";
 import {
   hasText,
@@ -276,7 +277,8 @@ function ApiCardLinkBadge({ card, cardsById, setSelectedCard }) {
           <div className="card-api-link-picker" onClick={(e) => e.stopPropagation()}>
             {linkedIds.map((id) => {
               const target = cardsById?.[id];
-              const label = target ? getApiCardDisplayTitle(target) : `Card #${id}`;
+              const linked = [...(card.childCards ?? []), ...(card.relativeCards ?? [])].find((link) => link.id === id);
+              const label = linked?.label ?? (target ? getApiCardDisplayTitle(target) : `Card #${id}`);
               const subtaskTotal = Number(target?.subtaskTotal);
               const hasSubtasks = Number.isFinite(subtaskTotal) && subtaskTotal > 0;
               return (
@@ -312,6 +314,8 @@ ApiCardLinkBadge.propTypes = {
   card: PropTypes.shape({
     hasLinkedCall: PropTypes.bool,
     linkedCardIds: PropTypes.arrayOf(PropTypes.string),
+    childCards: PropTypes.arrayOf(PropTypes.object),
+    relativeCards: PropTypes.arrayOf(PropTypes.object),
   }).isRequired,
   cardsById: PropTypes.object,
   setSelectedCard: PropTypes.func.isRequired,
@@ -349,26 +353,31 @@ ApiCardSubtaskBadge.propTypes = {
   }).isRequired,
 };
 
-/** Linked (child) cards from get_full_board `child_cards`, one clickable row each. */
+/** Linked cards from get_full_board `child_cards` and `relative_cards`, one clickable row each. */
 function ApiCardChildLinks({ card, cardsById, setSelectedCard }) {
-  const links = Array.isArray(card.childCards) ? card.childCards : [];
+  const links = [
+    ...(card.childCards ?? []).map((link) => ({ link, Arrow: FiArrowRight, kind: "child" })),
+    ...(card.relativeCards ?? []).map((link) => ({ link, Arrow: TbArrowsLeftRight, kind: "relative" })),
+  ];
   if (links.length === 0) return null;
 
   return (
     <div className="card-api-child-links" onClick={(e) => e.stopPropagation()}>
-      {links.map((link) => {
-        const tooltip = [link.typeName, link.title, link.columnName, link.stageName].filter(Boolean).join(" · ");
+      {links.map(({ link, Arrow, kind }) => {
+        const tooltip = [link.label, link.title !== link.label ? link.title : null, link.columnName, link.stageName]
+          .filter(Boolean)
+          .join(" · ");
         return (
           <button
-            key={link.id}
+            key={`${kind}-${link.id}`}
             type="button"
             className="card-api-child-link"
             title={tooltip}
-            // shortcut: opens only cards loaded on this board (child_cards has no board_id to deep-link with).
+            // shortcut: opens only cards loaded on this board (linked cards carry no board_id to deep-link with).
             onClick={() => cardsById?.[link.id] && setSelectedCard(cardsById[link.id])}
           >
-            <FiArrowRight size={12} color={link.stageColor || link.typeColor || "currentColor"} aria-hidden />
-            <span className="card-api-child-link-title">{link.title}</span>
+            <Arrow size={12} color={link.stageColor || link.typeColor || "currentColor"} aria-hidden />
+            <span className="card-api-child-link-title">{link.label}</span>
           </button>
         );
       })}
@@ -377,7 +386,10 @@ function ApiCardChildLinks({ card, cardsById, setSelectedCard }) {
 }
 
 ApiCardChildLinks.propTypes = {
-  card: PropTypes.shape({ childCards: PropTypes.arrayOf(PropTypes.object) }).isRequired,
+  card: PropTypes.shape({
+    childCards: PropTypes.arrayOf(PropTypes.object),
+    relativeCards: PropTypes.arrayOf(PropTypes.object),
+  }).isRequired,
   cardsById: PropTypes.object,
   setSelectedCard: PropTypes.func.isRequired,
 };
