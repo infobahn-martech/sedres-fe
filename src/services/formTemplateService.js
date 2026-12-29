@@ -4,6 +4,10 @@ const getFieldTypes = () => Gateway.get('/form_template/field_types');
 
 const getMasterLookups = () => Gateway.get('/form_template/master_lookups');
 
+// filter_value is the parent field's selected option_value (dependent fields, e.g. trucks of a driver).
+const getMasterOptions = (masterKey, filterValue) =>
+  Gateway.get(`/form_template/master_options/${masterKey}`, { params: { filter_value: filterValue } });
+
 // entity_id (billing entity) is optional — omitted when none is selected.
 // all_tabs returns every call type's tabs; each carries the call_type_ids it applies to.
 const getSystemBindings = (entityId) => {
@@ -48,6 +52,7 @@ const deleteTemplate = (templateId) => Gateway.delete(`/form_template/delete/${t
 export default {
   getFieldTypes,
   getMasterLookups,
+  getMasterOptions,
   getSystemBindings,
   getCallTypes,
   getTemplateList,

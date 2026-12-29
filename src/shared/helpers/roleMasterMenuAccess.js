@@ -42,6 +42,10 @@ export const ROLE_MASTER_MENUS = {
     'Trip Management': true,
     Settings: ['My Accounts', 'Logout'],
   },
+  [ROLES.CHANDLING_DRIVER]: {
+    Dashboard: true,
+    Settings: ['My Accounts', 'Logout'],
+  },
   [ROLES.TRANSPORT_COMPANY]: {
     Dashboard: true,
     'Order Management': true,

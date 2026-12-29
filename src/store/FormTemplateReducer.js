@@ -167,6 +167,18 @@ const useFormTemplateReducer = create((set) => ({
     }
   },
 
+  // Resolves to null on failure so the caller can retry.
+  getMasterOptions: async (masterKey, filterValue) => {
+    try {
+      const { data } = await formTemplateService.getMasterOptions(masterKey, filterValue);
+      return Array.isArray(data?.data) ? data.data : [];
+    } catch (error) {
+      const { error: showError } = useAlertReducer.getState();
+      showError(error?.response?.data?.message ?? error?.message ?? 'Failed to fetch options');
+      return null;
+    }
+  },
+
   saveCardTemplate: async ({ payload, cb }) => {
     try {
       set({ isSaving: true });

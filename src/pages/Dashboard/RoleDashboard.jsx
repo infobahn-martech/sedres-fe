@@ -4,12 +4,14 @@ import Dashboard from "./index";
 import TransportCoordinatorDashboard from "../TransportCoordinatorDashboard";
 import InhouseDriverDashboard from "../InhouseDriverPortal/Dashboard";
 import TransportCompanyDashboard from "../TransportPortal/Dashboard";
+import ChandlingDriverDashboard from "../ChandlingDriverPortal/Dashboard";
 
 // role_id → dashboard rendered at /dashboard. Roles not listed get the master Dashboard.
 const ROLE_DASHBOARDS = {
   "19": TransportCoordinatorDashboard, // Coordinator Transport
   "15": InhouseDriverDashboard, // Inhouse Driver
   "16": TransportCompanyDashboard, // Transport Company
+  "40": ChandlingDriverDashboard, // Chandling Driver
 };
 
 const RoleDashboard = () => {

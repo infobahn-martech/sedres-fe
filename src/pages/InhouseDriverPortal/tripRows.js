@@ -2,7 +2,7 @@ import dayjs from 'dayjs';
 
 // Shared by the Inhouse Driver Dashboard (recent trips) and Trip Management (full list).
 
-const formatDateTime = (value) => {
+export const formatDateTime = (value) => {
     if (!value) return '—';
     const parsed = dayjs(value);
     if (!parsed.isValid()) return value;
@@ -21,6 +21,7 @@ export const TRIP_TABLE_COLUMNS = [
 
 export const toTripRow = (req) => ({
     id: req.transport_request_id,
+    assignmentId: req.assignment_id,
     tripNo: `TR-${req.transport_request_id}`,
     from: req.from_location,
     to: req.to_location,

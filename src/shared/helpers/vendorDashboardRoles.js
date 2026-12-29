@@ -11,6 +11,7 @@ export const VENDOR_ROLES = {
   TRANSPORT_COMPANY: Number(ROLES.TRANSPORT_COMPANY),
   HOTEL: Number(ROLES.HOTEL),
   HOSPITAL: Number(ROLES.HOSPITAL),
+  CHANDLING_DRIVER: Number(ROLES.CHANDLING_DRIVER),
 };
 
 const VENDOR_DASHBOARD_CONFIG = {
@@ -33,6 +34,12 @@ const VENDOR_DASHBOARD_CONFIG = {
     portal: 'medical',
     dashboardPath: '/medical-portal/dashboard',
     invoicesPath: '/medical-portal/invoices',
+  },
+  // Master module only: no portal pages or invoices of its own.
+  [VENDOR_ROLES.CHANDLING_DRIVER]: {
+    portal: 'chandling-driver',
+    dashboardPath: '/dashboard',
+    invoicesPath: '/dashboard',
   },
 };
 

@@ -46,6 +46,24 @@ const useInhouseDriverReducer = create((set, get) => ({
     }
   },
 
+  // Throws on failure so the edit form stays open.
+  editStepTime: async (payload) => {
+    set({ isUpdatingTripStatus: true });
+    try {
+      const { data } = await driverPortalService.editStepTime(payload);
+      if (data?.status === 'error' || data?.status === false) {
+        throw Object.assign(new Error(data?.message), { response: { data } });
+      }
+      // Reloaded without the table loader, so the expanded trip stays open.
+      await driverPortalService
+        .getRequestsByDriver()
+        .then(({ data: list }) => list?.data && set({ requestsData: list.data }))
+        .catch(() => {});
+    } finally {
+      set({ isUpdatingTripStatus: false });
+    }
+  },
+
   isUpdatingTripStatus: false,
   updateTripStatusError: '',
 
