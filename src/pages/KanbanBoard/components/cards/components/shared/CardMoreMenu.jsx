@@ -1,7 +1,7 @@
 import { useContext, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import PropTypes from "prop-types";
-import { FiCopy, FiDroplet, FiHash, FiLink, FiMoreVertical, FiSmile, FiTag, FiTrash2 } from "react-icons/fi";
+import { FiChevronRight, FiDroplet, FiHash, FiLink, FiMoreVertical, FiSmile, FiTag, FiTrash2 } from "react-icons/fi";
 import { notify } from "@/components/Toaster";
 import usePermissions from "@/shared/hooks/usePermissions";
 import { PERMISSION_MODULES } from "@/shared/constants/permissions";
@@ -21,8 +21,11 @@ import {
 import { CardMenuContext } from "./cardMenuContext";
 import "./CardMoreMenu.scss";
 
-const MENU_WIDTH = 190;
+const MENU_WIDTH = 290;
 const PANEL_HEIGHT = 320;
+const GAP = 4;
+const SUB_WIDTH = 200;
+const COLOR_WIDTH = 240;
 
 const META_UPDATES = {
   sticker: {
@@ -46,6 +49,9 @@ function CardMoreMenu({ card }) {
   /* null = closed, else "menu" | "sticker" | "tag" | "color" | "discard" */
   const [view, setView] = useState(null);
   const [position, setPosition] = useState(null);
+  const [subPosition, setSubPosition] = useState(null);
+  /* The menu stays open beside a submenu, so a slow list must not land in the next one. */
+  const latestPicker = useRef(null);
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -61,33 +67,49 @@ function CardMoreMenu({ card }) {
 
   if (!context || !hasModule(PERMISSION_MODULES.KANBAN_CARD)) return null;
 
-  const open = (nextView) => {
+  const floatAt = (top, left) => ({
+    position: "fixed",
+    top: Math.max(8, Math.min(top, window.innerHeight - PANEL_HEIGHT)),
+    left: Math.max(8, left),
+    zIndex: 13040,
+  });
+
+  const openMenu = () => {
     const rect = triggerRef.current.getBoundingClientRect();
-    const width = nextView === "menu" ? MENU_WIDTH : META_PICKER_WIDTH;
-    /* Beside the card, never over it; flips to the left when the right side has no room. */
+    /* Beside the card, never over it; flips left when the menu plus a submenu would not fit on the right. */
     const cardRect = triggerRef.current.closest(".kanban-card")?.getBoundingClientRect() ?? rect;
-    const fitsRight = cardRect.right + 8 + width <= window.innerWidth;
+    const fitsRight = cardRect.right + 8 + MENU_WIDTH + GAP + META_PICKER_WIDTH <= window.innerWidth;
     setPosition({
-      position: "fixed",
-      top: Math.max(8, Math.min(rect.top, window.innerHeight - PANEL_HEIGHT)),
-      left: fitsRight ? cardRect.right + 8 : Math.max(8, cardRect.left - width - 8),
-      zIndex: 13040,
+      ...floatAt(rect.top, fitsRight ? cardRect.right + 8 : cardRect.left - MENU_WIDTH - 8),
+      opensRight: fitsRight,
     });
+    setView("menu");
+  };
+
+  /* Flyout next to the menu, level with the clicked row, on the side away from the card. */
+  const openSub = (nextView, e) => {
+    const row = e.currentTarget.getBoundingClientRect();
+    const menu = e.currentTarget.closest(".card-more__menu").getBoundingClientRect();
+    const width = nextView === "color" ? COLOR_WIDTH : SUB_WIDTH;
+    const left = position.opensRight ? menu.right + GAP : menu.left - width - GAP;
+    setSubPosition(floatAt(row.top, left));
     setView(nextView);
   };
 
-  const openMetaPicker = async (key) => {
+  const openMetaPicker = async (key, e) => {
     const config = BOARD_META_PICKERS[key];
+    latestPicker.current = key;
     setItems([]);
     setLoading(true);
-    open(key);
+    openSub(key, e);
     try {
       const res = await config.fetchByBoard(context.boardId);
+      if (latestPicker.current !== key) return;
       setItems(unwrapListFromApi(res?.data, config.listKeys).map(config.normalizeRow));
     } catch (err) {
       notify(err?.response?.data?.message || config.loadError, "error");
     } finally {
-      setLoading(false);
+      if (latestPicker.current === key) setLoading(false);
     }
   };
 
@@ -116,21 +138,23 @@ function CardMoreMenu({ card }) {
 
   const cardLink = `${window.location.origin}${window.location.pathname}?card=${encodeURIComponent(card.id)}`;
 
+  /* Two per row; "divided" starts the group under the line. */
   const options = [
-    { label: "Stickers", icon: <FiSmile size={15} aria-hidden />, onClick: () => openMetaPicker("sticker") },
-    { label: "Tags", icon: <FiTag size={15} aria-hidden />, onClick: () => openMetaPicker("tag") },
-    { label: "Color", icon: <FiDroplet size={15} aria-hidden />, onClick: () => open("color") },
-    { label: "Copy Link", icon: <FiLink size={15} aria-hidden />, onClick: () => copy(cardLink, "Card link copied.") },
-    { label: "Copy ID", icon: <FiHash size={15} aria-hidden />, onClick: () => copy(String(card.id), "Card ID copied.") },
+    { label: "Stickers", icon: <FiSmile size={13} aria-hidden />, submenu: "sticker", onClick: (e) => openMetaPicker("sticker", e) },
+    { label: "Tags", icon: <FiTag size={13} aria-hidden />, submenu: "tag", onClick: (e) => openMetaPicker("tag", e) },
+    { label: "Color", icon: <FiDroplet size={13} aria-hidden />, submenu: "color", onClick: (e) => openSub("color", e) },
     {
       label: "Discard",
-      icon: <FiTrash2 size={15} aria-hidden />,
+      icon: <FiTrash2 size={13} aria-hidden />,
+      submenu: "discard",
       disabled: !canDiscard,
-      onClick: () => {
+      onClick: (e) => {
         setReason("");
-        open("discard");
+        openSub("discard", e);
       },
     },
+    { divided: true, label: "Copy ID", icon: <FiHash size={13} aria-hidden />, onClick: () => copy(String(card.id), "Card ID copied.") },
+    { divided: true, label: "Copy Link", icon: <FiLink size={13} aria-hidden />, onClick: () => copy(cardLink, "Card link copied.") },
   ];
 
   const metaConfig = BOARD_META_PICKERS[view];
@@ -146,7 +170,7 @@ function CardMoreMenu({ card }) {
         ref={triggerRef}
         type="button"
         className="card-more__trigger"
-        onClick={() => (view ? setView(null) : open("menu"))}
+        onClick={() => (view ? setView(null) : openMenu())}
         aria-label="More options"
         aria-haspopup="menu"
         aria-expanded={Boolean(view)}
@@ -158,22 +182,36 @@ function CardMoreMenu({ card }) {
         createPortal(
           <>
             <div className="card-more__overlay" onClick={() => setView(null)} />
-            {view === "menu" && (
-              <ul className="card-more__menu" style={{ ...position, width: MENU_WIDTH }} role="menu">
-                {options.map(({ label, onClick, disabled, icon }) => (
-                  <li key={label} role="none">
-                    <button type="button" role="menuitem" onClick={onClick} disabled={disabled}>
-                      {icon}
-                      {label}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
+            <ul
+              className="card-more__menu"
+              style={{ ...position, opensRight: undefined, width: MENU_WIDTH }}
+              role="menu"
+            >
+              {options.map(({ label, onClick, disabled, icon, submenu, divided }) => (
+                <li key={label} role="none" className={divided ? "is-divided" : undefined}>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className={submenu && view === submenu ? "is-open" : undefined}
+                    aria-haspopup={submenu ? "true" : undefined}
+                    aria-expanded={submenu ? view === submenu : undefined}
+                    onClick={onClick}
+                    disabled={disabled}
+                  >
+                    {icon}
+                    {label}
+                    {submenu ? <FiChevronRight size={12} className="ms-auto" aria-hidden /> : null}
+                  </button>
+                </li>
+              ))}
+            </ul>
             {meta && (
               <CardMetaPickerPopover
+                key={view}
+                filterable
+                width={SUB_WIDTH}
                 header={metaConfig.header}
-                floaterStyle={position}
+                floaterStyle={subPosition}
                 loading={loading}
                 items={items}
                 selectedId={selectedId}
@@ -195,7 +233,7 @@ function CardMoreMenu({ card }) {
             {view === "discard" && (
               <form
                 className="card-more__discard"
-                style={{ ...position, width: META_PICKER_WIDTH }}
+                style={{ ...subPosition, width: SUB_WIDTH }}
                 onSubmit={(e) => {
                   e.preventDefault();
                   save(
@@ -226,7 +264,7 @@ function CardMoreMenu({ card }) {
               </form>
             )}
             {view === "color" && (
-              <div style={position}>
+              <div style={subPosition}>
                 <SedresColorPicker
                   ariaLabel="Pick card color"
                   initialHex={normalizeHexColor(card.color || "#2A00FF")}

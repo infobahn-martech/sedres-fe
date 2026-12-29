@@ -1,4 +1,5 @@
 /* eslint-disable react-refresh/only-export-components */
+import { useState } from "react";
 import PropTypes from "prop-types";
 import { Check, Inbox, X } from "lucide-react";
 import kanbanBoardService from "../../../services/kanbanBoardService";
@@ -192,18 +193,37 @@ export const CardMetaPickerPopover = ({
   hasSelection = false,
   removeLabel,
   onRemove,
-}) => (
+  filterable = false,
+  width = META_PICKER_WIDTH,
+}) => {
+  const [filter, setFilter] = useState("");
+  const query = filter.trim().toLowerCase();
+  const shown = query ? items.filter((row) => row.name.toLowerCase().includes(query)) : items;
+
+  return (
   <div
     ref={wrapRef}
     className="picker-popover"
-    style={{ ...floaterStyle, width: META_PICKER_WIDTH }}
+    style={{ ...floaterStyle, width }}
     role="listbox"
     aria-label={header}
   >
     <div className="picker-popover__header">
-      <div className="picker-popover__header-text">
-        <span className="picker-popover__title">{header}</span>
-      </div>
+      {filterable ? (
+        <input
+          type="text"
+          className="form-control form-control-sm"
+          placeholder="Filter"
+          aria-label={`Filter ${emptyLabel}`}
+          value={filter}
+          onChange={(e) => setFilter(e.target.value)}
+          autoFocus
+        />
+      ) : (
+        <div className="picker-popover__header-text">
+          <span className="picker-popover__title">{header}</span>
+        </div>
+      )}
     </div>
 
     {loading ? (
@@ -222,9 +242,11 @@ export const CardMetaPickerPopover = ({
         <Inbox size={22} aria-hidden />
         <span>{hasBoardId ? `No ${emptyLabel} available for this board.` : "Board id is missing."}</span>
       </div>
+    ) : shown.length === 0 ? (
+      <div className="picker-popover__empty">No match.</div>
     ) : (
       <ul className="picker-popover__list">
-        {items.map((row) => {
+        {shown.map((row) => {
           const isSelected = selectedId === row.id;
           return (
             <li key={row.id || row.name}>
@@ -262,9 +284,12 @@ export const CardMetaPickerPopover = ({
       </div>
     )}
   </div>
-);
+  );
+};
 
 CardMetaPickerPopover.propTypes = {
+  filterable: PropTypes.bool,
+  width: PropTypes.number,
   header: PropTypes.string.isRequired,
   floaterStyle: PropTypes.object.isRequired,
   wrapRef: PropTypes.oneOfType([

@@ -2093,8 +2093,8 @@
   border-top: 1px solid var(--border-primary);
 }
 
-/* The company line already draws a bottom border: the row right after it must not draw a second one. */
-.card-title-row--api:has(> .card-api-secondary:last-child) + :is(.card-api-count-icons-row, .card-api-child-links, .card-api-task-flow, .card-api-sales-order-row) {
+/* The title and company lines already draw a bottom border: the row right after must not draw a second one. */
+.card-title-row--api:has(> :is(.card-api-title-row, .card-api-secondary):last-child) + :is(.card-api-count-icons-row, .card-api-child-links, .card-api-task-flow, .card-api-sales-order-row, .card-api-summary-row) {
   border-top: none;
 }
 
