@@ -23,10 +23,10 @@ export const getOperatorId = (operator) => operator?.field_operator_id ?? operat
 
 export const getOperatorKey = (operator) => operator?.operator_key ?? null;
 
-// Parent cards / Child cards: the value is a subquery, not a text.
+// Parent / Child / Relative cards: the value is a subquery, not a text.
 export const isSubqueryField = (details) => details?.field_type === 'subquery' || details?.option_source === 'subquery';
 
-// Subquery fields (Parent cards, Child cards) offer only the match operators, "all match" first as the default.
+// Subquery fields (Parent, Child, Relative cards) offer only the match operators, "all match" first as the default.
 // are / are not stays listed only for a rule already saved with it, so editing does not change that rule.
 export const getConditionOperators = (details, savedOperatorKey) => {
   const operators = details?.operators ?? [];

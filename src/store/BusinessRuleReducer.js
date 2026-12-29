@@ -54,7 +54,7 @@ const useBusinessRuleReducer = create((set, get) => ({
         }
     },
 
-    // Categories of fields allowed inside a Parent / Child cards subquery (get_fields list=subquery).
+    // Categories of fields allowed inside a Parent / Child / Relative cards subquery (get_fields list=subquery).
     subqueryFields: [],
     isLoadingSubqueryFields: false,
 
