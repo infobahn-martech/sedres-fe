@@ -127,8 +127,15 @@ const NewCustomFieldModal = ({ show, onClose, onSave, editingField }) => {
 
 
   const workspaceOptions = (workspaces ?? []).map((w) => ({ value: String(w.workspace_id), label: w.workspace_name }));
-  const boardsOf = (ids) =>
-    (workspaces ?? []).filter((w) => ids.includes(String(w.workspace_id))).flatMap((w) => w.boards ?? []);
+  // The picker can omit boards this user can't open, so the field's own saved boards are merged in;
+  // otherwise they are hidden and then dropped when the workspaces change.
+  const knownBoards = new Map(
+    [
+      ...(editingField?.boards ?? []),
+      ...(workspaces ?? []).flatMap((w) => (w.boards ?? []).map((board) => ({ ...board, workspace_id: w.workspace_id }))),
+    ].map((board) => [String(board.board_id), board])
+  );
+  const boardsOf = (ids) => [...knownBoards.values()].filter((board) => ids.includes(String(board.workspace_id)));
   const boardOptions = boardsOf(workspaceIds).map((b) => ({ value: String(b.board_id), label: b.board_name }));
 
   useEffect(() => {
@@ -593,7 +600,13 @@ NewCustomFieldModal.propTypes = {
     workspace_id: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
     workspace_ids: PropTypes.arrayOf(PropTypes.oneOfType([PropTypes.string, PropTypes.number])),
     board_ids: PropTypes.arrayOf(PropTypes.oneOfType([PropTypes.string, PropTypes.number])),
-    boards: PropTypes.arrayOf(PropTypes.shape({ board_id: PropTypes.oneOfType([PropTypes.string, PropTypes.number]) })),
+    boards: PropTypes.arrayOf(
+      PropTypes.shape({
+        board_id: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+        board_name: PropTypes.string,
+        workspace_id: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+      })
+    ),
     color_code: PropTypes.string,
   }),
 };
