@@ -25,13 +25,26 @@
 }
 
 .card-more__menu {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  row-gap: 2px;
   margin: 0;
-  padding: 6px;
+  padding: 8px 0;
   list-style: none;
   background: var(--surface-primary);
   border: 1px solid var(--border-primary);
-  border-radius: 8px;
+  border-radius: 14px;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
+
+  li {
+    padding: 0 6px;
+  }
+
+  li.is-divided {
+    margin-top: 4px;
+    padding-top: 6px;
+    border-top: 1px solid var(--border-primary);
+  }
 
   button {
     display: flex;
@@ -40,12 +53,13 @@
     width: 100%;
     padding: 8px 10px;
     border: 0;
-    border-radius: 6px;
+    border-radius: 999px;
     background: transparent;
     color: var(--text-primary);
-    font-size: 13px;
+    font-size: 12px;
     text-align: left;
 
+    &.is-open,
     &:hover:not(:disabled) {
       background: var(--bg-secondary);
     }
@@ -67,5 +81,110 @@
   border-radius: 8px;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
   color: var(--text-primary);
-  font-size: 13px;
+  font-size: 12px;
+}
+
+/* The picker is shared, so tighten it only when this menu opened it. */
+.card-more__overlay ~ .picker-popover {
+  .picker-popover__name {
+    font-size: 12px;
+  }
+
+  /* !important: the global form-control size wins otherwise. */
+  .picker-popover__header input {
+    height: 28px;
+    min-height: 28px;
+    padding: 2px 8px;
+    font-size: 11px !important;
+
+    &::placeholder {
+      font-size: 11px !important;
+    }
+  }
+
+  .picker-popover__header {
+    padding: 6px;
+    border-bottom: 0;
+  }
+
+  .picker-popover__list {
+    padding: 4px;
+    gap: 0;
+  }
+
+  .picker-popover__row,
+  .picker-popover__skeleton {
+    gap: 8px;
+    padding: 5px 8px;
+    border-radius: 6px;
+  }
+
+  .picker-popover__tile {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+
+    svg {
+      width: 11px;
+      height: 11px;
+    }
+  }
+}
+
+/* Compact colour picker inside this menu only; the shared one stays full size elsewhere. */
+.card-more__overlay ~ div .kanban-dashboard-color-picker-popover {
+  width: 240px;
+  padding: 10px;
+  border-radius: 8px;
+
+  .kanban-dashboard-color-picker-row {
+    gap: 6px;
+  }
+
+  .kanban-dashboard-color-picker-secondary-grid {
+    gap: 4px;
+  }
+
+  .kanban-dashboard-color-dot {
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+
+    &--secondary {
+      width: 20px;
+      height: 20px;
+    }
+  }
+
+  .kanban-dashboard-color-picker-toggle,
+  .kanban-dashboard-color-picker-input-row,
+  .kanban-dashboard-color-picker-actions {
+    margin-top: 8px;
+  }
+
+  .kanban-dashboard-color-picker-toggle {
+    font-size: 11px;
+  }
+
+  .kanban-dashboard-color-picker-hex-label {
+    font-size: 11px;
+  }
+
+  .kanban-dashboard-color-picker-hex-input {
+    width: 90px;
+    padding: 4px 8px;
+    font-size: 12px;
+  }
+
+  .kanban-dashboard-color-picker-preview {
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+  }
+
+  .kanban-dashboard-color-picker-btn {
+    padding: 6px 12px;
+    border-radius: 6px;
+    font-size: 12px;
+  }
 }
