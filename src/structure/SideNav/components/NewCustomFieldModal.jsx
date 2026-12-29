@@ -87,7 +87,7 @@ const NewCustomFieldModal = ({ show, onClose, onSave, editingField }) => {
   const [options, setOptions] = useState([EMPTY_OPTION]);
   const [defaultValues, setDefaultValues] = useState([]);
   const [masterKey, setMasterKey] = useState('');
-  const [workspaceId, setWorkspaceId] = useState('');
+  const [workspaceIds, setWorkspaceIds] = useState([]);
   const [boardIds, setBoardIds] = useState([]);
   const [selectedColor, setSelectedColor] = useState(DEFAULT_COLOR);
   const [isColorPickerOpen, setIsColorPickerOpen] = useState(false);
@@ -127,10 +127,9 @@ const NewCustomFieldModal = ({ show, onClose, onSave, editingField }) => {
 
 
   const workspaceOptions = (workspaces ?? []).map((w) => ({ value: String(w.workspace_id), label: w.workspace_name }));
-  const boardOptions = (workspaces?.find((w) => String(w.workspace_id) === workspaceId)?.boards ?? []).map((b) => ({
-    value: String(b.board_id),
-    label: b.board_name,
-  }));
+  const boardsOf = (ids) =>
+    (workspaces ?? []).filter((w) => ids.includes(String(w.workspace_id))).flatMap((w) => w.boards ?? []);
+  const boardOptions = boardsOf(workspaceIds).map((b) => ({ value: String(b.board_id), label: b.board_name }));
 
   useEffect(() => {
     if (show) getWorkspaces();
@@ -147,7 +146,7 @@ const NewCustomFieldModal = ({ show, onClose, onSave, editingField }) => {
     setOptions([EMPTY_OPTION]);
     setDefaultValues([]);
     setMasterKey('');
-    setWorkspaceId('');
+    setWorkspaceIds([]);
     setBoardIds([]);
     setSelectedColor(DEFAULT_COLOR);
     setIsColorPickerOpen(false);
@@ -167,7 +166,7 @@ const NewCustomFieldModal = ({ show, onClose, onSave, editingField }) => {
     setOptions(savedOptions.length ? savedOptions : [EMPTY_OPTION]);
     setDefaultValues(parseDefaultValues(editingField.default_value));
     setMasterKey(editingField.master_key ?? '');
-    setWorkspaceId(toIdString(editingField.workspace_id));
+    setWorkspaceIds((editingField.workspace_ids ?? [editingField.workspace_id]).map(toIdString).filter(Boolean));
     setBoardIds((editingField.board_ids ?? editingField.boards?.map((b) => b.board_id) ?? []).map(String));
     setSelectedColor(normalizeHexColor(editingField.color_code || DEFAULT_COLOR));
   }, [show, isEditMode, editingField, resetDefaults]);
@@ -234,7 +233,7 @@ const NewCustomFieldModal = ({ show, onClose, onSave, editingField }) => {
       field_label: name.trim(),
       field_type_id: Number(typeId),
       color_code: normalizeHexColor(selectedColor),
-      workspace_id: Number(workspaceId),
+      workspace_ids: workspaceIds.map(Number),
       board_ids: boardIds.map(Number),
     };
     if (isEditMode) payload.custom_field_id = Number(editingId);
@@ -261,7 +260,7 @@ const NewCustomFieldModal = ({ show, onClose, onSave, editingField }) => {
     const next = {
       name: !name.trim(),
       type: !typeId,
-      workspace: !workspaceId,
+      workspace: workspaceIds.length === 0,
       boards: boardIds.length === 0,
       options: isStaticOptions && filledOptions.length === 0,
       masterKey: isMaster && !masterKey,
@@ -381,17 +380,18 @@ const NewCustomFieldModal = ({ show, onClose, onSave, editingField }) => {
             </span>
             <SearchableSelect
               {...SELECT_PROPS}
-              value={workspaceId}
+              isMulti
+              value={workspaceIds}
               options={workspaceOptions}
-              placeholder={isLoadingWorkspaces ? 'Loading...' : 'Select workspace'}
+              placeholder={isLoadingWorkspaces ? 'Loading...' : 'Select workspaces'}
               disabled={isLoadingWorkspaces}
               hasError={Boolean(errors.workspace)}
               onChange={(e) => {
-                const next = String(e.target.value ?? '');
-                if (next !== workspaceId) {
-                  setWorkspaceId(next);
-                  setBoardIds([]);
-                }
+                const next = (e.target.value ?? []).map(String);
+                setWorkspaceIds(next);
+                // Drop boards whose workspace was unselected.
+                const allowed = new Set(boardsOf(next).map((b) => String(b.board_id)));
+                setBoardIds((prev) => prev.filter((id) => allowed.has(id)));
                 clearError('workspace');
               }}
             />
@@ -407,7 +407,7 @@ const NewCustomFieldModal = ({ show, onClose, onSave, editingField }) => {
               value={boardIds}
               options={boardOptions}
               placeholder="Select boards"
-              disabled={!workspaceId || isLoadingWorkspaces}
+              disabled={workspaceIds.length === 0 || isLoadingWorkspaces}
               hasError={Boolean(errors.boards)}
               onChange={(e) => {
                 setBoardIds((e.target.value ?? []).map(String));
@@ -591,6 +591,7 @@ NewCustomFieldModal.propTypes = {
     default_value: PropTypes.string,
     master_key: PropTypes.string,
     workspace_id: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+    workspace_ids: PropTypes.arrayOf(PropTypes.oneOfType([PropTypes.string, PropTypes.number])),
     board_ids: PropTypes.arrayOf(PropTypes.oneOfType([PropTypes.string, PropTypes.number])),
     boards: PropTypes.arrayOf(PropTypes.shape({ board_id: PropTypes.oneOfType([PropTypes.string, PropTypes.number]) })),
     color_code: PropTypes.string,
