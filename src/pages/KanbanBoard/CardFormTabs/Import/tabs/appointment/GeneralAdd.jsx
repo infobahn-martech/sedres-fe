@@ -38,6 +38,8 @@ import {
 } from "./GeneralFormFields";
 import EmailPreviewPanel from "./EmailPreviewPanel";
 import DefaultLineItemsModal from "./DefaultLineItemsModal";
+import useDependentFieldOptions from "../../../shared/hooks/useDependentFieldOptions";
+import { getDependentFieldIds, isDependentField } from "../../../shared/utils/dependentFields";
 import {
   APPOINTMENT_TYPE_OPTIONS,
   appointmentTypeShowsBargeFields,
@@ -136,6 +138,12 @@ const mapTemplateTabFields = (fields) =>
         optionsSource: field?.option_source === "master" ? "master" : "manual",
         masterModule: field?.master_key ?? "",
         refetchParam: resolveTemplateRefetchParam(field),
+        isDependent: isDependentField(field),
+        // Raw keys kept for useDependentFieldOptions / getDependentFieldIds.
+        field_id: field?.field_id,
+        option_source: field?.option_source,
+        master_key: field?.master_key,
+        depends_on_field_id: field?.depends_on_field_id,
         // e.g. "call_type" / "port" / "billing_entity" — lets the create flow find a field's value by meaning.
         bindingKeys: [field?.system_binding_key, field?.master_key, field?.field_label]
           .map(normalizeBindingKey)
@@ -714,6 +722,18 @@ function GeneralAdd({
       card?.raw?.card_sticker_id,
   });
 
+  const dependentOptions = useDependentFieldOptions(templateFields, (id) => templateFieldValues[id]);
+  const withDependentOptions = (field) => {
+    if (!field.isDependent) return field;
+    const options = dependentOptions[field.id] || [];
+    return {
+      ...field,
+      options: options.map((opt) => opt.option_label),
+      optionValues: options.map((opt) => String(opt.option_value)),
+      hasAvatars: false,
+    };
+  };
+
   const templateFieldValuesRef = useRef(templateFieldValues);
   templateFieldValuesRef.current = templateFieldValues;
   // Re-fetches first_tab with the current email / vessel / billing entity selection and binds the
@@ -789,6 +809,11 @@ function GeneralAdd({
     (field) => (nextValue) => {
       const fieldId = field.id;
       const nextValues = { ...templateFieldValuesRef.current, [fieldId]: nextValue };
+      if (String(templateFieldValuesRef.current[fieldId] ?? "") !== String(nextValue ?? "")) {
+        getDependentFieldIds(templateFields, fieldId).forEach((id) => {
+          nextValues[id] = "";
+        });
+      }
       templateFieldValuesRef.current = nextValues;
       setTemplateFieldValues(nextValues);
       setTemplateFieldErrors((prev) => {
@@ -812,7 +837,7 @@ function GeneralAdd({
       }
       refetchTemplateFirstTab(nextValues, isFileValue(nextValue) ? fieldId : null);
     },
-    [refetchTemplateFirstTab, clearTemplateRefetchTimer]
+    [templateFields, refetchTemplateFirstTab, clearTemplateRefetchTimer]
   );
 
   // Template fields submitted as-is; single checkboxes always carry an explicit "1" / "0".
@@ -2329,7 +2354,7 @@ function GeneralAdd({
                                 {group.map((field) => (
                                   <TemplateFieldPreview
                                     key={field.id}
-                                    field={field}
+                                    field={withDependentOptions(field)}
                                     value={templateFieldValues[field.id]}
                                     onChange={handleTemplateFieldChange(field)}
                                     error={templateFieldErrors[field.id]}

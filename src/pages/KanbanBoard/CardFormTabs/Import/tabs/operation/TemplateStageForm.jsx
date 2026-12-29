@@ -48,6 +48,8 @@ import {
   OperationSaveStatus,
   useAutoSave,
 } from "./components/OperationCommon";
+import useDependentFieldOptions from "../../../shared/hooks/useDependentFieldOptions";
+import { getDependentFieldIds } from "../../../shared/utils/dependentFields";
 import "./TemplateStageForm.scss";
 import { OPERATION_STAGE_IDS } from "./operationConstants";
 import { extractReportTemplateFields } from "./operationReportTemplate";
@@ -383,6 +385,10 @@ function TemplateStageForm({
     [edits, baselineValues]
   );
 
+  const dependentOptions = useDependentFieldOptions(fields, getValue);
+  const withDependentOptions = (field) =>
+    dependentOptions[field.field_id] ? { ...field, options: dependentOptions[field.field_id] } : field;
+
   const isDirty = Object.keys(edits).length > 0 || Object.keys(newFiles).length > 0;
   useEffect(() => {
     onDirtyChange?.(isDirty);
@@ -578,7 +584,9 @@ function TemplateStageForm({
         return message === null ? prev : { ...prev, message };
       });
     }
-    setEdits((prev) => ({ ...prev, [fieldId]: value }));
+    const clearedIds =
+      String(getValue(fieldId) ?? "") === String(value ?? "") ? [] : getDependentFieldIds(fields, fieldId);
+    setEdits((prev) => ({ ...prev, [fieldId]: value, ...Object.fromEntries(clearedIds.map((id) => [id, ""])) }));
     if (weatherForecastField && String(fieldId) === String(weatherForecastField.field_id)) {
       setRecheckedTimeObjectIds(new Set());
       if (isBadWeatherValue(value)) {
@@ -788,7 +796,7 @@ function TemplateStageForm({
       .map((field) => {
         const raw = getValue(field.field_id);
         if (isEmptyTemplateValue(raw)) return null;
-        const options = toOptionList(field);
+        const options = toOptionList(withDependentOptions(field));
         const values = (Array.isArray(raw) ? raw : [raw]).map((item) => {
           const match = options.find((opt) => opt.value === String(item));
           return match ? match.label : String(item);
@@ -1050,7 +1058,8 @@ function TemplateStageForm({
     );
   };
 
-  const renderInput = (field) => {
+  const renderInput = (templateField) => {
+    const field = withDependentOptions(templateField);
     const id = field.field_id;
     const type = getTemplateFieldType(field);
     const value = getValue(id);

@@ -16,6 +16,7 @@ import {
   normalizeTemplateTabs,
   sortTemplateFields,
 } from "../utils/callDetailTemplate";
+import useDependentFieldOptions from "../hooks/useDependentFieldOptions";
 
 const openFile = (url) => {
   if (!url) return;
@@ -54,10 +55,15 @@ const renderDisplayValue = (display) => {
 // with values resolved from the call detail (field value → time object → documented fallback).
 function TemplateFieldsView({ title, fields, detail }) {
   const timeObjects = useMemo(() => flattenTimeObjects(detail), [detail]);
+  const dependentOptions = useDependentFieldOptions(
+    fields,
+    (id) => fields?.find((field) => String(field?.field_id) === String(id))?.value
+  );
   const rows = useMemo(
     () =>
       sortTemplateFields(fields).map((field, index) => {
-        const display = buildTemplateFieldDisplay(field, { detail, timeObjects });
+        const options = dependentOptions[field.field_id];
+        const display = buildTemplateFieldDisplay(options ? { ...field, options } : field, { detail, timeObjects });
         return {
           key: field.field_id ?? `${field.field_key ?? "field"}-${index}`,
           label: String(field.field_label ?? field.field_key ?? "").trim() || "Untitled field",
@@ -65,7 +71,7 @@ function TemplateFieldsView({ title, fields, detail }) {
           span: display.kind === "file" || display.kind === "list",
         };
       }),
-    [fields, detail, timeObjects]
+    [fields, detail, timeObjects, dependentOptions]
   );
 
   if (!rows.length) return null;

@@ -208,7 +208,8 @@ function TemplateFieldPreview({ field, value, onChange, error = "", loading = fa
                     />
                 );
             }
-            if (isControlled && field.options?.length) {
+            // A dependent field stays a select while empty, so nothing can be typed into it.
+            if (isControlled && (field.options?.length || field.isDependent)) {
                 return (
                     <div className={fieldClassName}>
                         <label>{label}{requiredMark}</label>
