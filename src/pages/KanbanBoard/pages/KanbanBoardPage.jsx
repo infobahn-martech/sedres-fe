@@ -8,6 +8,7 @@ import useKanbanAddCardFromSidebar from "../../../shared/hooks/useKanbanAddCardF
 import { getAddModeCardFormWorkflow } from "../../../shared/helpers/kanbanSidebarWorkflow";
 import KanbanBoardContent from "../components/board/KanbanBoardContent";
 import CardForm from "../components/cards/components/shared/CardForm";
+import { CardMenuContext } from "../components/cards/components/shared/cardMenuContext";
 import StatusConfirmationModal from "../../../components/StatusConfirmationModal";
 import confirmTickIcon from "../../../assets/images/toast-success.svg";
 import SeCreationEmailModal from "../components/board/SeCreationEmailModal";
@@ -305,6 +306,21 @@ export default function KanbanBoardPage() {
   const cardsById = useMemo(
     () => Object.assign({}, ...workflows.map((wf) => wf.cards)),
     [workflows]
+  );
+
+  /* The card's three-dot menu; the static operator board has no card APIs, so no menu there. */
+  const cardMenu = useMemo(
+    () =>
+      isOperatorBoard
+        ? null
+        : {
+            boardId: selectedBoardId,
+            onChanged: () => {
+              refetchBoard({ silent: true });
+              refetchAfterRules();
+            },
+          },
+    [isOperatorBoard, selectedBoardId, refetchBoard, refetchAfterRules]
   );
 
   // Deep-link support: /kanban-board/:boardId?card=<id> (e.g. from Advanced
@@ -2862,6 +2878,7 @@ export default function KanbanBoardPage() {
   }
 
   return (
+    <CardMenuContext.Provider value={cardMenu}>
     <div
       className={
         isDarkMode ? "kanban-board-wrapper kanban-board-wrapper-dark" : "kanban-board-wrapper"
@@ -3359,5 +3376,6 @@ export default function KanbanBoardPage() {
         onTogglePin={handleTogglePin}
       />
     </div>
+    </CardMenuContext.Provider>
   );
 }

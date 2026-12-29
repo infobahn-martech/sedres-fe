@@ -10,6 +10,7 @@ import useKanbanCardViewStore from "@/store/kanbanCardViewStore";
 import "@/design/scss/pages/kanban-board/signatureCheck.scss";
 import { Tooltip } from "react-tooltip";
 import "@/design/css/components/CardItem.css";
+import CardMoreMenu from "./CardMoreMenu";
 // Company logos
 import saudimarcapLogo from "@/assets/images/saudimarcap.png";
 import saipemLogo from "@/assets/images/saipem.png";
@@ -1154,6 +1155,11 @@ function ApiKanbanCardFull({
             <span className="card-api-secondary-text">{secondary}</span>
           </p>
         ) : null}
+        {hasText(card.vesselName) ? (
+          <p className="card-api-secondary" title={card.vesselName}>
+            <span className="card-api-secondary-text">{card.vesselName}</span>
+          </p>
+        ) : null}
         <ApiCardTaskDocs card={card} />
       </div>
 
@@ -1441,18 +1447,13 @@ function CardItem({
                 ) : null}
               </div>
               {isApiCard && !isShrunk ? (
-                <div
-                  className="kanban-card-top-row-title"
-                  title={hasText(card.vesselName) ? `ID : ${card.id}  ${card.vesselName}` : `ID : ${card.id}`}
-                >
+                <div className="kanban-card-top-row-title" title={`ID : ${card.id}`}>
                   <span className="kanban-card-top-row-id">ID : {card.id}</span>
-                  {hasText(card.vesselName) ? (
-                    <span className="kanban-card-top-row-name">{card.vesselName}</span>
-                  ) : null}
                 </div>
               ) : null}
               <div className="kanban-card-top-row-right">
                 {isApiCard && !isShrunk ? <ApiCardUserAvatars card={card} /> : null}
+                {isApiCard && !isShrunk ? <CardMoreMenu card={card} /> : null}
                 {selectToggle}
               </div>
             </div>

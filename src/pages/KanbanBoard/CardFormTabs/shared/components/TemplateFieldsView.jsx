@@ -143,12 +143,13 @@ export function TemplateTabPanel({ tab, detail, editable = false, boardId, cardC
     </div>
   );
 
-  if (!sections.length) return body;
+  // The edit form is styled by the Operation wrapper, so it needs one even without a side menu.
+  if (!sections.length && !canEdit) return body;
 
   return (
     <div className="operation-wrapper" style={{ "--card-color": "#00368c" }}>
       <div className="operation-content-container">
-        <OperationTabs activeTab={active.id} onTabChange={setPickedId} tabs={sections} />
+        {sections.length > 0 && <OperationTabs activeTab={active.id} onTabChange={setPickedId} tabs={sections} />}
         <div className="operation-right">{body}</div>
       </div>
     </div>
