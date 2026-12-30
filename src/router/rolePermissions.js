@@ -71,6 +71,7 @@ export const routePermissions = {
   "/hospital-services": [ROLES.PORT_OPERATOR, ROLES.CEO],
   "/chandling-vehicles": [ROLES.PORT_OPERATOR, ROLES.CEO],
   "/chandling-drivers": [ROLES.PORT_OPERATOR, ROLES.CEO],
+  "/chandling-history": [ROLES.PORT_OPERATOR, ROLES.CEO],
   "/third-party-service": [ROLES.PORT_OPERATOR, ROLES.CEO],
   "/third-party-vendor": [ROLES.PORT_OPERATOR, ROLES.CEO],
   "/crew-template": [ROLES.PORT_OPERATOR, ROLES.CEO],

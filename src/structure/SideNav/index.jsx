@@ -543,6 +543,7 @@ function SideNav({ isMobileMenuOpen, onCloseMobileMenu, activePortal = null }) {
       subMenus: [
         { menu: 'Chandling Drivers', to: '/chandling-drivers', hasPermission: true },
         { menu: 'Chandling Vehicles', to: '/chandling-vehicles', hasPermission: true },
+        { menu: 'Chandling History', to: '/chandling-history', hasPermission: true },
       ],
     },
     {
