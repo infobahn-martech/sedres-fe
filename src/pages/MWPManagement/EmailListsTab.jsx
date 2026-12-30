@@ -47,7 +47,7 @@ function EmailListsTab() {
   ];
 
   return (
-    <>
+    <div className="mwp-list mwp-emails">
       <div className="container-fluid">
         <CommonHeader
           tableTitle="MWP Email Lists"
@@ -75,7 +75,7 @@ function EmailListsTab() {
           onSuccess={getEntityEmailList}
         />
       )}
-    </>
+    </div>
   );
 }
 

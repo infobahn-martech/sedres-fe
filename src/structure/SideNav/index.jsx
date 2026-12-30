@@ -413,7 +413,7 @@ function SideNav({ isMobileMenuOpen, onCloseMobileMenu, activePortal = null }) {
         { menu: 'Customer Tariff', to: '/customer-pricing', hasPermission: true },
         // { menu: 'Customer Pricing Infobhan', to: '/customer-pricing-infobhan', hasPermission: true },
         { menu: 'Crew Management', to: '/crew-management', hasPermission: true },
-        { menu: 'MWP History', to: "/mwp-history", hasPermission: true },
+        // { menu: 'MWP History', to: "/mwp-history", hasPermission: true },
         // { menu: 'Job Status', to: '/job-status', hasPermission: true },
       ],
       icon: entityIcon,
@@ -421,9 +421,17 @@ function SideNav({ isMobileMenuOpen, onCloseMobileMenu, activePortal = null }) {
     {
       menu: 'MWP Management',
       isDefaultMenu: true,
-      to: ROUTE_PATHS.MWP_MANAGEMENT,
       icon: checklistIcon,
       hasPermission: true,
+      isOpen: false,
+      subMenus: [
+        { menu: 'Vessels', to: `${ROUTE_PATHS.MWP_MANAGEMENT}?tab=vessels`, isDefaultTab: true, hasPermission: true },
+        { menu: 'Notifications', to: `${ROUTE_PATHS.MWP_MANAGEMENT}?tab=notifications`, hasPermission: true },
+        { menu: 'Calendar', to: `${ROUTE_PATHS.MWP_MANAGEMENT}?tab=calendar`, hasPermission: true },
+        { menu: 'Reminder Settings', to: `${ROUTE_PATHS.MWP_MANAGEMENT}?tab=settings`, hasPermission: true },
+        { menu: 'Email Templates', to: `${ROUTE_PATHS.MWP_MANAGEMENT}?tab=templates`, hasPermission: true },
+        { menu: 'Email Lists', to: `${ROUTE_PATHS.MWP_MANAGEMENT}?tab=emails`, hasPermission: true },
+      ],
     },
     {
       menu: 'Vessel Management',
@@ -658,7 +666,7 @@ function SideNav({ isMobileMenuOpen, onCloseMobileMenu, activePortal = null }) {
         prev.map((e) => ({
           ...e,
           // Only open the menu whose submenu matches the current route, close all others
-          isOpen: e?.subMenus && e.subMenus.some((eS) => eS?.to === pathname) ? true : false,
+          isOpen: e?.subMenus && e.subMenus.some((eS) => eS?.to?.split('?')[0] === pathname) ? true : false,
         }))
       );
     else {

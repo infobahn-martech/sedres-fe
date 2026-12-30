@@ -61,7 +61,7 @@ function TemplatesTab() {
   ];
 
   return (
-    <>
+    <div className="mwp-list mwp-templates">
       <div className="container-fluid">
         <CommonHeader
           tableTitle="Email Templates"
@@ -112,7 +112,7 @@ function TemplatesTab() {
           deleteText={`Delete the template "${selectedTemplate?.name}"?`}
         />
       )}
-    </>
+    </div>
   );
 }
 

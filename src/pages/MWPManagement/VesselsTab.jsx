@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { FiFileText } from 'react-icons/fi';
 import CommonHeader from '../../components/CommonHeader';
 import CustomTable from '../../components/customTable';
 import useMwpReminderReducer from '../../store/MwpReminderReducer';
@@ -23,11 +24,15 @@ function VesselsTab() {
   const statuses = responses.options?.data?.statuses;
 
   const columns = [
-    column('Vessel', 'vessel_name'),
-    column('IMO', 'imo_number'),
-    column('Billing Entity', 'billing_entity'),
-    column('Port', 'port'),
-    column('MWP No.', 'mwp_number'),
+    column('Vessel', 'vessel_name', (row) => (
+      <div className="mwp-vessel">
+        <span className="mwp-vessel__name">{row.vessel_name}</span>
+        {row.imo_number && <span className="mwp-vessel__imo">IMO {row.imo_number}</span>}
+      </div>
+    )),
+    column('Billing Entity', 'billing_entity', (row) => row.billing_entity || '-'),
+    column('Port', 'port', (row) => row.port || '-'),
+    column('MWP No.', 'mwp_number', (row) => row.mwp_number || '-'),
     column('Issued', 'issued_date', (row) => formatDate(row.issued_date)),
     column('Expiry', 'expiry_date', (row) => formatDate(row.expiry_date)),
     column('Status', 'status', (row) => (
@@ -38,8 +43,8 @@ function VesselsTab() {
     ),
     column('Document', 'mwp_document_url', (row) =>
       row.mwp_document_url ? (
-        <a href={row.mwp_document_url} target="_blank" rel="noopener noreferrer">
-          View
+        <a className="mwp-doc" href={row.mwp_document_url} target="_blank" rel="noopener noreferrer">
+          <FiFileText aria-hidden="true" /> View
         </a>
       ) : (
         '-'
@@ -48,7 +53,7 @@ function VesselsTab() {
   ];
 
   return (
-    <>
+    <div className="mwp-list">
       <div className="container-fluid">
         <CommonHeader
           tableTitle="Vessel MWP"
@@ -60,7 +65,7 @@ function VesselsTab() {
             <button
               key={key}
               type="button"
-              className={`btn ${params.status === key ? 'btn-primary' : 'btn-outline'}`}
+              className={`mwp-chip mwp-chip--${key || 'all'} ${params.status === key ? 'active' : ''}`}
               aria-pressed={params.status === key}
               onClick={() => setParams((p) => ({ ...p, status: key, page: 1 }))}
             >
@@ -80,7 +85,7 @@ function VesselsTab() {
         onPageChange={(page) => setParams((p) => ({ ...p, page }))}
         setLimit={(limit) => setParams((p) => ({ ...p, limit, page: 1 }))}
       />
-    </>
+    </div>
   );
 }
 

@@ -3,7 +3,15 @@ import PropTypes from 'prop-types';
 import { ArrowDownIcon } from '../icons';
 
 const DefaultMenu = ({ menu, subMenus, to, icon, isOpen, toggleCollapse, onSubmenuClick }) => {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
+  // Sub menus that differ only by ?tab= need the query compared too.
+  const isSubMenuActive = (to, isDefaultTab) => {
+    const [path, query] = (to ?? '').split('?');
+    if (path !== pathname) return false;
+    if (!query) return true;
+    const tab = new URLSearchParams(search).get('tab');
+    return tab ? tab === new URLSearchParams(query).get('tab') : Boolean(isDefaultTab);
+  };
   return !subMenus ? (
     <li className="menu-link">
       <Link to={to ?? '# '} className={`link ${pathname === to && 'active'}`}>
@@ -37,7 +45,7 @@ const DefaultMenu = ({ menu, subMenus, to, icon, isOpen, toggleCollapse, onSubme
 
       {subMenus
         ?.filter((e) => e.hasPermission === true)
-        ?.map(({ menu: subMenu, to }) => {
+        ?.map(({ menu: subMenu, to, isDefaultTab }) => {
           const handleClick = (e) => {
             if (onSubmenuClick) {
               const handled = onSubmenuClick(subMenu, to, e);
@@ -55,7 +63,7 @@ const DefaultMenu = ({ menu, subMenus, to, icon, isOpen, toggleCollapse, onSubme
             >
               <Link
                 to={to}
-                className={`link ${pathname === to && 'submenu_active'}`}
+                className={`link ${isSubMenuActive(to, isDefaultTab) && 'submenu_active'}`}
                 onClick={handleClick}
               >
                 <ul>

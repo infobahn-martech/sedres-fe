@@ -49,7 +49,7 @@ function NotificationsTab() {
   ];
 
   return (
-    <>
+    <div className="mwp-list mwp-notifications">
       <div className="container-fluid">
         <CommonHeader
           tableTitle="Notifications"
@@ -86,7 +86,7 @@ function NotificationsTab() {
         pagination={{ currentPage: page, limit: PAGE_SIZE }}
         onPageChange={setPage}
       />
-    </>
+    </div>
   );
 }
 
