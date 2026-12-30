@@ -4603,6 +4603,7 @@ const SalesOrderList = ({
                   <label className="so-header-label">DA Supervisors</label>
                   <PremiumSelect
                     isMulti
+                    menuClassName="da-team-select-menu"
                     value={selectedDaSupervisorIds}
                     options={daSupervisorOptions}
                     placeholder={daSupervisorsLoading ? "Loading users..." : "Select DA supervisors"}
@@ -4615,6 +4616,7 @@ const SalesOrderList = ({
                   <label className="so-header-label">DA Coordinators</label>
                   <PremiumSelect
                     isMulti
+                    menuClassName="da-team-select-menu"
                     value={selectedDaCoordinatorIds}
                     options={daCoordinatorOptions}
                     placeholder={daCoordinatorsLoading ? "Loading users..." : "Select DA coordinators"}
