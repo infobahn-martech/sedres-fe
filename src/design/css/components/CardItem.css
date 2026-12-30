@@ -2112,6 +2112,11 @@
   cursor: pointer;
 }
 
+/* common.scss sets cursor on every element (*), so the button's pointer is not inherited. */
+.card-api-child-link * {
+  cursor: pointer;
+}
+
 .card-api-child-link svg {
   flex-shrink: 0;
 }
