@@ -32,6 +32,7 @@ import {
   FiAlertTriangle,
   FiRefreshCw,
   FiArrowRight,
+  FiTag,
 } from "react-icons/fi";
 import { TbArrowsLeftRight } from "react-icons/tb";
 import { resolveIconComponentStrict } from "@/structure/SideNav/components/DynamicIcon";
@@ -150,6 +151,29 @@ ApiCardStickerBadge.propTypes = {
     stickerIcon: PropTypes.string,
     stickerColor: PropTypes.string,
     stickerName: PropTypes.string,
+  }).isRequired,
+};
+
+/** API `tag_name` with a price-tag icon in `tag_color`; near-white colours keep the text colour so the icon stays visible. */
+function ApiCardTag({ card }) {
+  if (!hasText(card.tag_name)) return null;
+
+  const color = card.tag_color_code;
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(String(color).slice(i, i + 2), 16));
+  const isUsable = /^#[0-9a-f]{6}$/i.test(color) && r * 299 + g * 587 + b * 114 < 230000;
+
+  return (
+    <span className="card-api-tag" title={card.tag_name}>
+      <FiTag size={12} color={isUsable ? color : "currentColor"} aria-hidden />
+      <span className="card-api-tag-text">{card.tag_name}</span>
+    </span>
+  );
+}
+
+ApiCardTag.propTypes = {
+  card: PropTypes.shape({
+    tag_name: PropTypes.string,
+    tag_color_code: PropTypes.string,
   }).isRequired,
 };
 
@@ -1188,6 +1212,8 @@ function ApiKanbanCardFull({
 
 
       <ApiCardTaskFlow card={card} cardsById={cardsById} setSelectedCard={setSelectedCard} />
+
+      <ApiCardTag card={card} />
 
       <ApiCardSalesOrderRow card={card} showInvoiceDownload={showInvoiceDownload} />
 

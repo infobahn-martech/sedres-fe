@@ -777,7 +777,17 @@ function GeneralAdd({
           if (requestId !== templateRefetchRequestIdRef.current) return;
           const tab = isChandling ? data?.tab : { ...data?.tab, subtabs: [] };
           const fields = getTemplateTabRawFields(tab);
-          if (fields.length) setTemplateFields(mapTemplateTab(tab));
+          if (fields.length) {
+            // first_tab can lock a billing entity once it is sent; users must still be able to change it,
+            // so these fields keep the lock state the template first loaded with.
+            setTemplateFields((prev) =>
+              mapTemplateTab(tab).map((field) =>
+                field.refetchParam.endsWith("billing_entity_id")
+                  ? { ...field, disabled: prev?.find((item) => item.id === field.id)?.disabled ?? field.disabled }
+                  : field
+              )
+            );
+          }
           const boundValues = extractTemplateFieldValues(fields, data);
           // Trigger fields the user has filled keep their latest value (they may have kept typing during
           // the request). Empty trigger fields accept the backend value, e.g. Service Requestor Email
