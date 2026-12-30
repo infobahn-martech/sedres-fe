@@ -97,6 +97,7 @@ import ThirdPartyVendor from "../pages/ThirdPartyVendor";
 import HospitalServices from "../pages/HospitalServices";
 import ChandlingVehicles from "../pages/ChandlingVehicles";
 import ChandlingDrivers from "../pages/ChandlingDrivers";
+import DeliveryManagement from "../pages/ChandlingDriverPortal/DeliveryManagement";
 import MWPHistory from "../pages/MWPHistory";
 import KPITasks from "../pages/KPITasks";
 import KPIUsers from "../pages/KPIUsers";
@@ -435,6 +436,7 @@ const router = createBrowserRouter(
                 // Inhouse Driver Portal
                 { path: "/inhouse-driver/dashboard", element: <RouteGuard><InhouseDriverDashboard /></RouteGuard> },
                 { path: "/inhouse-driver/invoices", element: <RouteGuard><InhouseDriverPortalInvoices /></RouteGuard> },
+                { path: "/delivery-management", element: <RouteGuard><DeliveryManagement /></RouteGuard> },
                 { path: "/trip-management", element: <RouteGuard><TripManagement /></RouteGuard> },
                 { path: "/order-management", element: <RouteGuard><OrderManagement /></RouteGuard> },
                 // Same page as /transport-portal/invoices, mounted outside that prefix so the Master sidebar stays.

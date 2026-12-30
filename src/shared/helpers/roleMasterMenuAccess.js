@@ -13,6 +13,7 @@ import { ROUTE_PATHS } from '../../router/paths';
  *   Super Admin 7, CEO 23                  |
  *   Transport Coordinator 19               | Dashboard; Transport Management (all submenus);
  *                                          | Invoice Management; Settings > My Accounts, Logout
+ *   Chandling Driver 40                    | Dashboard, Delivery Management, Settings
  *   Inhouse Driver 15                      | Dashboard, Trip Management, Settings
  *   Transport Company 16                   | Dashboard, Order/Invoice Management, Settings
  *   MWP Supervisor 8                       | Dashboard, MWP Management, Settings
@@ -50,6 +51,7 @@ export const ROLE_MASTER_MENUS = {
   },
   [ROLES.CHANDLING_DRIVER]: {
     Dashboard: true,
+    'Delivery Management': true,
     Settings: ['My Accounts', 'Logout'],
   },
   [ROLES.TRANSPORT_COMPANY]: {
@@ -61,7 +63,7 @@ export const ROLE_MASTER_MENUS = {
 };
 
 /** Menus that exist only for roles that list them above — hidden from full-access roles too. */
-const ROLE_ONLY_MASTER_MENUS = new Set(['Trip Management', 'Order Management', 'Invoice Management']);
+const ROLE_ONLY_MASTER_MENUS = new Set(['Delivery Management', 'Trip Management', 'Order Management', 'Invoice Management']);
 
 /**
  * Routes behind each master menu that limited roles may open — keep in sync with SideNav.
@@ -77,6 +79,7 @@ const MASTER_MENU_PATHS = {
     'Rules & audit': '/rules-audit',
   },
   'MWP Management': [ROUTE_PATHS.MWP_MANAGEMENT],
+  'Delivery Management': ['/delivery-management'],
   'Trip Management': ['/trip-management'],
   'Order Management': ['/order-management'],
   'Invoice Management': ['/invoice-management'],

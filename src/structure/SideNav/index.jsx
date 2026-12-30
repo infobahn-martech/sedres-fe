@@ -381,6 +381,13 @@ function SideNav({ isMobileMenuOpen, onCloseMobileMenu, activePortal = null }) {
       icon: dashboardIcon,
       hasPermission: true,
     },
+    {
+      menu: 'Delivery Management',
+      isDefaultMenu: true,
+      to: '/delivery-management',
+      icon: orderIcon,
+      hasPermission: true,
+    },
     // ✅ Admin + Configuration
     {
       menu: 'User Management',
