@@ -1,31 +1,17 @@
-// Mock implementation of GET /api/dashboard/get_overview.
+// summary, revenue_by_branch and vessels_by_port are live. The rest is a mock of GET /api/dashboard/get_overview.
 // Swap the body of getDashboardOverview for:
 //   Gateway.get('dashboard/get_overview', { params })
 // once BE ships the endpoint — response shape below matches the agreed contract.
 
+import Gateway from '../gateway/gateway';
+
+const getSummary = (year) => Gateway.get('/dashboard/summary', { params: { year } });
+
+const getRevenueByBranch = (year) => Gateway.get('/dashboard/revenue_by_branch', { params: { year } });
+
+const getVesselsByPort = (params) => Gateway.get('/dashboard/vessels_by_port', { params });
+
 const MOCK_OVERVIEW = {
-  summary: {
-    total_vessels_imported: 142,
-    total_vessels_exported: 128,
-    total_crew_change_ytd: 1234,
-    vessels_in_agency: 37,
-  },
-
-  // Port-wise vessel lists. `direction`: import | export | domestic.
-  vessels: [
-    { id: 1, name: "MV Gulf Pioneer", port: "jubail", direction: "import", client: "Saipem", eta: "2026-09-28", status: "berthed" },
-    { id: 2, name: "MV Arabian Star", port: "rt", direction: "import", client: "Aramco", eta: "2026-09-30", status: "arrived" },
-    { id: 3, name: "MT Red Sea Spirit", port: "dammam", direction: "import", client: "McDermott", eta: "2026-10-02", status: "expected" },
-    { id: 4, name: "MV Ocean Grace", port: "jubail", direction: "import", client: "NMDC", eta: "2026-09-25", status: "customs_clearance" },
-    { id: 5, name: "MV Khaleej Trader", port: "rt", direction: "export", client: "Aramco", eta: "2026-09-29", status: "loading" },
-    { id: 6, name: "MV Desert Falcon", port: "jubail", direction: "export", client: "Saipem", eta: "2026-10-01", status: "expected" },
-    { id: 7, name: "MT Coral Wave", port: "dammam", direction: "export", client: "L&T", eta: "2026-09-27", status: "sailed" },
-    { id: 8, name: "Tug Al Jubail 3", port: "jubail", direction: "domestic", client: "Saipem", eta: "2026-09-29", status: "berthed" },
-    { id: 9, name: "AHTS Najm", port: "jubail", direction: "domestic", client: "NMDC", eta: "2026-09-30", status: "expected" },
-    { id: 10, name: "Barge RT-12", port: "rt", direction: "domestic", client: "Aramco", eta: "2026-09-28", status: "arrived" },
-    { id: 11, name: "Crew Boat Sadaf", port: "rt", direction: "domestic", client: "McDermott", eta: "2026-10-03", status: "expected" },
-  ],
-
   crew_changes: [
     { id: 1, vessel: "MV Gulf Pioneer", port: "jubail", date: "2026-09-29", on_signers: 6, off_signers: 5, status: "in_progress" },
     { id: 2, vessel: "MV Arabian Star", port: "rt", date: "2026-10-01", on_signers: 4, off_signers: 4, status: "scheduled" },
@@ -75,15 +61,6 @@ const MOCK_OVERVIEW = {
     { month: "Sep", period: "2026-09", revenue: 402000 },
   ],
 
-  // Yearly revenue totals per branch + offshore marine (current year is year to date).
-  revenue_by_year: [
-    { year: "2026", jubail: 1966000, dammam: 1289000, rt: 1055000, offshore: 3184000 },
-    { year: "2025", jubail: 2484000, dammam: 1612000, rt: 1298000, offshore: 3905000 },
-    { year: "2024", jubail: 2215000, dammam: 1487000, rt: 1176000, offshore: 3542000 },
-    { year: "2023", jubail: 1938000, dammam: 1321000, rt: 1043000, offshore: 3187000 },
-    { year: "2022", jubail: 1702000, dammam: 1165000, rt: 912000, offshore: 2864000 },
-  ],
-
   open_sales_orders: [
     { id: 1, so_number: "SO-24081", client: "Saipem", created_on: "2026-07-14", amount: 48500 },
     { id: 2, so_number: "SO-24102", client: "Aramco", created_on: "2026-08-02", amount: 126000 },
@@ -102,4 +79,7 @@ const getDashboardOverview = () =>
 
 export default {
   getDashboardOverview,
+  getSummary,
+  getRevenueByBranch,
+  getVesselsByPort,
 };

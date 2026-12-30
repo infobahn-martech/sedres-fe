@@ -28,6 +28,8 @@ import {
   Building2,
 } from "lucide-react";
 import dashboardService from "../../services/dashboardService";
+import useDashboardReducer from "../../store/DashboardReducer";
+import usePortReducer from "../../store/PortReducer";
 import {
   PORT_LABELS,
   PORT_OPTIONS,
@@ -50,14 +52,7 @@ import {
 } from "./dashboardWidgets";
 import "../../design/scss/dashboard.scss";
 import "../../design/scss/pages/dashboard/dashboard-content.scss";
-
-// Tabs of the port-wise vessel list. Domestic tabs are pinned to a port.
-const VESSEL_TABS = [
-  { key: "import", label: "Import", direction: "import" },
-  { key: "export", label: "Export", direction: "export" },
-  { key: "domestic_jubail", label: "Domestic · Jubail", direction: "domestic", port: "jubail" },
-  { key: "domestic_rt", label: "Domestic · RT", direction: "domestic", port: "rt" },
-];
+import "./Dashboard.scss";
 
 // Status → label + badge tone. Tone is always paired with the text label, never color alone.
 const STATUS_META = {
@@ -76,13 +71,17 @@ const OVERDUE_DAYS = 30;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 const CURRENCY = "SAR";
+const VESSEL_PAGE_SIZE = 10;
 
-const formatCurrency = (value) => `${CURRENCY} ${value.toLocaleString()}`;
+// API status text ("Customs Clearance") to its STATUS_META key.
+const toStatusKey = (status) => status?.toLowerCase().replace(/ /g, "_");
 
-const formatCompactCurrency = (value) => {
-  if (value >= 1_000_000) return `${CURRENCY} ${(value / 1_000_000).toFixed(1)}M`;
-  if (value >= 1_000) return `${CURRENCY} ${Math.round(value / 1_000)}K`;
-  return `${CURRENCY} ${value}`;
+const formatCurrency = (value, currency = CURRENCY) => `${currency} ${value.toLocaleString()}`;
+
+const formatCompactCurrency = (value, currency = CURRENCY) => {
+  if (value >= 1_000_000) return `${currency} ${(value / 1_000_000).toFixed(1)}M`;
+  if (value >= 1_000) return `${currency} ${Math.round(value / 1_000)}K`;
+  return `${currency} ${value}`;
 };
 
 // Axis ticks drop the currency (the chart subtitle carries it) so labels stay on one line.
@@ -94,17 +93,18 @@ const formatAxisValue = (value) => {
 
 const Dashboard = () => {
   const [overview, setOverview] = useState(null);
-  const [vesselTab, setVesselTab] = useState(VESSEL_TABS[0].key);
-  const [vesselPort, setVesselPort] = useState("all");
-  const [vesselClient, setVesselClient] = useState("all");
-  const [vesselStatus, setVesselStatus] = useState("all");
+  // Tab and filters live together so any change restarts at page 1.
+  const [vesselQuery, setVesselQuery] = useState({ tab: "import", port: "all", client: "all", status: "all", page: 1 });
   const [crewPort, setCrewPort] = useState("all");
   const [crewStatus, setCrewStatus] = useState("all");
   const [crewPeriod, setCrewPeriod] = useState(DEFAULT_PERIOD);
   const [revenueBranch, setRevenueBranch] = useState("all");
   const [revenuePeriod, setRevenuePeriod] = useState(DEFAULT_PERIOD);
   const [offshorePeriod, setOffshorePeriod] = useState(DEFAULT_PERIOD);
-  const [revenueYear, setRevenueYear] = useState(null);
+  const [year, setYear] = useState(() => new Date().getFullYear());
+  const { summary, revenue, getYearData, vesselData, isVesselsLoading, getVessels, clients, getClients } =
+    useDashboardReducer();
+  const { ports, getPorts } = usePortReducer();
   const [soClient, setSoClient] = useState("all");
   const [soOverdueOnly, setSoOverdueOnly] = useState(false);
 
@@ -127,37 +127,31 @@ const Dashboard = () => {
     };
   }, []);
 
-  const activeTab = VESSEL_TABS.find((tab) => tab.key === vesselTab);
+  useEffect(() => {
+    getYearData(year);
+  }, [year, getYearData]);
 
-  // Vessels in the active tab, before the card's port/client/status filters.
-  const tabVessels = useMemo(
-    () =>
-      (overview?.vessels ?? []).filter(
-        (v) => v.direction === activeTab.direction && (!activeTab.port || v.port === activeTab.port)
-      ),
-    [overview, activeTab]
-  );
+  useEffect(() => {
+    getClients();
+    getPorts({ params: { limit: 1000 } });
+  }, [getClients, getPorts]);
 
-  const vesselRows = useMemo(
-    () =>
-      tabVessels.filter(
-        (v) =>
-          (activeTab.port || matches(vesselPort, v.port)) &&
-          matches(vesselClient, v.client) &&
-          matches(vesselStatus, v.status)
-      ),
-    [tabVessels, activeTab, vesselPort, vesselClient, vesselStatus]
-  );
+  // Domestic tabs are already pinned to a port.
+  const isDomesticTab = vesselQuery.tab.startsWith("domestic");
 
-  const vesselClientOptions = useMemo(
-    () => uniqueOptions((overview?.vessels ?? []).map((v) => v.client)),
-    [overview]
-  );
+  useEffect(() => {
+    const { tab, port, client, status, page } = vesselQuery;
+    getVessels({
+      tab,
+      port_id: isDomesticTab || port === "all" ? undefined : port,
+      client_id: client === "all" ? undefined : client,
+      status: status === "all" ? undefined : status,
+      page,
+      limit: VESSEL_PAGE_SIZE,
+    });
+  }, [vesselQuery, isDomesticTab, getVessels]);
 
-  const vesselStatusOptions = useMemo(
-    () => uniqueOptions(tabVessels.map((v) => v.status), (s) => STATUS_META[s]?.label ?? s),
-    [tabVessels]
-  );
+  const updateVesselQuery = (changes) => setVesselQuery((query) => ({ ...query, page: 1, ...changes }));
 
   const crewRows = useMemo(
     () =>
@@ -173,22 +167,6 @@ const Dashboard = () => {
         (overview?.crew_changes ?? []).map((cc) => cc.status),
         (s) => STATUS_META[s]?.label ?? s
       ),
-    [overview]
-  );
-
-  const handleVesselTabChange = (key) => {
-    setVesselTab(key);
-    setVesselStatus("all");
-  };
-
-  const vesselTabCounts = useMemo(
-    () =>
-      VESSEL_TABS.reduce((acc, tab) => {
-        acc[tab.key] = (overview?.vessels ?? []).filter(
-          (v) => v.direction === tab.direction && (!tab.port || v.port === tab.port)
-        ).length;
-        return acc;
-      }, {}),
     [overview]
   );
 
@@ -228,26 +206,29 @@ const Dashboard = () => {
     return <div className="dashboard-container">Loading dashboard...</div>;
   }
 
-  const { summary } = overview;
-  const allOverdueCount = salesOrders.filter((so) => so.isOverdue).length;
   const crewTrend = filterByPeriod(overview.crew_change_trend, crewPeriod);
   const branchOptions = overview.branches.map((b) => ({ value: b.key, label: b.name }));
 
-  // Year options newest first; defaults to the latest year.
-  const revenueYearOptions = uniqueOptions(overview.revenue_by_year.map((row) => row.year)).reverse();
-  const selectedRevenueYear = revenueYear ?? revenueYearOptions[0]?.value ?? "";
-  const yearRevenue = overview.revenue_by_year.find((row) => row.year === selectedRevenueYear) ?? {};
-  const branchTotals = overview.branches.map((branch) => yearRevenue[branch.key] ?? 0);
-  const totalRevenue = branchTotals.reduce((sum, total) => sum + total, 0);
+  const vesselRows = vesselData?.vessels ?? [];
+  const pagination = vesselData?.pagination;
+  const portOptions = (ports ?? []).map((p) => ({ value: p.port_id ?? p.id, label: p.port ?? p.name ?? p.port_name }));
+  const clientOptions = clients
+    .filter((entity) => entity?.entity_id != null)
+    .map((entity) => ({ value: entity.entity_id, label: entity.billing_entity ?? entity.entity_id }));
+  const vesselStatusOptions = (vesselData?.statuses ?? []).map((value) => ({ value, label: value }));
+
+  const currency = revenue?.currency ?? CURRENCY;
+  const yearOptions = (revenue?.available_years ?? [year]).map((value) => ({ value, label: value }));
+  const totalRevenue = revenue?.total_revenue ?? 0;
+  const leadingBranch = revenue?.leading_branch;
   // Colors follow the same branch order as the monthly charts.
-  const revenueSegments = overview.branches.map((branch, index) => ({
-    key: branch.key,
-    name: branch.name,
-    total: branchTotals[index],
+  const revenueSegments = (revenue?.branches ?? []).map((branch, index) => ({
+    key: branch.port_id,
+    name: branch.branch,
+    total: branch.revenue,
     color: seriesColors[index % seriesColors.length],
-    share: totalRevenue ? (branchTotals[index] / totalRevenue) * 100 : 0,
+    share: branch.percentage,
   }));
-  const topSegment = revenueSegments.reduce((top, segment) => (segment.total > top.total ? segment : top), revenueSegments[0]);
 
   const branchRevenueData = filterByPeriod(overview.revenue_by_branch, revenuePeriod);
   // Color stays tied to the branch's position in the full list, so filtering never repaints a series.
@@ -256,23 +237,13 @@ const Dashboard = () => {
     .filter((branch) => matches(revenueBranch, branch.key));
   const offshoreData = filterByPeriod(overview.revenue_offshore_marine, offshorePeriod);
 
-  const latestCrewMonth = overview.crew_change_trend.at(-1);
-  const openOrdersValue = salesOrders.reduce((sum, so) => sum + so.amount, 0);
-  const overdueShare = salesOrders.length ? Math.round((allOverdueCount / salesOrders.length) * 100) : 0;
-
   const stats = [
-    { title: "Vessels Imported", value: summary.total_vessels_imported, hint: "Year to date", icon: <PackageOpen />, tone: "blue" },
-    { title: "Vessels Exported", value: summary.total_vessels_exported, hint: "Year to date", icon: <Container />, tone: "green" },
-    {
-      title: "Crew Changes YTD",
-      value: summary.total_crew_change_ytd,
-      hint: latestCrewMonth ? `${latestCrewMonth.count} in ${latestCrewMonth.month}` : "Year to date",
-      icon: <UsersRound />,
-      tone: "violet",
-    },
-    { title: "Vessels in Agency", value: summary.vessels_in_agency, hint: `Across ${PORT_OPTIONS.length} ports`, icon: <ShipWheel />, tone: "blue" },
-    { title: "Open Sales Orders", value: salesOrders.length, hint: `${formatCompactCurrency(openOrdersValue)} open value`, icon: <ReceiptText />, tone: "amber" },
-    { title: `Orders > ${OVERDUE_DAYS} Days`, value: allOverdueCount, hint: `${overdueShare}% of open orders`, icon: <ClockAlert />, tone: "red" },
+    { title: "Vessels Imported", value: summary?.vessels_imported, icon: <PackageOpen />, tone: "blue" },
+    { title: "Vessels Exported", value: summary?.vessels_exported, icon: <Container />, tone: "green" },
+    { title: "Crew Changes YTD", value: summary?.crew_changes, icon: <UsersRound />, tone: "violet" },
+    { title: "Vessels in Agency", value: summary?.vessels_in_agency, icon: <ShipWheel />, tone: "blue" },
+    { title: "Open Sales Orders", value: summary?.open_sales_orders, icon: <ReceiptText />, tone: "amber" },
+    { title: `Orders > ${OVERDUE_DAYS} Days`, value: summary?.orders_beyond_30_days, icon: <ClockAlert />, tone: "red" },
   ];
 
   return (
@@ -298,24 +269,24 @@ const Dashboard = () => {
             </div>
             <div className="dash-filters">
               <FilterSelect
-                value={selectedRevenueYear}
-                onChange={setRevenueYear}
+                value={year}
+                onChange={(value) => setYear(Number(value))}
                 label="Filter by year"
-                options={revenueYearOptions}
+                options={yearOptions}
               />
             </div>
           </div>
           <div className="revenue-overview">
             <div className="revenue-hero">
-              <span className="revenue-hero-label">Total Revenue · {selectedRevenueYear}</span>
-              <span className="revenue-hero-value">{formatCurrency(totalRevenue)}</span>
+              <span className="revenue-hero-label">Total Revenue · {year}</span>
+              <span className="revenue-hero-value">{formatCurrency(totalRevenue, currency)}</span>
               <div className="revenue-hero-meta">
                 <span>
-                  <Building2 /> {revenueSegments.length} branches
+                  <Building2 /> {revenue?.branch_count ?? 0} {revenue?.branch_count === 1 ? "branch" : "branches"}
                 </span>
-                {topSegment?.total > 0 && (
+                {leadingBranch?.revenue > 0 && (
                   <span>
-                    <Trophy /> {topSegment.name} leads · {Math.round(topSegment.share)}%
+                    <Trophy /> {leadingBranch.branch} leads · {Math.round(leadingBranch.percentage)}%
                   </span>
                 )}
               </div>
@@ -340,12 +311,12 @@ const Dashboard = () => {
                       <Cell key={segment.key} fill={segment.color} />
                     ))}
                   </Pie>
-                  <Tooltip content={<ChartTooltip formatter={formatCurrency} />} />
+                  <Tooltip content={<ChartTooltip formatter={(value) => formatCurrency(value, currency)} />} />
                 </PieChart>
               </ResponsiveContainer>
               <div className="revenue-donut-center">
-                <span className="revenue-donut-value">{formatCompactCurrency(totalRevenue)}</span>
-                <span className="revenue-donut-label">{selectedRevenueYear}</span>
+                <span className="revenue-donut-value">{formatCompactCurrency(totalRevenue, currency)}</span>
+                <span className="revenue-donut-label">{year}</span>
               </div>
             </div>
 
@@ -357,7 +328,7 @@ const Dashboard = () => {
                     <span className="revenue-segment-name">{segment.name}</span>
                     <span className="revenue-segment-share">{Math.round(segment.share)}%</span>
                   </div>
-                  <span className="revenue-segment-value">{formatCurrency(segment.total)}</span>
+                  <span className="revenue-segment-value">{formatCurrency(segment.total, currency)}</span>
                   <div className="revenue-segment-track">
                     <span style={{ width: `${segment.share}%`, background: segment.color }} />
                   </div>
@@ -369,15 +340,14 @@ const Dashboard = () => {
       </div>
 
       {/* Summary tiles */}
-      <div className="stats-grid">
+      <div className="stats-grid stats-grid--summary">
         {stats.map((stat) => (
           <div key={stat.title} className={`stat-card stat-card--${stat.tone}`}>
             <div className="stat-card-content">
               <div className={`stat-icon stat-icon--${stat.tone}`}>{stat.icon}</div>
               <p className="stat-title">{stat.title}</p>
             </div>
-            <h3 className="stat-value">{stat.value.toLocaleString()}</h3>
-            {/* <span className="stat-hint">{stat.hint}</span> */}
+            <h3 className="stat-value">{stat.value?.toLocaleString() ?? "—"}</h3>
           </div>
         ))}
       </div>
@@ -391,25 +361,25 @@ const Dashboard = () => {
               <p className="chart-subtitle">Import, export and domestic vessels with current status</p>
             </div>
             <div className="dash-filters">
-              {!activeTab.port && (
+              {!isDomesticTab && (
                 <FilterSelect
-                  value={vesselPort}
-                  onChange={setVesselPort}
+                  value={vesselQuery.port}
+                  onChange={(port) => updateVesselQuery({ port })}
                   label="Filter by port"
                   allLabel="All Ports"
-                  options={PORT_OPTIONS}
+                  options={portOptions}
                 />
               )}
               <FilterSelect
-                value={vesselClient}
-                onChange={setVesselClient}
+                value={vesselQuery.client}
+                onChange={(client) => updateVesselQuery({ client })}
                 label="Filter by client"
                 allLabel="All Clients"
-                options={vesselClientOptions}
+                options={clientOptions}
               />
               <FilterSelect
-                value={vesselStatus}
-                onChange={setVesselStatus}
+                value={vesselQuery.status}
+                onChange={(status) => updateVesselQuery({ status })}
                 label="Filter by status"
                 allLabel="All Statuses"
                 options={vesselStatusOptions}
@@ -418,17 +388,17 @@ const Dashboard = () => {
           </div>
 
           <div className="dash-tabs" role="tablist">
-            {VESSEL_TABS.map((tab) => (
+            {(vesselData?.tabs ?? []).map((tab) => (
               <button
                 key={tab.key}
                 type="button"
                 role="tab"
-                aria-selected={vesselTab === tab.key}
-                className={`dash-tab ${vesselTab === tab.key ? "active" : ""}`}
-                onClick={() => handleVesselTabChange(tab.key)}
+                aria-selected={vesselQuery.tab === tab.key}
+                className={`dash-tab ${vesselQuery.tab === tab.key ? "active" : ""}`}
+                onClick={() => updateVesselQuery({ tab: tab.key, status: "all" })}
               >
                 {tab.label}
-                <span className="dash-tab-count">{vesselTabCounts[tab.key]}</span>
+                <span className="dash-tab-count">{tab.count}</span>
               </button>
             ))}
           </div>
@@ -440,29 +410,29 @@ const Dashboard = () => {
                   <th>Vessel</th>
                   <th>Port</th>
                   <th>Client</th>
-                  <th>{activeTab.direction === "export" ? "ETD" : "ETA"}</th>
+                  <th>ETA</th>
                   <th>Status</th>
                 </tr>
               </thead>
               <tbody>
-                {vesselRows.length === 0 ? (
-                  <EmptyRow colSpan={5} text="No vessels found" />
+                {isVesselsLoading || vesselRows.length === 0 ? (
+                  <EmptyRow colSpan={5} text={isVesselsLoading ? "Loading vessels..." : "No vessels found"} />
                 ) : (
                   vesselRows.map((v) => (
-                    <tr key={v.id}>
+                    <tr key={v.call_id}>
                       <td className="dash-table-strong">
                         <span className="dash-vessel">
                           <span className="dash-vessel-icon">
                             <Ship />
                           </span>
-                          {v.name}
+                          {v.vessel_name}
                         </span>
                       </td>
-                      <td>{PORT_LABELS[v.port]}</td>
+                      <td>{v.port}</td>
                       <td>{v.client}</td>
-                      <td>{formatDate(v.eta)}</td>
+                      <td>{v.eta ? formatDate(v.eta.replace(" ", "T")) : "—"}</td>
                       <td>
-                        <StatusBadge status={v.status} meta={STATUS_META} />
+                        <StatusBadge status={toStatusKey(v.status)} meta={STATUS_META} />
                       </td>
                     </tr>
                   ))
@@ -470,6 +440,30 @@ const Dashboard = () => {
               </tbody>
             </table>
           </div>
+
+          {pagination?.total_pages > 1 && (
+            <div className="d-flex justify-content-end align-items-center gap-2 mt-3">
+              <button
+                type="button"
+                className="btn btn-sm btn-outline-secondary"
+                disabled={isVesselsLoading || vesselQuery.page <= 1}
+                onClick={() => updateVesselQuery({ page: vesselQuery.page - 1 })}
+              >
+                Previous
+              </button>
+              <span className="small">
+                Page {pagination.page} of {pagination.total_pages}
+              </span>
+              <button
+                type="button"
+                className="btn btn-sm btn-outline-secondary"
+                disabled={isVesselsLoading || vesselQuery.page >= pagination.total_pages}
+                onClick={() => updateVesselQuery({ page: vesselQuery.page + 1 })}
+              >
+                Next
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Crew changes list */}
