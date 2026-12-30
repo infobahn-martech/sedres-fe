@@ -361,20 +361,23 @@ function ApiCardChildLinks({ card, cardsById, setSelectedCard }) {
   ];
   if (links.length === 0) return null;
 
+  const openLink = (link) => {
+    if (cardsById?.[link.id]) return setSelectedCard(cardsById[link.id]);
+    // window.open bypasses the router, so the app's base path has to be added here.
+    if (link.boardId) window.open(`${import.meta.env.BASE_URL}kanban-board/${link.boardId}?card=${link.id}`, "_blank", "noopener");
+  };
+
   return (
     <div className="card-api-child-links" onClick={(e) => e.stopPropagation()}>
       {links.map(({ link, Arrow, kind }) => {
-        const tooltip = [link.label, link.title !== link.label ? link.title : null, link.columnName, link.stageName]
-          .filter(Boolean)
-          .join(" · ");
+        const tooltip = [link.title, link.columnName].filter(Boolean).join(" · ");
         return (
           <button
             key={`${kind}-${link.id}`}
             type="button"
             className="card-api-child-link"
             title={tooltip}
-            // shortcut: opens only cards loaded on this board (linked cards carry no board_id to deep-link with).
-            onClick={() => cardsById?.[link.id] && setSelectedCard(cardsById[link.id])}
+            onClick={() => openLink(link)}
           >
             <Arrow size={12} color={link.stageColor || link.typeColor || "currentColor"} aria-hidden />
             <span className="card-api-child-link-title">{link.label}</span>
