@@ -33,6 +33,28 @@ const useDashboardReducer = create((set, get) => ({
   vesselData: null,
   isVesselsLoading: false,
   clients: [],
+  salesOrderData: null,
+  isSalesOrdersLoading: false,
+
+  getOpenSalesOrders: (params) =>
+    loadList(set, {
+      dataKey: 'salesOrderData',
+      loadingKey: 'isSalesOrdersLoading',
+      listKey: 'sales_orders',
+      request: dashboardService.getOpenSalesOrders,
+      params,
+    }),
+  offshoreRevenue: null,
+  isOffshoreLoading: false,
+
+  getMonthlyOffshoreRevenue: (params) =>
+    loadList(set, {
+      dataKey: 'offshoreRevenue',
+      loadingKey: 'isOffshoreLoading',
+      listKey: 'months',
+      request: dashboardService.getMonthlyOffshoreRevenue,
+      params,
+    }),
   monthlyRevenue: null,
   isMonthlyRevenueLoading: false,
 

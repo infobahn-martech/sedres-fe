@@ -10,3 +10,20 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+// The common pagination bar is spaced for full-page tables; line it up with the card's table cells.
+.dashboard-container .paginations {
+  padding: 0;
+
+  .pagination-iiner {
+    padding: 12px 12px 0;
+  }
+
+  .result-txt {
+    font-size: 12px;
+  }
+
+  .page-item:last-child {
+    margin-right: 0;
+  }
+}
