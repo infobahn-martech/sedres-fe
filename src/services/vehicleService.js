@@ -29,8 +29,11 @@ const deleteVehicle = (id) => Gateway.post(`/transport/delete_vehicle_type/${id}
 
 const getAllTransportVehicles = () => Gateway.get('/transport/get_all_transport_vehicles');
 
-const getDriversByVehicleType = (vehicle_type_id) =>
-  Gateway.get(`/transport/all_drivers_by_vehicletype/${vehicle_type_id}`);
+// With transport_request_id the backend checks availability for that request, otherwise as of now.
+const getDriversByVehicleType = (vehicle_type_id, transport_request_id) =>
+  Gateway.get(`/transport/all_drivers_by_vehicletype/${vehicle_type_id}`, {
+    params: transport_request_id ? { transport_request_id } : undefined,
+  });
 
 const getMaterialVehicles = () => Gateway.get('/transport/get_all_material_vehicles');
 

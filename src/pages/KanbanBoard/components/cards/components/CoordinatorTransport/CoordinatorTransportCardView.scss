@@ -1545,6 +1545,8 @@
   .coordinator-transport-request-email-view,
   .coordinator-transport-form-card .cf-input.location-autocomplete,
   .coordinator-transport-form-card .cf-input.coordinator-transport-driver-info,
+  .coordinator-transport-availability,
+  .coordinator-transport-availability__chip,
   .coordinator-transport-form-card .cf-multi-select-email-input,
   .coordinator-transport-form-card .husb-crew-multiselect .cf-multiselect-input {
     background: var(--bg-inset);
@@ -1887,4 +1889,87 @@
   .coordinator-transport-save-button__spinner {
     animation-duration: 1.6s;
   }
+}
+
+/* Selected driver's availability */
+.coordinator-transport-availability {
+  --availability-color: #15803d;
+  --availability-tint: rgba(22, 163, 74, 0.12);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 10px 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  font-size: 12px;
+
+  &.is-busy {
+    --availability-color: #b45309;
+    --availability-tint: rgba(217, 119, 6, 0.14);
+  }
+
+  &__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+  }
+
+  &__status {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: var(--availability-tint);
+    color: var(--availability-color);
+    font-weight: 600;
+
+    &::before {
+      content: "";
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+  }
+
+  &__chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 8px;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    background: #f8fafc;
+
+    svg {
+      flex-shrink: 0;
+      color: var(--availability-color);
+    }
+
+    strong {
+      font-weight: 600;
+    }
+  }
+}
+
+/* Above the card modal */
+.coordinator-transport-availability__tooltip {
+  z-index: 2000;
+}
+
+/* Phone and vehicle chips above the availability section */
+.coordinator-transport-contact {
+  font-size: 12px;
 }
