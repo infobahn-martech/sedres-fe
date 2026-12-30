@@ -121,6 +121,7 @@ function mapChildCardsFromApi(groups) {
       .filter((c) => c?.card_id != null)
       .map((c) => ({
         id: String(c.card_id),
+        boardId: c.board_id != null ? String(c.board_id) : "",
         title: String(c.title ?? "").trim() || `Card #${c.card_id}`,
         label: String(c.display_label ?? c.title ?? "").trim() || `Card #${c.card_id}`,
         columnName: String(c.column_name ?? "").trim(),
