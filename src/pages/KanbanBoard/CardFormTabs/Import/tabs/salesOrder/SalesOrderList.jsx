@@ -1912,8 +1912,6 @@ const SalesOrderList = ({
       .map((m) => m.name || options.find((o) => o.value === m.id)?.label)
       .filter(Boolean)
       .join(", ");
-  const daSupervisorNames = daUserNames(formValues.soDaSupervisors, daSupervisorOptions);
-  const daCoordinatorNames = daUserNames(formValues.soDaCoordinators, daCoordinatorOptions);
   const laneTeamNames = daUserNames(formValues.soDaLaneTeam?.members, [...daSupervisorOptions, ...daCoordinatorOptions]);
   const toApiUserId = (id) => (/^\d+$/.test(String(id)) ? Number(id) : id);
   const [showDaTeamModal, setShowDaTeamModal] = useState(false);
@@ -3273,18 +3271,11 @@ const SalesOrderList = ({
         </div>
       )}
 
-      {isDaBoardCard
-        ? (daSupervisorNames || daCoordinatorNames) && (
-            <div className="small mb-2">
-              {daSupervisorNames && <div><strong>DA supervisors:</strong> {daSupervisorNames}</div>}
-              {daCoordinatorNames && <div><strong>DA coordinators:</strong> {daCoordinatorNames}</div>}
-            </div>
-          )
-        : laneTeamNames && (
-            <div className="small mb-2">
-              DA team from the {formValues.soDaLaneTeam.swimlaneName} lane: {laneTeamNames}
-            </div>
-          )}
+      {!isDaBoardCard && laneTeamNames && (
+        <div className="small mb-2">
+          DA team from the {formValues.soDaLaneTeam.swimlaneName} lane: {laneTeamNames}
+        </div>
+      )}
 
       <div className="sales-order-list-header">
         {!embedded && (

@@ -91,6 +91,7 @@ export const routePermissions = {
   // action by navigating to the URL directly.
   "/approval/ceo": [ROLES.CEO],
   // Vendor-role master pages — granted via roleMasterMenuAccess, not this table.
+  "/delivery-management": [],
   "/trip-management": [],
   "/order-management": [],
   "/invoice-management": [],

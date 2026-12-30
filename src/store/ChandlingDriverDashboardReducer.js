@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import chandlingDriverDashboardService from '../services/chandlingDriverDashboardService';
 import useAlertReducer from './AlertReducer';
 
-const useChandlingDriverDashboardReducer = create((set) => {
+const useChandlingDriverDashboardReducer = create((set, get) => {
   // Resolves to true on success. Reloads without the table loader, so the expanded job stays open.
   const saveStep = async (request, payload, chandlingDriverId) => {
     set({ isSavingStep: true });
@@ -16,10 +16,10 @@ const useChandlingDriverDashboardReducer = create((set) => {
     }
     try {
       const [list, stats] = await Promise.all([
-        chandlingDriverDashboardService.getDeliveries(chandlingDriverId),
+        chandlingDriverDashboardService.getDeliveries(chandlingDriverId, get().deliveriesPage),
         chandlingDriverDashboardService.getDeliveryStats(chandlingDriverId),
       ]);
-      set({ deliveries: list.data?.data ?? [], deliveryStats: stats.data?.data ?? null });
+      set({ deliveries: list.data?.data ?? [], deliveriesTotal: list.data?.pagination?.total ?? list.data?.total ?? 0, deliveryStats: stats.data?.data ?? null });
     } catch {
       useAlertReducer.getState().error('Saved, but the list could not be refreshed. Reload the page.');
     }
@@ -37,12 +37,18 @@ const useChandlingDriverDashboardReducer = create((set) => {
     deliveryStats: null,
     isDeliveriesLoading: false,
     deliveries: [],
+    deliveriesTotal: 0,
+    deliveriesPage: 1,
 
-    getDeliveries: async (chandlingDriverId) => {
-      set({ isDeliveriesLoading: true, deliveries: [] });
+    getDeliveries: async (chandlingDriverId, page = 1) => {
+      set({ isDeliveriesLoading: true, deliveries: [], deliveriesPage: page });
       try {
-        const { data } = await chandlingDriverDashboardService.getDeliveries(chandlingDriverId);
-        set({ deliveries: data?.data ?? [], isDeliveriesLoading: false });
+        const { data } = await chandlingDriverDashboardService.getDeliveries(chandlingDriverId, page);
+        set({
+          deliveries: data?.data ?? [],
+          deliveriesTotal: data?.pagination?.total ?? data?.total ?? 0,
+          isDeliveriesLoading: false,
+        });
       } catch (error) {
         set({ isDeliveriesLoading: false });
         useAlertReducer.getState().error(error?.response?.data?.message ?? error.message);
