@@ -25,6 +25,7 @@ export const PERMISSION_MODULES = {
   THIRD_PARTY_SERVICE: "THIRD_PARTY_SERVICE",
   MATERIAL_MANAGEMENT: "MATERIAL_MANAGEMENT",
   SETTINGS: "SETTINGS",
+  MWP_MANAGEMENT: "MWP_MANAGEMENT",
 };
 
 export const PERMISSION_SUBMODULES = {
@@ -384,3 +385,18 @@ export const PERMISSIONS = {
   MATERIAL_MANAGEMENT: { key: PERMISSION_MODULES.MATERIAL_MANAGEMENT },
   SETTINGS: { key: PERMISSION_MODULES.SETTINGS },
 };
+
+/** Permission needed to open each MWP Management section, keyed by its `?tab=` value. */
+export const MWP_TAB_PERMISSIONS = Object.fromEntries(
+  [
+    ["vessels", "MWP_VESSELS", "VIEW"],
+    ["notifications", "MWP_NOTIFICATIONS", "VIEW"],
+    ["calendar", "MWP_CALENDAR", "VIEW"],
+    ["settings", "MWP_REMINDER_SETTINGS", "VIEW"],
+    ["templates", "MWP_EMAIL_TEMPLATES", "LIST"],
+    ["emails", "MWP_EMAIL_LISTS", "VIEW"],
+  ].map(([tab, submoduleKey, actionKey]) => [
+    tab,
+    { moduleKey: PERMISSION_MODULES.MWP_MANAGEMENT, submoduleKey, actionKey },
+  ])
+);
