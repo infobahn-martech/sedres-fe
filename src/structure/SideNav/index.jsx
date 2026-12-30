@@ -57,7 +57,7 @@ import { ROUTE_PATHS } from '../../router/paths';
 import { hasKanbanFullSidebar } from '../../shared/helpers/restrictedBoardUser';
 import { isMasterMenuAllowed, filterMasterSubMenus } from '../../shared/helpers/roleMasterMenuAccess';
 import usePermissions from '../../shared/hooks/usePermissions';
-import { PERMISSION_MODULES, PERMISSION_SUBMODULES, PERMISSION_ACTIONS } from '../../shared/constants/permissions';
+import { PERMISSION_MODULES, PERMISSION_SUBMODULES, PERMISSION_ACTIONS, MWP_TAB_PERMISSIONS } from '../../shared/constants/permissions';
 import { ROLES, hasRole } from '../../shared/constants/roles';
 
 function SideNav({ isMobileMenuOpen, onCloseMobileMenu, activePortal = null }) {
@@ -425,12 +425,12 @@ function SideNav({ isMobileMenuOpen, onCloseMobileMenu, activePortal = null }) {
       hasPermission: true,
       isOpen: false,
       subMenus: [
-        { menu: 'Vessels', to: `${ROUTE_PATHS.MWP_MANAGEMENT}?tab=vessels`, isDefaultTab: true, hasPermission: true },
-        { menu: 'Notifications', to: `${ROUTE_PATHS.MWP_MANAGEMENT}?tab=notifications`, hasPermission: true },
-        { menu: 'Calendar', to: `${ROUTE_PATHS.MWP_MANAGEMENT}?tab=calendar`, hasPermission: true },
-        { menu: 'Reminder Settings', to: `${ROUTE_PATHS.MWP_MANAGEMENT}?tab=settings`, hasPermission: true },
-        { menu: 'Email Templates', to: `${ROUTE_PATHS.MWP_MANAGEMENT}?tab=templates`, hasPermission: true },
-        { menu: 'Email Lists', to: `${ROUTE_PATHS.MWP_MANAGEMENT}?tab=emails`, hasPermission: true },
+        { menu: 'Vessels', tab: 'vessels', to: `${ROUTE_PATHS.MWP_MANAGEMENT}?tab=vessels`, isDefaultTab: true, hasPermission: true },
+        { menu: 'Notifications', tab: 'notifications', to: `${ROUTE_PATHS.MWP_MANAGEMENT}?tab=notifications`, hasPermission: true },
+        { menu: 'Calendar', tab: 'calendar', to: `${ROUTE_PATHS.MWP_MANAGEMENT}?tab=calendar`, hasPermission: true },
+        { menu: 'Reminder Settings', tab: 'settings', to: `${ROUTE_PATHS.MWP_MANAGEMENT}?tab=settings`, hasPermission: true },
+        { menu: 'Email Templates', tab: 'templates', to: `${ROUTE_PATHS.MWP_MANAGEMENT}?tab=templates`, hasPermission: true },
+        { menu: 'Email Lists', tab: 'emails', to: `${ROUTE_PATHS.MWP_MANAGEMENT}?tab=emails`, hasPermission: true },
       ],
     },
     {
@@ -1165,6 +1165,12 @@ function SideNav({ isMobileMenuOpen, onCloseMobileMenu, activePortal = null }) {
         <div className="menuWrp">
           <ul className="menu">
             {(activePortal ? (portalMenuMap[activePortal] || []) : menuState)
+              // Filtered at render time: menuState is a mount-time snapshot.
+              .map((e) => {
+                if (e.menu !== 'MWP Management') return e;
+                const subMenus = e.subMenus.filter((s) => hasPermission(MWP_TAB_PERMISSIONS[s.tab]));
+                return { ...e, subMenus, hasPermission: subMenus.length > 0 };
+              })
               .filter((e) => e.hasPermission === true)
               .filter((e) => activePortal || isMasterMenuAllowed(userProfile, e.menu))
               .map(({ menu, subMenus, to, isDefaultMenu, icon, isOpen }) => {

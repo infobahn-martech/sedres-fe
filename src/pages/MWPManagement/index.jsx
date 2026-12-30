@@ -1,6 +1,9 @@
 import { useEffect } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Navigate, useSearchParams } from 'react-router-dom';
 import CommonHeader from '../../components/CommonHeader';
+import usePermissions from '../../shared/hooks/usePermissions';
+import { MWP_TAB_PERMISSIONS } from '../../shared/constants/permissions';
+import { ROUTE_PATHS } from '../../router/paths';
 import useMwpReminderReducer from '../../store/MwpReminderReducer';
 import VesselsTab from './VesselsTab';
 import NotificationsTab from './NotificationsTab';
@@ -24,11 +27,22 @@ function MWPManagement() {
   const getOptions = useMwpReminderReducer((state) => state.getOptions);
   // The section lives in the URL; the sidebar sub menus and the dashboard link to it.
   const [searchParams] = useSearchParams();
-  const { key, title, Component } = TABS.find((tab) => tab.key === searchParams.get('tab')) ?? TABS[0];
+  const { hasPermission } = usePermissions();
+  // Gated here, not in RouteGuard: it lets MWP Supervisor through before any permission check.
+  const allowedTabs = TABS.filter((tab) => hasPermission(MWP_TAB_PERMISSIONS[tab.key]));
+  const activeTab = allowedTabs.find((tab) => tab.key === searchParams.get('tab'));
 
   useEffect(() => {
     getOptions();
   }, [getOptions]);
+
+  if (!activeTab) {
+    const fallback = allowedTabs.length
+      ? `${ROUTE_PATHS.MWP_MANAGEMENT}?tab=${allowedTabs[0].key}`
+      : ROUTE_PATHS.DASHBOARD;
+    return <Navigate to={fallback} replace />;
+  }
+  const { key, title, Component } = activeTab;
 
   return (
     <div className="page-body mwp-page">
