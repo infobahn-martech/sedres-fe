@@ -61,6 +61,13 @@ export const countByMonth = (rows, year, today = new Date()) => {
   }));
 };
 
+// Query params for the monthly revenue APIs; dates only apply to a custom range.
+export const toPeriodParams = ({ period, from, to }) => ({
+  period,
+  from: period === "custom" && from ? from : undefined,
+  to: period === "custom" && to ? to : undefined,
+});
+
 // Theme-aware chart colors plus the recessive axis styling every chart shares.
 export const useChartTheme = () => {
   const isDark = useThemeStore((state) => state.isDark);

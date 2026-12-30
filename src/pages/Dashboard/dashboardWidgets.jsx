@@ -24,31 +24,6 @@ export const FilterSelect = ({ value, onChange, label, allLabel, options }) => (
   </select>
 );
 
-export const TablePager = ({ pagination, page, disabled, onChange }) =>
-  pagination?.total_pages > 1 && (
-    <div className="d-flex justify-content-end align-items-center gap-2 mt-3">
-      <button
-        type="button"
-        className="btn btn-sm btn-outline-secondary"
-        disabled={disabled || page <= 1}
-        onClick={() => onChange(page - 1)}
-      >
-        Previous
-      </button>
-      <span className="small">
-        Page {pagination.page} of {pagination.total_pages}
-      </span>
-      <button
-        type="button"
-        className="btn btn-sm btn-outline-secondary"
-        disabled={disabled || page >= pagination.total_pages}
-        onClick={() => onChange(page + 1)}
-      >
-        Next
-      </button>
-    </div>
-  );
-
 export const PeriodFilter = ({ value, onChange }) => (
   <>
     <FilterSelect

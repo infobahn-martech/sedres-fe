@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   AreaChart,
   Area,
@@ -27,18 +27,17 @@ import {
   Trophy,
   Building2,
 } from "lucide-react";
-import dashboardService from "../../services/dashboardService";
+import TablePagination from "../../components/TablePagination";
 import useDashboardReducer from "../../store/DashboardReducer";
 import usePortReducer from "../../store/PortReducer";
 import {
   DEFAULT_PERIOD,
   formatDate,
-  uniqueOptions,
-  matches,
   filterByPeriod,
   average,
   useChartTheme,
   countByMonth,
+  toPeriodParams,
 } from "./dashboardUtils";
 import {
   StatusBadge,
@@ -48,7 +47,6 @@ import {
   ChartLegend,
   FadeGradient,
   EmptyRow,
-  TablePager,
 } from "./dashboardWidgets";
 import "../../design/scss/dashboard.scss";
 import "../../design/scss/pages/dashboard/dashboard-content.scss";
@@ -68,7 +66,6 @@ const STATUS_META = {
 };
 
 const OVERDUE_DAYS = 30;
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 const CURRENCY = "SAR";
 const TABLE_PAGE_SIZE = 10;
@@ -92,7 +89,6 @@ const formatAxisValue = (value) => {
 };
 
 const Dashboard = () => {
-  const [overview, setOverview] = useState(null);
   // Tab and filters live together so any change restarts at page 1.
   const [vesselQuery, setVesselQuery] = useState({ tab: "import", port: "all", client: "all", status: "all", page: 1 });
   const [crewQuery, setCrewQuery] = useState({ port: "all", status: "all", page: 1 });
@@ -106,9 +102,10 @@ const Dashboard = () => {
   const { crewData, isCrewLoading, getCrewChanges } = useDashboardReducer();
   const { monthlyCrewRows, getCrewChangeMonthly } = useDashboardReducer();
   const { monthlyRevenue, isMonthlyRevenueLoading, getMonthlyRevenueByBranch } = useDashboardReducer();
+  const { offshoreRevenue, isOffshoreLoading, getMonthlyOffshoreRevenue } = useDashboardReducer();
   const { ports, getPorts } = usePortReducer();
-  const [soClient, setSoClient] = useState("all");
-  const [soOverdueOnly, setSoOverdueOnly] = useState(false);
+  const [soQuery, setSoQuery] = useState({ client: "all", overdueOnly: false, page: 1 });
+  const { salesOrderData, isSalesOrdersLoading, getOpenSalesOrders } = useDashboardReducer();
 
   const {
     seriesColors,
@@ -118,16 +115,6 @@ const Dashboard = () => {
     axisProps,
     barCursor,
   } = useChartTheme();
-
-  useEffect(() => {
-    let isMounted = true;
-    dashboardService.getDashboardOverview().then((response) => {
-      if (isMounted) setOverview(response.data.data);
-    });
-    return () => {
-      isMounted = false;
-    };
-  }, []);
 
   useEffect(() => {
     getYearData(year);
@@ -172,51 +159,27 @@ const Dashboard = () => {
   }, [getCrewChangeMonthly]);
 
   useEffect(() => {
-    const { period, from, to } = revenuePeriod;
-    const isCustom = period === "custom";
     getMonthlyRevenueByBranch({
       port_id: revenueBranch === "all" ? undefined : revenueBranch,
-      period,
-      from: isCustom && from ? from : undefined,
-      to: isCustom && to ? to : undefined,
+      ...toPeriodParams(revenuePeriod),
     });
   }, [revenueBranch, revenuePeriod, getMonthlyRevenueByBranch]);
 
-  const salesOrders = useMemo(() => {
-    const today = Date.now();
-    return (overview?.open_sales_orders ?? []).map((so) => {
-      const ageDays = Math.floor((today - new Date(so.created_on).getTime()) / DAY_MS);
-      return { ...so, ageDays, isOverdue: ageDays > OVERDUE_DAYS };
+  useEffect(() => {
+    getMonthlyOffshoreRevenue(toPeriodParams(offshorePeriod));
+  }, [offshorePeriod, getMonthlyOffshoreRevenue]);
+
+  useEffect(() => {
+    const { client, overdueOnly, page } = soQuery;
+    getOpenSalesOrders({
+      client_id: client === "all" ? undefined : client,
+      overdue_only: overdueOnly ? 1 : undefined,
+      page,
+      limit: TABLE_PAGE_SIZE,
     });
-  }, [overview]);
+  }, [soQuery, getOpenSalesOrders]);
 
-  const soClientOptions = useMemo(
-    () => uniqueOptions(salesOrders.map((so) => so.client)),
-    [salesOrders]
-  );
-
-  const filteredSalesOrders = useMemo(
-    () =>
-      salesOrders.filter(
-        (so) => matches(soClient, so.client) && (!soOverdueOnly || so.isOverdue)
-      ),
-    [salesOrders, soClient, soOverdueOnly]
-  );
-
-  const soTotals = useMemo(() => {
-    const byClient = salesOrders.filter((so) => matches(soClient, so.client));
-    const overdue = byClient.filter((so) => so.isOverdue);
-    return {
-      openCount: byClient.length,
-      openValue: byClient.reduce((sum, so) => sum + so.amount, 0),
-      overdueCount: overdue.length,
-      overdueValue: overdue.reduce((sum, so) => sum + so.amount, 0),
-    };
-  }, [salesOrders, soClient]);
-
-  if (!overview) {
-    return <div className="dashboard-container">Loading dashboard...</div>;
-  }
+  const updateSoQuery = (changes) => setSoQuery((query) => ({ ...query, page: 1, ...changes }));
 
   const crewTrend = filterByPeriod(countByMonth(monthlyCrewRows, year), crewPeriod);
 
@@ -229,6 +192,10 @@ const Dashboard = () => {
 
   const crewRows = crewData?.crew_changes ?? [];
   const crewStatusOptions = (crewData?.statuses ?? []).map((value) => ({ value, label: value }));
+
+  const salesOrders = salesOrderData?.sales_orders ?? [];
+  const soSummary = salesOrderData?.summary;
+  const soCurrency = salesOrderData?.currency ?? CURRENCY;
 
   const currency = revenue?.currency ?? CURRENCY;
   const yearOptions = (revenue?.available_years ?? [year]).map((value) => ({ value, label: value }));
@@ -259,7 +226,11 @@ const Dashboard = () => {
     })
   );
   const branchRevenueData = Object.values(rowsByMonth).sort((a, b) => a.period.localeCompare(b.period));
-  const offshoreData = filterByPeriod(overview.revenue_offshore_marine, offshorePeriod);
+  const offshoreCurrency = offshoreRevenue?.currency ?? CURRENCY;
+  const offshoreData = (offshoreRevenue?.months ?? []).map(({ label, revenue: amount }) => ({
+    month: label,
+    revenue: amount,
+  }));
 
   const stats = [
     { title: "Vessels Imported", value: summary?.vessels_imported, icon: <PackageOpen />, tone: "blue" },
@@ -465,12 +436,16 @@ const Dashboard = () => {
             </table>
           </div>
 
-          <TablePager
-            pagination={vesselData?.pagination}
-            page={vesselQuery.page}
-            disabled={isVesselsLoading}
-            onChange={(page) => updateVesselQuery({ page })}
-          />
+          {vesselData?.pagination?.total > 0 && (
+            <TablePagination
+              currentPage={vesselQuery.page}
+              limit={TABLE_PAGE_SIZE}
+              count={vesselData.pagination.total}
+              totalPages={vesselData.pagination.total_pages}
+              isLoading={isVesselsLoading}
+              onPageChange={(page) => updateVesselQuery({ page })}
+            />
+          )}
         </div>
 
         {/* Crew changes list */}
@@ -529,12 +504,16 @@ const Dashboard = () => {
               </tbody>
             </table>
           </div>
-          <TablePager
-            pagination={crewData?.pagination}
-            page={crewQuery.page}
-            disabled={isCrewLoading}
-            onChange={(page) => updateCrewQuery({ page })}
-          />
+          {crewData?.pagination?.total > 0 && (
+            <TablePagination
+              currentPage={crewQuery.page}
+              limit={TABLE_PAGE_SIZE}
+              count={crewData.pagination.total}
+              totalPages={crewData.pagination.total_pages}
+              isLoading={isCrewLoading}
+              onPageChange={(page) => updateCrewQuery({ page })}
+            />
+          )}
         </div>
 
         {/* Crew change trend */}
@@ -636,7 +615,9 @@ const Dashboard = () => {
             <div>
               <h3 className="chart-title">Monthly Revenue · Offshore Marine</h3>
               <p className="chart-subtitle">
-                {formatCurrency(offshoreData.reduce((sum, m) => sum + m.revenue, 0))} in period
+                {isOffshoreLoading
+                  ? "Loading revenue..."
+                  : `${formatCurrency(offshoreRevenue?.total ?? 0, offshoreCurrency)} in period`}
               </p>
             </div>
             <div className="dash-filters">
@@ -652,11 +633,11 @@ const Dashboard = () => {
               <XAxis dataKey="month" {...axisProps} tickMargin={10} />
               <YAxis {...axisProps} tickFormatter={formatAxisValue} width={48} />
               <Tooltip
-                content={<ChartTooltip formatter={formatCurrency} color={seriesColors[3]} />}
+                content={<ChartTooltip formatter={(value) => formatCurrency(value, offshoreCurrency)} color={seriesColors[3]} />}
                 cursor={barCursor}
               />
               <ReferenceLine
-                y={average(offshoreData, "revenue")}
+                y={offshoreRevenue?.average ?? 0}
                 stroke={chartAxisColor}
                 strokeDasharray="4 4"
                 label={{ value: "Avg", position: "insideTopRight", fill: chartAxisColor, fontSize: 11 }}
@@ -684,17 +665,17 @@ const Dashboard = () => {
               <label className="dash-checkbox">
                 <input
                   type="checkbox"
-                  checked={soOverdueOnly}
-                  onChange={(e) => setSoOverdueOnly(e.target.checked)}
+                  checked={soQuery.overdueOnly}
+                  onChange={(e) => updateSoQuery({ overdueOnly: e.target.checked })}
                 />
                 Beyond {OVERDUE_DAYS} days only
               </label>
               <FilterSelect
-                value={soClient}
-                onChange={setSoClient}
+                value={soQuery.client}
+                onChange={(client) => updateSoQuery({ client })}
                 label="Filter by client"
                 allLabel="All Clients"
-                options={soClientOptions}
+                options={clientOptions}
               />
             </div>
           </div>
@@ -702,13 +683,13 @@ const Dashboard = () => {
           <div className="so-summary">
             <div className="so-summary-item">
               <span className="so-summary-label">Open Orders</span>
-              <span className="so-summary-value">{soTotals.openCount}</span>
-              <span className="so-summary-sub">{formatCurrency(soTotals.openValue)}</span>
+              <span className="so-summary-value">{soSummary?.open_count ?? "—"}</span>
+              <span className="so-summary-sub">{formatCurrency(soSummary?.open_amount ?? 0, soCurrency)}</span>
             </div>
             <div className="so-summary-item so-summary-item--alert">
               <span className="so-summary-label">Beyond {OVERDUE_DAYS} Days</span>
-              <span className="so-summary-value">{soTotals.overdueCount}</span>
-              <span className="so-summary-sub">{formatCurrency(soTotals.overdueValue)}</span>
+              <span className="so-summary-value">{soSummary?.overdue_count ?? "—"}</span>
+              <span className="so-summary-sub">{formatCurrency(soSummary?.overdue_amount ?? 0, soCurrency)}</span>
             </div>
           </div>
 
@@ -724,29 +705,39 @@ const Dashboard = () => {
                 </tr>
               </thead>
               <tbody>
-                {filteredSalesOrders.length === 0 ? (
-                  <EmptyRow colSpan={5} text="No open sales orders" />
+                {isSalesOrdersLoading || salesOrders.length === 0 ? (
+                  <EmptyRow colSpan={5} text={isSalesOrdersLoading ? "Loading sales orders..." : "No open sales orders"} />
                 ) : (
-                  filteredSalesOrders.map((so) => (
-                    <tr key={so.id}>
-                      <td className="dash-table-strong">{so.so_number}</td>
+                  salesOrders.map((so) => (
+                    <tr key={so.sales_order_id}>
+                      <td className="dash-table-strong">{so.sap_sales_order_no ?? so.sales_order_no}</td>
                       <td>{so.client}</td>
-                      <td>{formatDate(so.created_on)}</td>
+                      <td>{so.created_on ? formatDate(so.created_on) : "—"}</td>
                       <td className="num">
-                        {so.ageDays}
-                        {so.isOverdue && (
+                        {so.age_days}
+                        {so.is_overdue && (
                           <span className="dash-badge dash-badge--critical so-overdue">
                             <FiAlertTriangle /> Overdue
                           </span>
                         )}
                       </td>
-                      <td className="num">{formatCurrency(so.amount)}</td>
+                      <td className="num">{formatCurrency(so.amount ?? 0, soCurrency)}</td>
                     </tr>
                   ))
                 )}
               </tbody>
             </table>
           </div>
+          {salesOrderData?.pagination?.total > 0 && (
+            <TablePagination
+              currentPage={soQuery.page}
+              limit={TABLE_PAGE_SIZE}
+              count={salesOrderData.pagination.total}
+              totalPages={salesOrderData.pagination.total_pages}
+              isLoading={isSalesOrdersLoading}
+              onPageChange={(page) => updateSoQuery({ page })}
+            />
+          )}
         </div>
       </div>
     </div>

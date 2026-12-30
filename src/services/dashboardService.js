@@ -1,8 +1,3 @@
-// summary, revenue_by_branch, vessels_by_port, crew_changes, crew_change_monthly and revenue_monthly_by_branch are live. The rest is a mock of GET /api/dashboard/get_overview.
-// Swap the body of getDashboardOverview for:
-//   Gateway.get('dashboard/get_overview', { params })
-// once BE ships the endpoint — response shape below matches the agreed contract.
-
 import Gateway from '../gateway/gateway';
 
 const getSummary = (year) => Gateway.get('/dashboard/summary', { params: { year } });
@@ -17,41 +12,17 @@ const getCrewChangeMonthly = (params) => Gateway.get('/dashboard/crew_change_mon
 
 const getMonthlyRevenueByBranch = (params) => Gateway.get('/dashboard/revenue_monthly_by_branch', { params });
 
-const MOCK_OVERVIEW = {
-  revenue_offshore_marine: [
-    { month: "Jan", period: "2026-01", revenue: 312000 },
-    { month: "Feb", period: "2026-02", revenue: 298000 },
-    { month: "Mar", period: "2026-03", revenue: 335000 },
-    { month: "Apr", period: "2026-04", revenue: 351000 },
-    { month: "May", period: "2026-05", revenue: 344000 },
-    { month: "Jun", period: "2026-06", revenue: 372000 },
-    { month: "Jul", period: "2026-07", revenue: 389000 },
-    { month: "Aug", period: "2026-08", revenue: 381000 },
-    { month: "Sep", period: "2026-09", revenue: 402000 },
-  ],
+const getMonthlyOffshoreRevenue = (params) => Gateway.get('/dashboard/revenue_monthly_offshore', { params });
 
-  open_sales_orders: [
-    { id: 1, so_number: "SO-24081", client: "Saipem", created_on: "2026-07-14", amount: 48500 },
-    { id: 2, so_number: "SO-24102", client: "Aramco", created_on: "2026-08-02", amount: 126000 },
-    { id: 3, so_number: "SO-24155", client: "NMDC", created_on: "2026-08-21", amount: 32750 },
-    { id: 4, so_number: "SO-24190", client: "Saipem", created_on: "2026-09-05", amount: 71200 },
-    { id: 5, so_number: "SO-24211", client: "McDermott", created_on: "2026-09-12", amount: 18900 },
-    { id: 6, so_number: "SO-24236", client: "L&T", created_on: "2026-09-20", amount: 54300 },
-    { id: 7, so_number: "SO-24248", client: "Aramco", created_on: "2026-09-24", amount: 89400 },
-  ],
-};
-
-const getDashboardOverview = () =>
-  new Promise((resolve) => {
-    setTimeout(() => resolve({ data: { data: MOCK_OVERVIEW } }), 400);
-  });
+const getOpenSalesOrders = (params) => Gateway.get('/dashboard/open_sales_orders', { params });
 
 export default {
-  getDashboardOverview,
   getSummary,
   getRevenueByBranch,
   getVesselsByPort,
   getCrewChanges,
   getCrewChangeMonthly,
   getMonthlyRevenueByBranch,
+  getMonthlyOffshoreRevenue,
+  getOpenSalesOrders,
 };
