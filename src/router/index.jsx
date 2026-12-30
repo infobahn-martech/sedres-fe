@@ -84,6 +84,7 @@ import TransportPortalInvoices from "../pages/TransportPortal/Invoices";
 import InhouseDriverDashboard from "../pages/InhouseDriverPortal/Dashboard";
 import InhouseDriverPortalInvoices from "../pages/InhouseDriverPortal/Invoices";
 import TripManagement from "../pages/InhouseDriverPortal/TripManagement";
+import MWPManagement from "../pages/MWPManagement";
 import OrderManagement from "../pages/TransportPortal/OrderManagement";
 import HotelPortalDashboard from "../pages/HotelPortal/Dashboard";
 import HotelPortalInvoices from "../pages/HotelPortal/Invoices";
@@ -395,6 +396,8 @@ const router = createBrowserRouter(
                     </PermissionRoute>
                   ),
                 },
+                // MWP Management
+                { path: ROUTE_PATHS.MWP_MANAGEMENT, element: <RouteGuard><MWPManagement /></RouteGuard> },
                 // Captains
                 { path: "/captains", element: <RouteGuard><Captains /></RouteGuard> },
                 // Fleet
