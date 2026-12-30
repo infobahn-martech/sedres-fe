@@ -593,16 +593,16 @@ $card-section: #eaecee;
   grid-template-columns: minmax(0, 1fr) !important;
 }
 
-// No email preview: the fields are split over four boxes side by side.
+// No email preview: the fields are split over three boxes side by side.
 .br-card-details .br-card-details-columns {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
   align-items: stretch;
 }
 
 .br-card-details .br-card-details-column {
-  padding: 16px;
+  padding: 16px 16px 32px;
   border: 1px solid var(--border-primary);
   border-radius: 12px;
   background: var(--surface-primary);

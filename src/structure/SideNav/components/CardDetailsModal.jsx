@@ -19,8 +19,12 @@ import '../../../design/scss/business-rule-card-details.scss';
 
 const OPTION_FIELD_TYPES = ['dropdown', 'radio', 'multiselect', 'checkbox'];
 const EMPTY_LIST = [];
-// Without the email preview the form is laid out as this many boxes side by side.
-const FORM_ONLY_COLUMNS = 4;
+// Without the email preview the form is laid out as these boxes side by side, fields top to bottom.
+const FORM_ONLY_COLUMNS = [
+  ['Description', 'Deadline', 'Type'],
+  ['Stickers', 'Blocker', 'Tags'],
+  ['Assigned Operator', 'DA Supervisor', 'DA Coordinator', 'Crew Coordinator'],
+];
 const NOOP = () => {};
 // Same letter the real owner avatar shows while no user is picked.
 const AVATAR_FIELDS = ['Owner'];
@@ -138,7 +142,16 @@ function CardDetailsModal({ show, action, cardFields, titleCopied, copyFields = 
     );
   };
 
-  const formRows = rowFields.filter((f) => !isHeaderField(f)).map(renderField);
+  const bodyFields = rowFields.filter((f) => !isHeaderField(f));
+  const formRows = bodyFields.map(renderField);
+  const columns = FORM_ONLY_COLUMNS.map((labels) => labels
+    .map((label) => bodyFields.find((f) => labelOf(f) === labelKey(label)))
+    .filter(Boolean));
+  // Fields without a set place (custom fields, Owner, ...) fill the shortest box.
+  const placed = new Set(columns.flat());
+  bodyFields.filter((f) => !placed.has(f)).forEach((field) => {
+    columns.reduce((shortest, column) => (column.length < shortest.length ? column : shortest)).push(field);
+  });
 
   return (
     <>
@@ -234,9 +247,9 @@ function CardDetailsModal({ show, action, cardFields, titleCopied, copyFields = 
                     <div className="br-card-details-grid">{formRows}</div>
                   ) : (
                     <div className="br-card-details-columns">
-                      {Array.from({ length: FORM_ONLY_COLUMNS }, (_, col) => (
-                        <div key={col} className="br-card-details-column">
-                          {formRows.filter((_row, index) => index % FORM_ONLY_COLUMNS === col)}
+                      {columns.map((column, col) => (
+                        <div key={FORM_ONLY_COLUMNS[col][0]} className="br-card-details-column">
+                          {column.map(renderField)}
                         </div>
                       ))}
                     </div>
