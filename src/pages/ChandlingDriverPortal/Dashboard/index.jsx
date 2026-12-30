@@ -161,7 +161,7 @@ const JobDetails = ({ row }) => {
             <div className="d-flex gap-2 flex-wrap">
                 {row.nextStep && (
                     <button type="button" className="btn btn-primary" onClick={handleNextStep} disabled={isSavingStep}>
-                        {isSavingStep ? 'Saving...' : `Mark ${row.nextStep}`}
+                        {isSavingStep ? 'Saving...' : row.nextStep}
                     </button>
                 )}
                 {hasTappedStep && (
