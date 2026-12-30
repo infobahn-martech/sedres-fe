@@ -27,6 +27,7 @@ import {
   FiChevronRight,
   FiChevronDown,
   FiClock,
+  FiCalendar,
   FiGitCommit,
   FiExternalLink,
   FiAlertTriangle,
@@ -1165,6 +1166,14 @@ function ApiKanbanCardFull({
   const hasTimeline = hasText(card.timeLeft);
   const hasProgress = isValidProgress(card.progress);
   const showSummaryRow = hasTimeline || hasProgress;
+  // Empty or "0000-00-00" parses as invalid, which hides the line.
+  const delivery = new Date(`${card.deliveryDate}T00:00`);
+  const deliveryText = Number.isNaN(delivery.getTime())
+    ? ""
+    : [
+        delivery.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }),
+        card.deliveryTime?.slice(0, 5),
+      ].filter(Boolean).join(", ");
 
   return (
     <>
@@ -1197,6 +1206,14 @@ function ApiKanbanCardFull({
         {hasText(card.vesselName) ? (
           <p className="card-api-secondary" title={card.vesselName}>
             <span className="card-api-secondary-text">{card.vesselName}</span>
+          </p>
+        ) : null}
+        {deliveryText ? (
+          <p className="card-api-secondary" title="Delivery date">
+            <span className="card-api-secondary-text d-flex align-items-center gap-1">
+              <FiCalendar className="flex-shrink-0" aria-label="Delivery date" />
+              {deliveryText}
+            </span>
           </p>
         ) : null}
         <ApiCardTaskDocs card={card} />

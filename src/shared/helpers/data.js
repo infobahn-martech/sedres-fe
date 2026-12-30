@@ -353,6 +353,8 @@ export function mapBoardWorkflowFromApi(workflow) {
                   }))
               : [],
             vesselName: card.vessel_name || "",
+            deliveryDate: String(card.delivery_date ?? "").trim(),
+            deliveryTime: String(card.delivery_time ?? "").trim(),
             taskName:
               card.task_name != null && String(card.task_name).trim() !== ""
                 ? String(card.task_name).trim()
