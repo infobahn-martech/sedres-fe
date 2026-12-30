@@ -103,13 +103,13 @@ const useCoordinatorTransportReducer = create((set) => ({
     }
   },
 
-  fetchInhouseDrivers: async (vehicleTypeId) => {
+  fetchInhouseDrivers: async (vehicleTypeId, transportRequestId) => {
     if (!vehicleTypeId) return;
     const put = (list) =>
       set((state) => ({ driversByVehicleType: { ...state.driversByVehicleType, [vehicleTypeId]: list } }));
     put(null);
     try {
-      put(extractListEnvelope(await vehicleService.getDriversByVehicleType(vehicleTypeId)));
+      put(extractListEnvelope(await vehicleService.getDriversByVehicleType(vehicleTypeId, transportRequestId)));
     } catch {
       put(null);
     }

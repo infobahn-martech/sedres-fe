@@ -98,6 +98,7 @@ import HospitalServices from "../pages/HospitalServices";
 import ChandlingVehicles from "../pages/ChandlingVehicles";
 import ChandlingDrivers from "../pages/ChandlingDrivers";
 import ChandlingHistory from "../pages/ChandlingHistory";
+import DriverTransportHistory from "../pages/DriverTransportHistory";
 import DeliveryManagement from "../pages/ChandlingDriverPortal/DeliveryManagement";
 import MWPHistory from "../pages/MWPHistory";
 import KPITasks from "../pages/KPITasks";
@@ -449,6 +450,7 @@ const router = createBrowserRouter(
                 { path: "/transport-company", element: <RouteGuard><TransportCompany /></RouteGuard> },
                 // Rules & audit
                 { path: "/rules-audit", element: <RouteGuard><RulesAudit /></RouteGuard> },
+                { path: "/driver-transport-history", element: <RouteGuard><DriverTransportHistory /></RouteGuard> },
                 { path: "/hospital-management", element: <RouteGuard><Hospital /></RouteGuard> },
                 { path: "/medical-services", element: <RouteGuard><MedicalServices /></RouteGuard> },
                 { path: "/third-party-service", element: <RouteGuard><ThirdPartyService /></RouteGuard> },

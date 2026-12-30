@@ -66,6 +66,7 @@ export const routePermissions = {
   "/lh-services": [ROLES.PORT_OPERATOR, ROLES.CEO],
   "/transport-company": [ROLES.PORT_OPERATOR, ROLES.CEO],
   "/rules-audit": [ROLES.PORT_OPERATOR, ROLES.CEO],
+  "/driver-transport-history": [ROLES.PORT_OPERATOR, ROLES.CEO],
   "/hospital-management": [ROLES.PORT_OPERATOR, ROLES.CEO],
   "/medical-services": [ROLES.PORT_OPERATOR, ROLES.CEO],
   "/hospital-services": [ROLES.PORT_OPERATOR, ROLES.CEO],

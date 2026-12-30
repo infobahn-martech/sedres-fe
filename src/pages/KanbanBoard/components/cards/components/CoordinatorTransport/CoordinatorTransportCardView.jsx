@@ -1,17 +1,23 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { format, isValid, parseISO } from "date-fns";
 import Skeleton from "react-loading-skeleton";
+import { Tooltip } from "react-tooltip";
 import "react-loading-skeleton/dist/skeleton.css";
 import {
   FiAnchor,
   FiBriefcase,
+  FiCalendar,
   FiCheck,
+  FiClock,
   FiEye,
+  FiHash,
   FiHome,
   FiLayers,
   FiMail,
   FiNavigation,
+  FiPhone,
+  FiSun,
   FiTruck,
   FiUser,
 } from "react-icons/fi";
@@ -396,7 +402,91 @@ const toDriverOptions = (drivers) =>
     label: d?.driver_name ?? "",
     phone: d?.contact_no ?? "",
     vehicleNumber: d?.plate_no ?? "",
+    driver: d,
   }));
+
+const DriverContact = ({ driver }) => {
+  const tooltipId = useId();
+  const chips = [
+    ["Phone number", <FiPhone aria-hidden="true" />, driver.contact_no],
+    ["Vehicle number", <FiHash aria-hidden="true" />, driver.plate_no],
+  ];
+
+  return (
+    <div className="cf-field-full">
+      <ul className="coordinator-transport-availability__chips coordinator-transport-contact">
+        {chips.map(([label, icon, value]) => (
+          <li
+            key={label}
+            className="coordinator-transport-availability__chip"
+            tabIndex={0}
+            data-tooltip-id={tooltipId}
+            data-tooltip-content={label}
+          >
+            {icon}
+            <span className="visually-hidden">{label}: </span>
+            <strong>{value || "Not available"}</strong>
+          </li>
+        ))}
+      </ul>
+      <Tooltip id={tooltipId} place="top" positionStrategy="fixed" className="coordinator-transport-availability__tooltip" />
+    </div>
+  );
+};
+
+DriverContact.propTypes = {
+  driver: PropTypes.object.isRequired,
+};
+
+const DriverAvailability = ({ driver }) => {
+  const tooltipId = useId();
+  if (!driver?.availability_label) return null;
+  const trip = driver.current_trip;
+  const shift = [driver.default_shift_start, driver.default_shift_end];
+  const violationCount = driver.violations?.length ?? 0;
+  const stats = [
+    ["Driving hours left", <FiTruck aria-hidden="true" />, driver.remaining_driving_hours != null && `${driver.remaining_driving_hours} h`],
+    ["Duty hours left", <FiClock aria-hidden="true" />, driver.remaining_duty_hours != null && `${driver.remaining_duty_hours} h`],
+    ["Shift timing", <FiSun aria-hidden="true" />, shift.every(Boolean) && shift.map((t) => t.slice(0, 5)).join(" - ")],
+    ["Weekly off day", <FiCalendar aria-hidden="true" />, driver.weekly_off_days],
+  ].filter(([, , value]) => value);
+
+  return (
+    <div
+      className={`cf-field-full coordinator-transport-availability ${driver.available ? "is-available" : "is-busy"}`}
+      aria-live="polite"
+    >
+      <div className="coordinator-transport-availability__head">
+        <span className="coordinator-transport-availability__status">{driver.availability_label}</span>
+        {driver.availability_reason ? <span>{driver.availability_reason}</span> : null}
+      </div>
+      {trip ? <div>Current trip: {trip.from_location} → {trip.to_location}</div> : null}
+      {stats.length ? (
+        <ul className="coordinator-transport-availability__chips">
+          {stats.map(([label, icon, value]) => (
+            <li
+              key={label}
+              className="coordinator-transport-availability__chip"
+              tabIndex={0}
+              data-tooltip-id={tooltipId}
+              data-tooltip-content={label}
+            >
+              {icon}
+              <span className="visually-hidden">{label}: </span>
+              <strong>{value}</strong>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <Tooltip id={tooltipId} place="top" positionStrategy="fixed" className="coordinator-transport-availability__tooltip" />
+      {violationCount ? <div className="text-danger">Scheduling rule violations: {violationCount}</div> : null}
+    </div>
+  );
+};
+
+DriverAvailability.propTypes = {
+  driver: PropTypes.object,
+};
 
 const CoordinatorTransportCardView = ({ cardData, cardColor }) => {
   const documentsInputRef = useRef(null);
@@ -609,8 +699,8 @@ const CoordinatorTransportCardView = ({ cardData, cardColor }) => {
 
   useEffect(() => {
     if (isFormLoading || transportForm.providerType !== "inhouse") return;
-    driverTypeIds.split(",").forEach((id) => fetchInhouseDrivers(id));
-  }, [isFormLoading, transportForm.providerType, driverTypeIds, fetchInhouseDrivers]);
+    driverTypeIds.split(",").forEach((id) => fetchInhouseDrivers(id, transportRequestId));
+  }, [isFormLoading, transportForm.providerType, driverTypeIds, transportRequestId, fetchInhouseDrivers]);
 
   const assignCrew = (crewId, vehicleTypeId, driverId) =>
     setTransportForm((previous) => ({
@@ -1170,10 +1260,9 @@ const CoordinatorTransportCardView = ({ cardData, cardColor }) => {
                                 />
                               </FormField>
                               {row.driver ? (
-                                <div className="cf-field-full small text-muted">
-                                  Phone: {row.driver.contact_no || "Not available"} · Vehicle: {row.driver.plate_no || "Not available"}
-                                </div>
+                                <DriverContact driver={row.driver} />
                               ) : null}
+                              <DriverAvailability driver={row.driver} />
                             </FieldRow>
                           </div>
                         ))}
@@ -1212,6 +1301,7 @@ const CoordinatorTransportCardView = ({ cardData, cardColor }) => {
                         <FormField label="Vehicle Number">
                           <FormInput value={selectedDriver.vehicleNumber} placeholder="Not available" className="coordinator-transport-driver-info" readOnly />
                         </FormField>
+                        <DriverAvailability driver={selectedDriver.driver} />
                       </>
                     ) : null}
                     </>

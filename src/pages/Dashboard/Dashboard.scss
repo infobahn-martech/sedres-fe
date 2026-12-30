@@ -1,0 +1,12 @@
+// Six summary cards: one row on desktop, two rows of three on narrower screens.
+.stats-grid.stats-grid--summary {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+
+  @media (max-width: 1200px) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  @media (max-width: 768px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

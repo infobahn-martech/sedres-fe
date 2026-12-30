@@ -77,6 +77,7 @@ const MASTER_MENU_PATHS = {
     'Driver Vehicle Mapping': '/driver-vehicle-mapping',
     'Transport Company': '/transport-company',
     'Rules & audit': '/rules-audit',
+    'Driver Transport History': '/driver-transport-history',
   },
   'MWP Management': [ROUTE_PATHS.MWP_MANAGEMENT],
   'Delivery Management': ['/delivery-management'],

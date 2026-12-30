@@ -531,6 +531,7 @@ function SideNav({ isMobileMenuOpen, onCloseMobileMenu, activePortal = null }) {
         { menu: 'Driver Vehicle Mapping', to: '/driver-vehicle-mapping', hasPermission: true },
         { menu: 'Transport Company', to: '/transport-company', hasPermission: true },
         { menu: 'Rules & audit', to: '/rules-audit', hasPermission: true },
+        { menu: 'Driver Transport History', to: '/driver-transport-history', hasPermission: true },
 
       ],
     },
