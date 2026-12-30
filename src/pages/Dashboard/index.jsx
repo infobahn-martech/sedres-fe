@@ -105,6 +105,7 @@ const Dashboard = () => {
     useDashboardReducer();
   const { crewData, isCrewLoading, getCrewChanges } = useDashboardReducer();
   const { monthlyCrewRows, getCrewChangeMonthly } = useDashboardReducer();
+  const { monthlyRevenue, isMonthlyRevenueLoading, getMonthlyRevenueByBranch } = useDashboardReducer();
   const { ports, getPorts } = usePortReducer();
   const [soClient, setSoClient] = useState("all");
   const [soOverdueOnly, setSoOverdueOnly] = useState(false);
@@ -170,6 +171,17 @@ const Dashboard = () => {
     getCrewChangeMonthly();
   }, [getCrewChangeMonthly]);
 
+  useEffect(() => {
+    const { period, from, to } = revenuePeriod;
+    const isCustom = period === "custom";
+    getMonthlyRevenueByBranch({
+      port_id: revenueBranch === "all" ? undefined : revenueBranch,
+      period,
+      from: isCustom && from ? from : undefined,
+      to: isCustom && to ? to : undefined,
+    });
+  }, [revenueBranch, revenuePeriod, getMonthlyRevenueByBranch]);
+
   const salesOrders = useMemo(() => {
     const today = Date.now();
     return (overview?.open_sales_orders ?? []).map((so) => {
@@ -207,7 +219,6 @@ const Dashboard = () => {
   }
 
   const crewTrend = filterByPeriod(countByMonth(monthlyCrewRows, year), crewPeriod);
-  const branchOptions = overview.branches.map((b) => ({ value: b.key, label: b.name }));
 
   const vesselRows = vesselData?.vessels ?? [];
   const portOptions = (ports ?? []).map((p) => ({ value: p.port_id ?? p.id, label: p.port ?? p.name ?? p.port_name }));
@@ -232,11 +243,22 @@ const Dashboard = () => {
     share: branch.percentage,
   }));
 
-  const branchRevenueData = filterByPeriod(overview.revenue_by_branch, revenuePeriod);
-  // Color stays tied to the branch's position in the full list, so filtering never repaints a series.
-  const visibleBranches = overview.branches
-    .map((branch, index) => ({ key: branch.key, name: branch.name, color: seriesColors[index] }))
-    .filter((branch) => matches(revenueBranch, branch.key));
+  const revenueCurrency = monthlyRevenue?.currency ?? CURRENCY;
+  const monthlyBranches = monthlyRevenue?.branches ?? [];
+  // Color follows the port id, so filtering never repaints a series.
+  const visibleBranches = monthlyBranches.map((branch) => ({
+    key: `port-${branch.port_id}`,
+    name: branch.branch,
+    color: seriesColors[(branch.port_id - 1) % seriesColors.length],
+  }));
+  // One chart row per month, with a column per branch.
+  const rowsByMonth = {};
+  monthlyBranches.forEach((branch) =>
+    branch.months.forEach(({ month, label, revenue: amount }) => {
+      rowsByMonth[month] = { ...rowsByMonth[month], period: month, month: label, [`port-${branch.port_id}`]: amount };
+    })
+  );
+  const branchRevenueData = Object.values(rowsByMonth).sort((a, b) => a.period.localeCompare(b.period));
   const offshoreData = filterByPeriod(overview.revenue_offshore_marine, offshorePeriod);
 
   const stats = [
@@ -560,7 +582,9 @@ const Dashboard = () => {
           <div className="chart-header chart-header--row">
             <div>
               <h3 className="chart-title">Monthly Revenue · Branch Wise</h3>
-              <p className="chart-subtitle">Revenue per branch ({CURRENCY})</p>
+              <p className="chart-subtitle">
+                {isMonthlyRevenueLoading ? "Loading revenue..." : `Revenue per branch (${revenueCurrency})`}
+              </p>
               <ChartLegend items={visibleBranches} />
             </div>
             <div className="dash-filters">
@@ -569,7 +593,7 @@ const Dashboard = () => {
                 onChange={setRevenueBranch}
                 label="Filter by branch"
                 allLabel="All Branches"
-                options={branchOptions}
+                options={portOptions}
               />
               <PeriodFilter value={revenuePeriod} onChange={setRevenuePeriod} />
             </div>
@@ -585,7 +609,7 @@ const Dashboard = () => {
               <XAxis dataKey="month" {...axisProps} tickMargin={10} />
               <YAxis {...axisProps} tickFormatter={formatAxisValue} width={48} />
               <Tooltip
-                content={<ChartTooltip formatter={formatCurrency} />}
+                content={<ChartTooltip formatter={(value) => formatCurrency(value, revenueCurrency)} />}
                 cursor={{ stroke: chartAxisColor, strokeDasharray: "4 4" }}
               />
               {visibleBranches.map((branch) => (
@@ -597,7 +621,8 @@ const Dashboard = () => {
                   stroke={branch.color}
                   strokeWidth={2}
                   fill={`url(#rev-${branch.key})`}
-                  dot={false}
+                  // A single month has no line to draw, so show its point.
+                  dot={branchRevenueData.length === 1}
                   activeDot={{ r: 5, strokeWidth: 2, stroke: chartSurfaceColor, fill: branch.color }}
                 />
               ))}

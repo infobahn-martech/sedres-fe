@@ -33,6 +33,17 @@ const useDashboardReducer = create((set, get) => ({
   vesselData: null,
   isVesselsLoading: false,
   clients: [],
+  monthlyRevenue: null,
+  isMonthlyRevenueLoading: false,
+
+  getMonthlyRevenueByBranch: (params) =>
+    loadList(set, {
+      dataKey: 'monthlyRevenue',
+      loadingKey: 'isMonthlyRevenueLoading',
+      listKey: 'branches',
+      request: dashboardService.getMonthlyRevenueByBranch,
+      params,
+    }),
   monthlyCrewRows: [],
 
   // The endpoint is paginated, so read every page before the chart groups by month.
