@@ -27,11 +27,13 @@ import {
   FiChevronRight,
   FiChevronDown,
   FiClock,
+  FiCalendar,
   FiGitCommit,
   FiExternalLink,
   FiAlertTriangle,
   FiRefreshCw,
   FiArrowRight,
+  FiTag,
 } from "react-icons/fi";
 import { TbArrowsLeftRight } from "react-icons/tb";
 import { resolveIconComponentStrict } from "@/structure/SideNav/components/DynamicIcon";
@@ -150,6 +152,29 @@ ApiCardStickerBadge.propTypes = {
     stickerIcon: PropTypes.string,
     stickerColor: PropTypes.string,
     stickerName: PropTypes.string,
+  }).isRequired,
+};
+
+/** API `tag_name` with a price-tag icon in `tag_color`; near-white colours keep the text colour so the icon stays visible. */
+function ApiCardTag({ card }) {
+  if (!hasText(card.tag_name)) return null;
+
+  const color = card.tag_color_code;
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(String(color).slice(i, i + 2), 16));
+  const isUsable = /^#[0-9a-f]{6}$/i.test(color) && r * 299 + g * 587 + b * 114 < 230000;
+
+  return (
+    <span className="card-api-tag" title={card.tag_name}>
+      <FiTag size={12} color={isUsable ? color : "currentColor"} aria-hidden />
+      <span className="card-api-tag-text">{card.tag_name}</span>
+    </span>
+  );
+}
+
+ApiCardTag.propTypes = {
+  card: PropTypes.shape({
+    tag_name: PropTypes.string,
+    tag_color_code: PropTypes.string,
   }).isRequired,
 };
 
@@ -1141,6 +1166,14 @@ function ApiKanbanCardFull({
   const hasTimeline = hasText(card.timeLeft);
   const hasProgress = isValidProgress(card.progress);
   const showSummaryRow = hasTimeline || hasProgress;
+  // Empty or "0000-00-00" parses as invalid, which hides the line.
+  const delivery = new Date(`${card.deliveryDate}T00:00`);
+  const deliveryText = Number.isNaN(delivery.getTime())
+    ? ""
+    : [
+        delivery.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }),
+        card.deliveryTime?.slice(0, 5),
+      ].filter(Boolean).join(", ");
 
   return (
     <>
@@ -1175,6 +1208,14 @@ function ApiKanbanCardFull({
             <span className="card-api-secondary-text">{card.vesselName}</span>
           </p>
         ) : null}
+        {deliveryText ? (
+          <p className="card-api-secondary" title="Delivery date">
+            <span className="card-api-secondary-text d-flex align-items-center gap-1">
+              <FiCalendar className="flex-shrink-0" aria-label="Delivery date" />
+              {deliveryText}
+            </span>
+          </p>
+        ) : null}
         <ApiCardTaskDocs card={card} />
       </div>
 
@@ -1188,6 +1229,8 @@ function ApiKanbanCardFull({
 
 
       <ApiCardTaskFlow card={card} cardsById={cardsById} setSelectedCard={setSelectedCard} />
+
+      <ApiCardTag card={card} />
 
       <ApiCardSalesOrderRow card={card} showInvoiceDownload={showInvoiceDownload} />
 

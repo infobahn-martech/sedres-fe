@@ -353,6 +353,8 @@ export function mapBoardWorkflowFromApi(workflow) {
                   }))
               : [],
             vesselName: card.vessel_name || "",
+            deliveryDate: String(card.delivery_date ?? "").trim(),
+            deliveryTime: String(card.delivery_time ?? "").trim(),
             taskName:
               card.task_name != null && String(card.task_name).trim() !== ""
                 ? String(card.task_name).trim()
@@ -410,6 +412,9 @@ export function mapBoardWorkflowFromApi(workflow) {
                 : card.tag_id != null && String(card.tag_id).trim() !== ""
                   ? String(card.tag_id)
                   : null,
+            // Same keys patchCardTag writes, so a tag change shows without a refetch.
+            tag_name: String(card.tag_name ?? "").trim(),
+            tag_color_code: normalizeHexColor(card.tag_color, ""),
             card_blocker_id:
               card.card_blocker_id != null && String(card.card_blocker_id).trim() !== ""
                 ? String(card.card_blocker_id)
