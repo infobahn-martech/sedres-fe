@@ -4883,6 +4883,11 @@ body .gro-doc-action-modal .modal-dialog {
   z-index: 20001 !important;
 }
 
+// general.scss pins portal menus at 13000, which is behind this popup.
+.cf-multi-select-dropdown.cf-searchable-select__menu-portal.da-team-select-menu {
+  z-index: 20010 !important;
+}
+
 .gro-doc-action-modal__icon-wrap {
   width: 82px;
   height: 82px;
