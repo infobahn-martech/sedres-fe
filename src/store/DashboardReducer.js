@@ -3,8 +3,28 @@ import dashboardService from '../services/dashboardService';
 import billingEntityService from '../services/billingEntityService';
 import useAlertReducer from './AlertReducer';
 
-// Only the latest vessel request may write its response.
-let vesselRequestId = 0;
+// Only the latest request per list may write its response.
+const latestRequest = {};
+
+// Shared loader for the paginated dashboard tables. `listKey` is the rows field in the response.
+const loadList = async (set, { dataKey, loadingKey, listKey, request, params }) => {
+  const requestId = (latestRequest[dataKey] ?? 0) + 1;
+  latestRequest[dataKey] = requestId;
+  set({ [loadingKey]: true });
+  try {
+    const { data } = await request(params);
+    if (data?.status !== 'success') throw new Error(data?.message ?? 'Failed to load dashboard');
+    if (requestId === latestRequest[dataKey]) set({ [dataKey]: data.data, [loadingKey]: false });
+  } catch (error) {
+    if (requestId !== latestRequest[dataKey]) return;
+    // Keep tabs and filter options; drop the rows that no longer match the filters.
+    set((state) => ({
+      [dataKey]: state[dataKey] && { ...state[dataKey], [listKey]: [], pagination: null },
+      [loadingKey]: false,
+    }));
+    useAlertReducer.getState().error(error?.response?.data?.message ?? error.message);
+  }
+};
 
 const useDashboardReducer = create((set, get) => ({
   year: null,
@@ -13,24 +33,47 @@ const useDashboardReducer = create((set, get) => ({
   vesselData: null,
   isVesselsLoading: false,
   clients: [],
+  monthlyCrewRows: [],
 
-  getVessels: async (params) => {
-    const requestId = ++vesselRequestId;
-    set({ isVesselsLoading: true });
+  // The endpoint is paginated, so read every page before the chart groups by month.
+  getCrewChangeMonthly: async () => {
     try {
-      const { data } = await dashboardService.getVesselsByPort(params);
-      if (data?.status !== 'success') throw new Error(data?.message ?? 'Failed to load vessels');
-      if (requestId === vesselRequestId) set({ vesselData: data.data, isVesselsLoading: false });
+      const rows = [];
+      let page = 1;
+      let totalPages = 1;
+      do {
+        const { data } = await dashboardService.getCrewChangeMonthly({ page, limit: 100 });
+        if (data?.status !== 'success') throw new Error(data?.message ?? 'Failed to load monthly crew changes');
+        rows.push(...(data.data?.crew_changes ?? []));
+        totalPages = data.data?.pagination?.total_pages ?? 1;
+        page += 1;
+      } while (page <= totalPages);
+      set({ monthlyCrewRows: rows });
     } catch (error) {
-      if (requestId !== vesselRequestId) return;
-      // Keep the tabs so the user can switch away; drop the rows that no longer match the filters.
-      set((state) => ({
-        vesselData: state.vesselData && { ...state.vesselData, vessels: [], pagination: null },
-        isVesselsLoading: false,
-      }));
       useAlertReducer.getState().error(error?.response?.data?.message ?? error.message);
     }
   },
+
+  crewData: null,
+  isCrewLoading: false,
+
+  getVessels: (params) =>
+    loadList(set, {
+      dataKey: 'vesselData',
+      loadingKey: 'isVesselsLoading',
+      listKey: 'vessels',
+      request: dashboardService.getVesselsByPort,
+      params,
+    }),
+
+  getCrewChanges: (params) =>
+    loadList(set, {
+      dataKey: 'crewData',
+      loadingKey: 'isCrewLoading',
+      listKey: 'crew_changes',
+      request: dashboardService.getCrewChanges,
+      params,
+    }),
 
   getClients: async () => {
     try {

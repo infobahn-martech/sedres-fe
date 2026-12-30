@@ -47,6 +47,20 @@ export const filterByPeriod = (data, { period, from, to }) => {
 
 export const average = (rows, key) => (rows.length ? rows.reduce((sum, row) => sum + row[key], 0) / rows.length : 0);
 
+// One row per month of `year`, zero months included, so "Last N Months" means calendar months.
+// Past years run to December; the current year runs to today or the latest scheduled change.
+export const countByMonth = (rows, year, today = new Date()) => {
+  const months = rows
+    .filter((row) => row.change_date?.startsWith(`${year}-`))
+    .map((row) => Number(row.change_date.slice(5, 7)));
+  const last = year < today.getFullYear() ? 12 : Math.max(today.getMonth() + 1, ...months);
+  return Array.from({ length: last }, (_, index) => ({
+    month: new Date(year, index).toLocaleString("en-GB", { month: "short" }),
+    period: `${year}-${String(index + 1).padStart(2, "0")}`,
+    count: months.filter((month) => month === index + 1).length,
+  }));
+};
+
 // Theme-aware chart colors plus the recessive axis styling every chart shares.
 export const useChartTheme = () => {
   const isDark = useThemeStore((state) => state.isDark);

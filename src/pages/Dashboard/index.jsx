@@ -31,8 +31,6 @@ import dashboardService from "../../services/dashboardService";
 import useDashboardReducer from "../../store/DashboardReducer";
 import usePortReducer from "../../store/PortReducer";
 import {
-  PORT_LABELS,
-  PORT_OPTIONS,
   DEFAULT_PERIOD,
   formatDate,
   uniqueOptions,
@@ -40,6 +38,7 @@ import {
   filterByPeriod,
   average,
   useChartTheme,
+  countByMonth,
 } from "./dashboardUtils";
 import {
   StatusBadge,
@@ -49,6 +48,7 @@ import {
   ChartLegend,
   FadeGradient,
   EmptyRow,
+  TablePager,
 } from "./dashboardWidgets";
 import "../../design/scss/dashboard.scss";
 import "../../design/scss/pages/dashboard/dashboard-content.scss";
@@ -71,7 +71,7 @@ const OVERDUE_DAYS = 30;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 const CURRENCY = "SAR";
-const VESSEL_PAGE_SIZE = 10;
+const TABLE_PAGE_SIZE = 10;
 
 // API status text ("Customs Clearance") to its STATUS_META key.
 const toStatusKey = (status) => status?.toLowerCase().replace(/ /g, "_");
@@ -95,8 +95,7 @@ const Dashboard = () => {
   const [overview, setOverview] = useState(null);
   // Tab and filters live together so any change restarts at page 1.
   const [vesselQuery, setVesselQuery] = useState({ tab: "import", port: "all", client: "all", status: "all", page: 1 });
-  const [crewPort, setCrewPort] = useState("all");
-  const [crewStatus, setCrewStatus] = useState("all");
+  const [crewQuery, setCrewQuery] = useState({ port: "all", status: "all", page: 1 });
   const [crewPeriod, setCrewPeriod] = useState(DEFAULT_PERIOD);
   const [revenueBranch, setRevenueBranch] = useState("all");
   const [revenuePeriod, setRevenuePeriod] = useState(DEFAULT_PERIOD);
@@ -104,6 +103,8 @@ const Dashboard = () => {
   const [year, setYear] = useState(() => new Date().getFullYear());
   const { summary, revenue, getYearData, vesselData, isVesselsLoading, getVessels, clients, getClients } =
     useDashboardReducer();
+  const { crewData, isCrewLoading, getCrewChanges } = useDashboardReducer();
+  const { monthlyCrewRows, getCrewChangeMonthly } = useDashboardReducer();
   const { ports, getPorts } = usePortReducer();
   const [soClient, setSoClient] = useState("all");
   const [soOverdueOnly, setSoOverdueOnly] = useState(false);
@@ -147,28 +148,27 @@ const Dashboard = () => {
       client_id: client === "all" ? undefined : client,
       status: status === "all" ? undefined : status,
       page,
-      limit: VESSEL_PAGE_SIZE,
+      limit: TABLE_PAGE_SIZE,
     });
   }, [vesselQuery, isDomesticTab, getVessels]);
 
   const updateVesselQuery = (changes) => setVesselQuery((query) => ({ ...query, page: 1, ...changes }));
 
-  const crewRows = useMemo(
-    () =>
-      (overview?.crew_changes ?? []).filter(
-        (cc) => matches(crewPort, cc.port) && matches(crewStatus, cc.status)
-      ),
-    [overview, crewPort, crewStatus]
-  );
+  useEffect(() => {
+    const { port, status, page } = crewQuery;
+    getCrewChanges({
+      port_id: port === "all" ? undefined : port,
+      status: status === "all" ? undefined : status,
+      page,
+      limit: TABLE_PAGE_SIZE,
+    });
+  }, [crewQuery, getCrewChanges]);
 
-  const crewStatusOptions = useMemo(
-    () =>
-      uniqueOptions(
-        (overview?.crew_changes ?? []).map((cc) => cc.status),
-        (s) => STATUS_META[s]?.label ?? s
-      ),
-    [overview]
-  );
+  const updateCrewQuery = (changes) => setCrewQuery((query) => ({ ...query, page: 1, ...changes }));
+
+  useEffect(() => {
+    getCrewChangeMonthly();
+  }, [getCrewChangeMonthly]);
 
   const salesOrders = useMemo(() => {
     const today = Date.now();
@@ -206,16 +206,18 @@ const Dashboard = () => {
     return <div className="dashboard-container">Loading dashboard...</div>;
   }
 
-  const crewTrend = filterByPeriod(overview.crew_change_trend, crewPeriod);
+  const crewTrend = filterByPeriod(countByMonth(monthlyCrewRows, year), crewPeriod);
   const branchOptions = overview.branches.map((b) => ({ value: b.key, label: b.name }));
 
   const vesselRows = vesselData?.vessels ?? [];
-  const pagination = vesselData?.pagination;
   const portOptions = (ports ?? []).map((p) => ({ value: p.port_id ?? p.id, label: p.port ?? p.name ?? p.port_name }));
   const clientOptions = clients
     .filter((entity) => entity?.entity_id != null)
     .map((entity) => ({ value: entity.entity_id, label: entity.billing_entity ?? entity.entity_id }));
   const vesselStatusOptions = (vesselData?.statuses ?? []).map((value) => ({ value, label: value }));
+
+  const crewRows = crewData?.crew_changes ?? [];
+  const crewStatusOptions = (crewData?.statuses ?? []).map((value) => ({ value, label: value }));
 
   const currency = revenue?.currency ?? CURRENCY;
   const yearOptions = (revenue?.available_years ?? [year]).map((value) => ({ value, label: value }));
@@ -441,29 +443,12 @@ const Dashboard = () => {
             </table>
           </div>
 
-          {pagination?.total_pages > 1 && (
-            <div className="d-flex justify-content-end align-items-center gap-2 mt-3">
-              <button
-                type="button"
-                className="btn btn-sm btn-outline-secondary"
-                disabled={isVesselsLoading || vesselQuery.page <= 1}
-                onClick={() => updateVesselQuery({ page: vesselQuery.page - 1 })}
-              >
-                Previous
-              </button>
-              <span className="small">
-                Page {pagination.page} of {pagination.total_pages}
-              </span>
-              <button
-                type="button"
-                className="btn btn-sm btn-outline-secondary"
-                disabled={isVesselsLoading || vesselQuery.page >= pagination.total_pages}
-                onClick={() => updateVesselQuery({ page: vesselQuery.page + 1 })}
-              >
-                Next
-              </button>
-            </div>
-          )}
+          <TablePager
+            pagination={vesselData?.pagination}
+            page={vesselQuery.page}
+            disabled={isVesselsLoading}
+            onChange={(page) => updateVesselQuery({ page })}
+          />
         </div>
 
         {/* Crew changes list */}
@@ -475,15 +460,15 @@ const Dashboard = () => {
             </div>
             <div className="dash-filters">
               <FilterSelect
-                value={crewPort}
-                onChange={setCrewPort}
+                value={crewQuery.port}
+                onChange={(port) => updateCrewQuery({ port })}
                 label="Filter by port"
                 allLabel="All Ports"
-                options={PORT_OPTIONS}
+                options={portOptions}
               />
               <FilterSelect
-                value={crewStatus}
-                onChange={setCrewStatus}
+                value={crewQuery.status}
+                onChange={(status) => updateCrewQuery({ status })}
                 label="Filter by status"
                 allLabel="All Statuses"
                 options={crewStatusOptions}
@@ -502,19 +487,19 @@ const Dashboard = () => {
                 </tr>
               </thead>
               <tbody>
-                {crewRows.length === 0 ? (
-                  <EmptyRow colSpan={5} text="No crew changes" />
+                {isCrewLoading || crewRows.length === 0 ? (
+                  <EmptyRow colSpan={5} text={isCrewLoading ? "Loading crew changes..." : "No crew changes"} />
                 ) : (
                   crewRows.map((cc) => (
-                    <tr key={cc.id}>
-                      <td className="dash-table-strong">{cc.vessel}</td>
-                      <td>{PORT_LABELS[cc.port]}</td>
-                      <td>{formatDate(cc.date)}</td>
+                    <tr key={cc.call_id}>
+                      <td className="dash-table-strong">{cc.vessel_name}</td>
+                      <td>{cc.port}</td>
+                      <td>{cc.change_date ? formatDate(cc.change_date) : "—"}</td>
                       <td className="num">
-                        {cc.on_signers} / {cc.off_signers}
+                        {cc.sign_on} / {cc.sign_off}
                       </td>
                       <td>
-                        <StatusBadge status={cc.status} meta={STATUS_META} />
+                        <StatusBadge status={toStatusKey(cc.status)} meta={STATUS_META} />
                       </td>
                     </tr>
                   ))
@@ -522,6 +507,12 @@ const Dashboard = () => {
               </tbody>
             </table>
           </div>
+          <TablePager
+            pagination={crewData?.pagination}
+            page={crewQuery.page}
+            disabled={isCrewLoading}
+            onChange={(page) => updateCrewQuery({ page })}
+          />
         </div>
 
         {/* Crew change trend */}

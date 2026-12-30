@@ -1,4 +1,4 @@
-// summary, revenue_by_branch and vessels_by_port are live. The rest is a mock of GET /api/dashboard/get_overview.
+// summary, revenue_by_branch, vessels_by_port, crew_changes and crew_change_monthly are live. The rest is a mock of GET /api/dashboard/get_overview.
 // Swap the body of getDashboardOverview for:
 //   Gateway.get('dashboard/get_overview', { params })
 // once BE ships the endpoint — response shape below matches the agreed contract.
@@ -11,26 +11,11 @@ const getRevenueByBranch = (year) => Gateway.get('/dashboard/revenue_by_branch',
 
 const getVesselsByPort = (params) => Gateway.get('/dashboard/vessels_by_port', { params });
 
+const getCrewChanges = (params) => Gateway.get('/dashboard/crew_changes', { params });
+
+const getCrewChangeMonthly = (params) => Gateway.get('/dashboard/crew_change_monthly', { params });
+
 const MOCK_OVERVIEW = {
-  crew_changes: [
-    { id: 1, vessel: "MV Gulf Pioneer", port: "jubail", date: "2026-09-29", on_signers: 6, off_signers: 5, status: "in_progress" },
-    { id: 2, vessel: "MV Arabian Star", port: "rt", date: "2026-10-01", on_signers: 4, off_signers: 4, status: "scheduled" },
-    { id: 3, vessel: "MV Ocean Grace", port: "jubail", date: "2026-09-26", on_signers: 8, off_signers: 7, status: "completed" },
-    { id: 4, vessel: "MV Khaleej Trader", port: "rt", date: "2026-10-04", on_signers: 3, off_signers: 3, status: "scheduled" },
-  ],
-
-  crew_change_trend: [
-    { month: "Jan", period: "2026-01", count: 118 },
-    { month: "Feb", period: "2026-02", count: 124 },
-    { month: "Mar", period: "2026-03", count: 131 },
-    { month: "Apr", period: "2026-04", count: 142 },
-    { month: "May", period: "2026-05", count: 128 },
-    { month: "Jun", period: "2026-06", count: 150 },
-    { month: "Jul", period: "2026-07", count: 139 },
-    { month: "Aug", period: "2026-08", count: 147 },
-    { month: "Sep", period: "2026-09", count: 155 },
-  ],
-
   branches: [
     { key: "jubail", name: "Jubail" },
     { key: "dammam", name: "Dammam" },
@@ -82,4 +67,6 @@ export default {
   getSummary,
   getRevenueByBranch,
   getVesselsByPort,
+  getCrewChanges,
+  getCrewChangeMonthly,
 };
