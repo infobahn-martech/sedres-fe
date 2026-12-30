@@ -15,6 +15,7 @@ import { ROUTE_PATHS } from '../../router/paths';
  *                                          | Invoice Management; Settings > My Accounts, Logout
  *   Inhouse Driver 15                      | Dashboard, Trip Management, Settings
  *   Transport Company 16                   | Dashboard, Order/Invoice Management, Settings
+ *   MWP Supervisor 8                       | Dashboard, MWP Management, Settings
  *   Every other role                       | None
  *
  * Menu and submenu names must match the `menu` labels in structure/SideNav.
@@ -31,6 +32,11 @@ export const MASTER_FULL_ACCESS_ROLE_IDS = new Set([
 
 /** Roles limited to specific Master Module menus. */
 export const ROLE_MASTER_MENUS = {
+  [ROLES.MWP_SUPERVISOR]: {
+    Dashboard: true,
+    'MWP Management': true,
+    Settings: ['My Accounts', 'Logout'],
+  },
   [ROLES.TRANSPORT_COORDINATOR]: {
     Dashboard: true,
     'Transport Management': true,
@@ -70,6 +76,7 @@ const MASTER_MENU_PATHS = {
     'Transport Company': '/transport-company',
     'Rules & audit': '/rules-audit',
   },
+  'MWP Management': [ROUTE_PATHS.MWP_MANAGEMENT],
   'Trip Management': ['/trip-management'],
   'Order Management': ['/order-management'],
   'Invoice Management': ['/invoice-management'],

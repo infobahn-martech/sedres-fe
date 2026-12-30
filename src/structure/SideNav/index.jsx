@@ -412,6 +412,13 @@ function SideNav({ isMobileMenuOpen, onCloseMobileMenu, activePortal = null }) {
       icon: entityIcon,
     },
     {
+      menu: 'MWP Management',
+      isDefaultMenu: true,
+      to: ROUTE_PATHS.MWP_MANAGEMENT,
+      icon: checklistIcon,
+      hasPermission: true,
+    },
+    {
       menu: 'Vessel Management',
       isDefaultMenu: true,
       hasPermission: true,
