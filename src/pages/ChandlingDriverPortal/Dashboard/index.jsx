@@ -57,6 +57,7 @@ function ChandlingDriverDashboard() {
             isTableLoading={isDeliveriesLoading}
             emptyMessage="No jobs found"
             expandable
+            tableFirstOnMobile
             rowKey={(row) => row.id}
             renderExpandedRow={(row) => <JobDetails row={row} />}
         />

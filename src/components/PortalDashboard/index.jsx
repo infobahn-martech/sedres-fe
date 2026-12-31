@@ -37,6 +37,7 @@ function PortalDashboard({
     expandable = false,
     rowKey,
     renderExpandedRow,
+    tableFirstOnMobile = false,
 }) {
     const [expandedRowId, setExpandedRowId] = useState(null);
 
@@ -52,7 +53,7 @@ function PortalDashboard({
     const colSpan = (tableColumns?.length ?? 0) + (expandable ? 1 : 0);
 
     return (
-        <div className="dashboard-container portal-dashboard">
+        <div className={`dashboard-container portal-dashboard ${tableFirstOnMobile ? 'portal-dashboard--table-first' : ''}`}>
             <div className="dashboard-header">
                 <h2 className="dashboard-title">{title}</h2>
                 <p className="dashboard-subtitle">{subtitle}</p>
@@ -107,7 +108,7 @@ function PortalDashboard({
             )}
 
             {!!tableColumns && (
-                <div className="vendor-dashboard-section">
+                <div className="vendor-dashboard-section portal-dashboard__table">
                     <div className="vendor-section-header">
                         <h3 className="vendor-section-title">{tableTitle}</h3>
                         {tableHeaderAction}
@@ -160,7 +161,7 @@ function PortalDashboard({
                                                             </td>
                                                         )}
                                                         {tableColumns.map((col, colIdx) => (
-                                                            <td key={colIdx}>
+                                                            <td key={colIdx} data-label={col.label}>
                                                                 {col.render ? (
                                                                     col.render(row)
                                                                 ) : col.isStatus ? (

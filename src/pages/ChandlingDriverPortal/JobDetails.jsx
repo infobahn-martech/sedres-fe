@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { FiCheckCircle, FiClock, FiTruck, FiUser, FiPhone, FiHash, FiEdit2 } from 'react-icons/fi';
+import { FiCheckCircle, FiClock, FiTruck, FiUser, FiPhone, FiHash, FiEdit2, FiRotateCcw, FiChevronRight } from 'react-icons/fi';
 import useChandlingDriverDashboardReducer from '../../store/ChandlingDriverDashboardReducer';
 import { formatDateTime } from '../InhouseDriverPortal/tripRows';
 import DateTimePickerField from '../KanbanBoard/CardFormTabs/shared/components/DateTimePickerField';
@@ -7,7 +7,7 @@ import { notify } from '../../components/Toaster';
 import '../../design/scss/vendor-portal.scss';
 
 const Tile = ({ label, value, icon, tone, action }) => (
-    <div className="trip-details__tile">
+    <div className="trip-details__tile position-relative">
         <span className={`stat-icon stat-icon--${tone}`}>{icon}</span>
         <div className="trip-details__tile-text">
             <p className="trip-details__eyebrow">{label}</p>
@@ -101,7 +101,8 @@ const UndoStep = ({ row, onClose }) => {
 const JobDetails = ({ row }) => {
     const { isSavingStep, updateDeliveryStep } = useChandlingDriverDashboardReducer();
     const [isUndoing, setIsUndoing] = useState(false);
-    const hasTappedStep = row.steps.some(({ datetime }) => datetime);
+    // Only the latest tapped step can be undone, so the undo icon sits on that card.
+    const lastTappedStep = row.steps.findLast(({ datetime }) => datetime)?.step;
 
     const handleNextStep = async () => {
         if (await updateDeliveryStep({ card_id: row.cardId, driver_status: row.nextStep }, row.driverId)) {
@@ -121,29 +122,27 @@ const JobDetails = ({ row }) => {
                         value={formatDateTime(datetime)}
                         icon={datetime ? <FiCheckCircle /> : <FiClock />}
                         tone={datetime ? 'green' : 'amber'}
-                        action={datetime && (
-                            <button type="button" className="btn btn-link btn-sm ms-auto p-0" onClick={() => setEditing(step)} aria-label={`Edit ${step} time`}>
-                                <FiEdit2 />
+                        action={datetime ? (
+                            <div className="d-flex flex-column gap-2 ms-auto">
+                                <button type="button" className="btn btn-link btn-sm p-0" onClick={() => setEditing(step)} aria-label={`Edit ${step} time`}>
+                                    <FiEdit2 />
+                                </button>
+                                {step === lastTappedStep && (
+                                    <button type="button" className="btn btn-link btn-sm p-0 text-danger" onClick={() => setIsUndoing(true)} disabled={isSavingStep} aria-label={`Undo ${step}`} title="Undo last step">
+                                        <FiRotateCcw />
+                                    </button>
+                                )}
+                            </div>
+                        ) : step === row.nextStep && (
+                            // stretched-link makes the whole card clickable.
+                            <button type="button" className="btn btn-link btn-sm p-0 ms-auto stretched-link" onClick={handleNextStep} disabled={isSavingStep} aria-label={`Mark ${step}`}>
+                                <FiChevronRight />
                             </button>
                         )}
                     />
                 ))}
             </div>
             {editingStep && <EditStepTime key={editing} row={row} {...editingStep} onClose={() => setEditing(null)} />}
-        {(row.nextStep || hasTappedStep) && (
-            <div className="d-flex gap-2 flex-wrap">
-                {row.nextStep && (
-                    <button type="button" className="btn btn-primary" onClick={handleNextStep} disabled={isSavingStep}>
-                        {isSavingStep ? 'Saving...' : row.nextStep}
-                    </button>
-                )}
-                {hasTappedStep && (
-                    <button type="button" className="btn btn-outline-danger" onClick={() => setIsUndoing(true)} disabled={isSavingStep}>
-                        Undo last step
-                    </button>
-                )}
-            </div>
-        )}
         {isUndoing && <UndoStep row={row} onClose={() => setIsUndoing(false)} />}
             <div className="trip-details__tiles">
                 <Tile label="Driver" value={row.driverName} icon={<FiUser />} tone="blue" />
