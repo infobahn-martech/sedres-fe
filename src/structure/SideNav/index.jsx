@@ -1170,7 +1170,8 @@ function SideNav({ isMobileMenuOpen, onCloseMobileMenu, activePortal = null }) {
               // Filtered at render time: menuState is a mount-time snapshot.
               .map((e) => {
                 if (e.menu !== 'MWP Management') return e;
-                const subMenus = isMenuGrantedByRole(userProfile, e.menu)
+                // No MWP module from the backend means permissions are not set up for it yet, so show everything.
+                const subMenus = isMenuGrantedByRole(userProfile, e.menu) || !hasModule(PERMISSION_MODULES.MWP_MANAGEMENT)
                   ? e.subMenus
                   : e.subMenus.filter((s) => hasPermission(MWP_TAB_PERMISSIONS[s.tab]));
                 return { ...e, subMenus, hasPermission: subMenus.length > 0 };

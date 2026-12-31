@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { Navigate, useSearchParams } from 'react-router-dom';
 import CommonHeader from '../../components/CommonHeader';
 import usePermissions from '../../shared/hooks/usePermissions';
-import { MWP_TAB_PERMISSIONS } from '../../shared/constants/permissions';
+import { MWP_TAB_PERMISSIONS, PERMISSION_MODULES } from '../../shared/constants/permissions';
 import { ROUTE_PATHS } from '../../router/paths';
 import { isMenuGrantedByRole } from '../../shared/helpers/roleMasterMenuAccess';
 import useAuthReducer from '../../store/AuthReducer';
@@ -29,10 +29,11 @@ function MWPManagement() {
   const getOptions = useMwpReminderReducer((state) => state.getOptions);
   // The section lives in the URL; the sidebar sub menus and the dashboard link to it.
   const [searchParams] = useSearchParams();
-  const { hasPermission } = usePermissions();
+  const { hasPermission, hasModule } = usePermissions();
   // Gated here, not in RouteGuard: it lets MWP Supervisor through before any permission check.
   const userProfile = useAuthReducer((state) => state.userProfile);
-  const grantedByRole = isMenuGrantedByRole(userProfile, 'MWP Management');
+  // No MWP module from the backend means permissions are not set up for it yet, so show everything.
+  const grantedByRole = isMenuGrantedByRole(userProfile, 'MWP Management') || !hasModule(PERMISSION_MODULES.MWP_MANAGEMENT);
   const allowedTabs = TABS.filter((tab) => grantedByRole || hasPermission(MWP_TAB_PERMISSIONS[tab.key]));
   const activeTab = allowedTabs.find((tab) => tab.key === searchParams.get('tab'));
 
