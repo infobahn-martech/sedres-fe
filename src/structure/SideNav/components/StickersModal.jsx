@@ -11,6 +11,7 @@ import useKanbanManagementReducer, {
   isKanbanManagementRowDisabled,
 } from '../../../store/KanbanManagementReducer';
 import { normalizeHexColor } from '../../../components/SedresColorPicker/sedresColorPickerConstants';
+import SettingsSidebar from '../../Header/SettingsSidebar';
 import '../../../design/scss/blockers-modal.scss';
 import '../../../design/scss/structure/side-nav/BlockersListModal.scss';
 
@@ -334,6 +335,7 @@ const StickersModal = ({ show, onClose }) => {
       scrollable
       size="xl"
     >
+      <SettingsSidebar />
       <Modal.Header className="blockers-modal-header">
         <div className="blockers-modal-header-text">
           <Modal.Title className="blockers-modal-title">Stickers</Modal.Title>

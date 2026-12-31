@@ -3,6 +3,7 @@ import { Spinner } from "react-bootstrap";
 import { FiSearch, FiChevronRight, FiEdit2, FiTrash2, FiPlus, FiArrowLeft, FiAlertCircle, FiRotateCcw, FiFileText, FiCopy } from "react-icons/fi";
 import DeleteConfirmationModal from "../../components/DeleteConfirmationModal";
 import { TemplateBuilderBody, buildTabsFromTemplate } from "./CustomTemplateBuilderModal";
+import SettingsSidebar from "../../structure/Header/SettingsSidebar";
 import TemplateCopyPanel from "./TemplateCopyPanel";
 import { buildFieldGrid } from "./templateFieldGrid";
 import TemplateFieldPreview from "./TemplateFieldPreview";
@@ -216,6 +217,7 @@ function CustomTemplateListModal({ show, onClose }) {
         <>
             <div className="cardform-overlay ct-modal-overlay">
                     <div className="cardform-panel">
+                        <SettingsSidebar />
                         <div className="cardform-topbar ctl-modal-topbar">
                             <div>
                                 {viewMode !== "list" && (

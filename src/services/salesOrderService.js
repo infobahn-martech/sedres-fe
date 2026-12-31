@@ -98,6 +98,7 @@ const saveSalesOrderItem = (formData) => Gateway.post("sales_order/save_sales_or
  * @param {number} payload.discount_percentage
  * @param {number} payload.tax_percentage
  * @param {string|number} [payload.vendor_id]
+ * @param {number} [payload.unit_price] - only for lines that were priced 0
  */
 const updateSalesOrderItemAmount = (payload) => Gateway.post("sales_order/update_sales_order_item_amount", payload);
 

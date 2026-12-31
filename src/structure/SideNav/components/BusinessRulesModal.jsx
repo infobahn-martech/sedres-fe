@@ -7,6 +7,7 @@ import BusinessRuleFormModal from './BusinessRuleFormModal';
 import { TRIGGER_CODE_TO_ICON } from './businessRulesData';
 import useBusinessRuleReducer from '../../../store/BusinessRuleReducer';
 import DeleteConfirmationModal from '../../../components/DeleteConfirmationModal';
+import SettingsSidebar from '../../Header/SettingsSidebar';
 import '../../../design/scss/business-rules-modal.scss';
 import '../../../design/scss/structure/side-nav/BlockersListModal.scss';
 
@@ -240,6 +241,7 @@ const BusinessRulesModal = ({ show, onClose, boardName, pickerOnly = false }) =>
         centered
         size="xl"
       >
+        <SettingsSidebar />
         <Modal.Header bsPrefix="business-rules-modal-header">
           <div className="br-modal-header-left">
             {view === 'picker' && (
