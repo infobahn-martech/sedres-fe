@@ -1203,22 +1203,31 @@ function CrewListBatchwisePanel({
             {!hideStepper && !inCrewlistTab && (
               <div className="tb-tabs">
                 <div className="tb-tabs-group">
-                  {LEG_TABS.map(({ key, label }) => (
-                    <button
-                      key={key}
-                      className={`tb-tab${activeLeg === key ? " tb-tab--active" : ""}`}
-                      onClick={() => setActiveLeg(key)}
-                    >
-                      <span
-                        key={`${key}-${activeLeg}`}
-                        className={`tb-tab-vessel-wrap${activeLeg === key ? ` tb-tab-vessel-wrap--${key}-firing` : ""}`}
-                      >
-                        <FaShip size={12} />
-                        <span className="tb-tab-cargo-dot" />
-                      </span>
-                      {label}
-                    </button>
-                  ))}
+                  {batches.flatMap((tabBatch, batchIdx) =>
+                    LEG_TABS.map(({ key, label }) => {
+                      const isActive = activeBatchTab === batchIdx && activeLeg === key;
+                      return (
+                        <button
+                          key={`${tabBatch.id}-${key}`}
+                          type="button"
+                          className={`tb-tab${isActive ? " tb-tab--active" : ""}`}
+                          onClick={() => {
+                            setActiveBatchTab(batchIdx);
+                            setActiveLeg(key);
+                          }}
+                        >
+                          <span
+                            key={String(isActive)}
+                            className={`tb-tab-vessel-wrap${isActive ? ` tb-tab-vessel-wrap--${key}-firing` : ""}`}
+                          >
+                            <FaShip size={12} />
+                            <span className="tb-tab-cargo-dot" />
+                          </span>
+                          {label} {tabBatch.batchLabel ?? `Batch ${batchIdx + 1}`}
+                        </button>
+                      );
+                    })
+                  )}
                 </div>
               </div>
             )}

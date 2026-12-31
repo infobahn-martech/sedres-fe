@@ -209,6 +209,7 @@ $tb-space-2xl:  32px;
 
 .tb-tabs-group {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 

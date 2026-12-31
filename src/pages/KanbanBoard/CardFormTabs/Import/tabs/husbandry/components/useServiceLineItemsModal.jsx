@@ -56,8 +56,10 @@ export const extractSavedLineItems = (response) => {
  *   const { showSavedLineItems, lineItemsModal } = useServiceLineItemsModal(callId);
  *   ... const response = await save(); showSavedLineItems(response);
  *   ... return (<>{form}{lineItemsModal}</>);
+ *
+ * openWhenEmpty: still open (with an empty list, to add items) when the save returned no lines.
  */
-export function useServiceLineItemsModal(callId, { onClosed } = {}) {
+export function useServiceLineItemsModal(callId, { onClosed, openWhenEmpty = false } = {}) {
   const [saved, setSaved] = useState(null);
   // Billing entity for the Add Item form, same source the Sales Order tab uses.
   const { detail: callDetail } = useCallDetail(callId);
@@ -67,12 +69,13 @@ export function useServiceLineItemsModal(callId, { onClosed } = {}) {
   const showSavedLineItems = useCallback(
     (response) => {
       if (!callId) return false;
-      const lineItems = extractSavedLineItems(response);
+      const lineItems =
+        extractSavedLineItems(response) ?? (openWhenEmpty ? { items: [], salesOrderNo: "" } : null);
       if (!lineItems) return false;
       setSaved(lineItems);
       return true;
     },
-    [callId]
+    [callId, openWhenEmpty]
   );
 
   const handleDone = useCallback(() => {
@@ -87,7 +90,9 @@ export function useServiceLineItemsModal(callId, { onClosed } = {}) {
       initialItems={saved.items}
       title="Sales Order Line Items"
       subtitle={
-        saved.salesOrderNo
+        saved.items.length === 0
+          ? "No line items were added for this request. Add items, then confirm."
+          : saved.salesOrderNo
           ? `${saved.salesOrderNo} · added for this request. Remove items or add more, then confirm.`
           : "Added for this request. Remove items or add more, then confirm."
       }

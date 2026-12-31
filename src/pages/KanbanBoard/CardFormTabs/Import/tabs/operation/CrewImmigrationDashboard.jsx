@@ -5,6 +5,7 @@ import CardFormEmptyState from "../../../shared/components/CardFormEmptyState";
 import CrewListUploadBox from "../husbandry/components/CrewListUploadBox";
 import CrewUploadDropzones from "../husbandry/components/CrewUploadDropzones";
 import LaunchHireInlineForm from "../husbandry/components/LaunchHireInlineForm";
+import { useServiceLineItemsModal } from "../husbandry/components/useServiceLineItemsModal";
 import DeleteConfirmationModal from "@/components/DeleteConfirmationModal";
 import PremiumSelect from "@/components/form/PremiumSelect";
 import DatePickerField from "../../../shared/components/DatePickerField";
@@ -243,6 +244,10 @@ const CrewImmigrationDashboard = ({ card, formValues, cardColor }) => {
   const nationalities = useCommonReducer((state) => state.nationalities);
   const fetchAllNationalities = useCommonReducer((state) => state.fetchAllNationalities);
   const createCrewImmigrationBooking = useLaunchHireServiceReducer((state) => state.createCrewImmigrationBooking);
+  const { showSavedLineItems, lineItemsModal } = useServiceLineItemsModal(
+    Number(formValues?.call_id ?? formValues?.callId ?? card?.call_id ?? card?.callId),
+    { openWhenEmpty: true }
+  );
 
   const [uploadSteps, setUploadSteps] = useState(() => createUploadSteps());
   const [deletingFileKey, setDeletingFileKey] = useState(null);
@@ -806,7 +811,7 @@ const CrewImmigrationDashboard = ({ card, formValues, cardColor }) => {
         return;
       }
 
-      await createCrewImmigrationBooking({
+      const response = await createCrewImmigrationBooking({
         call_id: resolvedCallId,
         booking_datetime: buildApiDateTime(launchDate, launchTime),
         batches: launchBatches,
@@ -816,6 +821,7 @@ const CrewImmigrationDashboard = ({ card, formValues, cardColor }) => {
       notify("Launch hire request submitted successfully.", "success");
       resetLaunchHireForm();
       setLaunchHireRequested(true);
+      showSavedLineItems(response);
     } catch (err) {
       notify(err?.response?.data?.message ?? "Failed to submit launch hire request. Please try again.", "error");
     } finally {
@@ -1339,6 +1345,8 @@ const CrewImmigrationDashboard = ({ card, formValues, cardColor }) => {
         deleteText={`Are you sure you want to delete ${filePendingDelete?.crew_file || "this file"}?`}
         isLoading={Boolean(deletingFileKey)}
       />
+
+      {lineItemsModal}
     </div>
   );
 };
