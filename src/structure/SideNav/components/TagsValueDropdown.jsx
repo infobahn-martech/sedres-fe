@@ -74,7 +74,7 @@ function TagsValueDropdown({ value, onChange }) {
             if (!tag) return null;
             return (
               <span key={tagId} className="business-rule-form-tag-pill">
-                {tag.color_code && <OptionColorBadge colorCode={tag.color_code} />}
+                {tag.color_code && <OptionColorBadge colorCode={tag.color_code} iconName="FiTag" />}
                 {tag.label}
                 <button
                   type="button"
@@ -118,7 +118,7 @@ function TagsValueDropdown({ value, onChange }) {
                     className={`br-owner-picker-row-btn${selectedIds.includes(String(tag.id)) ? ' br-owner-picker-row-btn--selected' : ''}`}
                     onClick={() => toggleTag(tag.id)}
                   >
-                    <OptionColorBadge colorCode={tag.color_code} />
+                    <OptionColorBadge colorCode={tag.color_code} iconName="FiTag" />
                     <span className="br-owner-picker-row-name">{tag.label}</span>
                   </button>
                 </div>

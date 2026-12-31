@@ -38,13 +38,13 @@ const toSelectOptions = (options) =>
 
 // Same list for the text-style dropdown: keeps each option's colour and icon, and adds the
 // leading "Not Set" entry that clears the value.
-const toChoiceOptions = (options) => [
+const toChoiceOptions = (options, fallbackIconName) => [
   { value: '', label: NOT_SET_LABEL },
   ...options.map((opt) => ({
     value: String(opt.option_value),
     label: opt.option_label,
     colorCode: opt.color_code ?? undefined,
-    iconName: opt.icon_name ?? undefined,
+    iconName: opt.icon_name ?? fallbackIconName,
   })),
 ];
 
@@ -110,7 +110,7 @@ function ValueControl({ details, operator, options, value, savedLabel, onChange,
   }
 
   if (fieldType === 'dropdown' || fieldType === 'radio') {
-    const choiceOptions = isYesNoDropdown && ariaLabel ? toYesNoStateOptions(options, ariaLabel) : toChoiceOptions(options);
+    const choiceOptions = isYesNoDropdown && ariaLabel ? toYesNoStateOptions(options, ariaLabel) : toChoiceOptions(options, ariaLabel?.toLowerCase() === 'tags' ? 'FiTag' : undefined);
     const selectedChoice = choiceOptions.find((o) => o.value === String(value ?? ''));
     return (
       <InlineTextDropdown
