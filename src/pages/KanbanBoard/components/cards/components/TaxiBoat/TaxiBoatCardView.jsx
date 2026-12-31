@@ -1774,7 +1774,6 @@ function TaxiBoatCardView({ card, userRoleId = null }) {
       seamanBookNo: c.seamanBookNo ?? "—",
     }));
   });
-  const crewFromCard = Array.isArray(card?.crew) && card.crew.length > 0;
 
   // Scenario A: Crew Change — own timestamps + print/upload
   const [crewTs, setCrewTs]               = useState(() => makeTsState(STANDARD_TIMESTAMPS.map((t) => t.key)));
@@ -2159,6 +2158,10 @@ function TaxiBoatCardView({ card, userRoleId = null }) {
     );
   }
 
+  // get_taxiboat_booking_detail carries the crew change lists as sign_on / sign_off.
+  const signList = taxiboatBookingDetail?.[signMode === "sign-on" ? "sign_on" : "sign_off"];
+  const crewChangeRows = Array.isArray(signList) ? signList.map(normalizeImmigrationCrewRow) : (parsedCrewRows ?? []);
+
   // Print/Upload actions for the generic Movement Timestamps section — rendered inside
   // TimestampSummaryTable's header (top-right, next to the "Timestamps Summary" title)
   // instead of below the table.
@@ -2229,7 +2232,7 @@ function TaxiBoatCardView({ card, userRoleId = null }) {
         // Batchwise crew header only makes sense for immigration-style multi-batch trips —
         // the new read-only item_type listings (material/transport/medical/hotel/third-party)
         // render their own section below instead.
-        !hasNewItemTypeListing && (
+        !hasNewItemTypeListing && !isCrewChange && (
           <CrewListBatchwisePanel
             batches={batches}
             setBatches={setBatches}
@@ -2316,13 +2319,10 @@ function TaxiBoatCardView({ card, userRoleId = null }) {
               {signMode === "sign-on" ? "Crew boarding the vessel" : "Crew disembarking the vessel"}
             </span>
           </div>
-          {parsedCrewRows && (
-            <>
-              <span className="tb-ai-parse-status">
-                {crewFromCard
-                  ? `From operator card — ${parsedCrewRows.length} crew members`
-                  : `AI parsed — ${parsedCrewRows.length} crew members found`}
-              </span>
+          <span className="tb-ai-parse-status">
+            {crewChangeRows.length} crew members
+          </span>
+          {crewChangeRows.length > 0 && (
               <div className="tb-crew-table-wrapper">
                 <table className="tb-crew-table">
                   <thead>
@@ -2335,7 +2335,7 @@ function TaxiBoatCardView({ card, userRoleId = null }) {
                     </tr>
                   </thead>
                   <tbody>
-                    {parsedCrewRows.map((row, i) => (
+                    {crewChangeRows.map((row, i) => (
                       <tr key={i}>
                         <td>{i + 1}</td>
                         <td>{row.name}</td>
@@ -2347,7 +2347,6 @@ function TaxiBoatCardView({ card, userRoleId = null }) {
                   </tbody>
                 </table>
               </div>
-            </>
           )}
           <h3 className="tb-section-title">Movement Timestamps</h3>
           <TimestampStepper
