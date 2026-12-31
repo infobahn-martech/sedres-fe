@@ -16,6 +16,7 @@ const useExportApprovalReducer = create((set) => ({
   details: null,
   branches: [],
   loadingBranches: false,
+  clearExportApprovalDetails: () => set({ details: null }),
   getExportApprovalDetails: async (callId) => {
     if (!callId) return;
     try {

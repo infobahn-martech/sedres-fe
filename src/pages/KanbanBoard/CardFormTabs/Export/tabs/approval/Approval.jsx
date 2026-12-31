@@ -106,10 +106,10 @@
   };
 
 // role_ids allowed to edit each Export Approval section. Update only this map
-// when role assignments change. Credit Controller = DA (22),
-// Manager = Port Manager (1) or Port Operator (2), CEO = 23.
+// when role assignments change. Credit Controller = DA Supervisor (22) or
+// DA Coordinator (26), Manager = Port Manager (1) or Port Operator (2), CEO = 23.
 const EXPORT_APPROVAL_SECTION_ROLES = Object.freeze({
-  creditController: ["22"],
+  creditController: ["22", "26"],
   manager: ["1", "2"],
   ceo: ["23"],
 });
@@ -224,18 +224,21 @@ const createEmptyPartySection = () => ({
       ceo_documents: ceoDocuments,
     };
 
+    // No button clicked = Credit Controller autosave. A button click = only that
+    // stage's own section and files, so other roles' comments are not overwritten.
+    const clickedStage = Object.keys(overrideSections)[0] ?? null;
+    const sectionsToSend =
+      !clickedStage || clickedStage === "credit_controller"
+        ? ["basic_details", "vessel_owner", "vessel_principal", "vessel_charterer", "credit_controller"]
+        : [clickedStage];
+
     const formData = new FormData();
     formData.append("call_id", callId == null ? "" : String(callId));
-    appendFormDataSection(formData, "basic_details", payload.basic_details);
-    appendFormDataSection(formData, "vessel_owner", payload.vessel_owner);
-    appendFormDataSection(formData, "vessel_principal", payload.vessel_principal);
-    appendFormDataSection(formData, "vessel_charterer", payload.vessel_charterer);
-    appendFormDataSection(formData, "credit_controller", payload.credit_controller);
-    appendFormDataSection(formData, "manager_ofm", payload.manager_ofm);
-    appendFormDataSection(formData, "ceo", payload.ceo);
-    Object.entries(files).forEach(([key, fileList]) => {
-      (fileList || []).forEach((file) => formData.append(`${key}[]`, file));
-    });
+    sectionsToSend.forEach((key) => appendFormDataSection(formData, key, payload[key]));
+    if (clickedStage) {
+      const filesKey = `${clickedStage}_documents`;
+      (files[filesKey] || []).forEach((file) => formData.append(`${filesKey}[]`, file));
+    }
     return formData;
   };
 
@@ -635,7 +638,7 @@ const createEmptyPartySection = () => ({
               value={values.vesselCountUnderAgency}
               onChange={(e) => onChange("vesselCountUnderAgency", e.target.value)}
               placeholder={fields.vesselCountPlaceholder}
-              readOnly={fieldsDisabled}
+              readOnly
             />
           </FormField>
           <FormField label={fields.outstandingLabel}>
@@ -809,7 +812,7 @@ const createEmptyPartySection = () => ({
     // Branch and the vessel party fields autosave on every change, and the
     // backend rejects that save for roles without access ("You do not have
     // access to do this"), so they are editable by the Credit Controller only.
-    const canEditSharedDetails = isControllerRole;
+    const canEditSharedDetails = isControllerRole && Boolean(details);
 
     // CEO's "On Hold" action records ceo.status as "on_hold" — read directly
     // off that section instead of workflow.current_stage, which the backend
@@ -831,7 +834,7 @@ const createEmptyPartySection = () => ({
     // creditControllerApproved or the stage has moved on
     // (!stageActive.credit_controller), the fieldsDisabled/hideActions checks
     // below lock it.
-    const canEditCreditControllerSection = isControllerRole;
+    const canEditCreditControllerSection = isControllerRole && Boolean(details);
 
     // "Approved" doesn't advance the effective stage (only "proceed_to_*"
     // does), so stageActive alone can't stop the Approved button from being
@@ -846,18 +849,22 @@ const createEmptyPartySection = () => ({
       }
     }, [callId, isPreview, getExportApprovalDetails]);
 
+    // Drop this card's details on close so the next card never hydrates from them.
+    const clearExportApprovalDetails = useExportApprovalReducer(
+      (state) => state.clearExportApprovalDetails
+    );
+    useEffect(() => () => clearExportApprovalDetails(), [clearExportApprovalDetails]);
+
     useEffect(() => {
       if (!isPreview) fetchBranches();
     }, [isPreview, fetchBranches]);
 
-    // Skips the very next autosave-triggering effect run — used whenever form
-    // state is being programmatically hydrated (initial mount, data reload)
-    // rather than typed by the user.
-    const skipNextAutoSaveRef = useRef(true);
+    // True only after the user types; programmatic hydration never autosaves.
+    const userEditedRef = useRef(false);
 
     useEffect(() => {
       if (!details) return;
-      skipNextAutoSaveRef.current = true;
+      userEditedRef.current = false;
 
       const basic = details.basic_details || {};
       const { date: vesselEtdDate, time: vesselEtdTime } = splitApiDateTimeParts(
@@ -915,8 +922,19 @@ const createEmptyPartySection = () => ({
         // reducer's own toast in that case so only one shows.
         const hasCustomMessage = Boolean(actionOverride?.successMessage);
         return saveExportApprovalDetails(callId, payload, { silent: !actionOverride || hasCustomMessage })
-          .then(() => {
-            setSaveStatus("saved");
+          .then((data) => {
+            // status is "success" even when a file is rejected.
+            const uploadErrors = Object.values(data?.upload_errors ?? {}).flat();
+            if (uploadErrors.length > 0) {
+              setSaveStatus("error");
+              useAlertReducer.getState().error(`File not uploaded: ${uploadErrors.join(", ")}`);
+            } else {
+              setSaveStatus("saved");
+            }
+            // Clear sent files so a later click does not upload them again.
+            if (actionOverride?.sections?.credit_controller) setCreditControllerDocuments([]);
+            if (actionOverride?.sections?.manager_ofm) setManagerDocuments([]);
+            if (actionOverride?.sections?.ceo) setCeoDocuments([]);
             if (hasCustomMessage) {
               const { success } = useAlertReducer.getState();
               success(actionOverride.successMessage);
@@ -957,11 +975,7 @@ const createEmptyPartySection = () => ({
     // vessel party sections so a refresh keeps the typed text. Manager and CEO
     // comments still persist only via their own action buttons.
     useEffect(() => {
-      if (skipNextAutoSaveRef.current) {
-        skipNextAutoSaveRef.current = false;
-        return;
-      }
-      if (!canEditSharedDetails) return;
+      if (!userEditedRef.current || !canEditSharedDetails) return;
       debouncedAutoSave();
     }, [
       canEditSharedDetails,
@@ -1007,18 +1021,22 @@ const createEmptyPartySection = () => ({
     }, [debouncedAutoSave, runSave]);
 
     const handleBasicChange = useCallback((field, value) => {
+      userEditedRef.current = true;
       setBasicDetails((prev) => ({ ...prev, [field]: value }));
     }, []);
 
     const handleVesselOwnerChange = useCallback((field, value) => {
+      userEditedRef.current = true;
       setVesselOwner((prev) => ({ ...prev, [field]: value }));
     }, []);
 
     const handleVesselPrincipalChange = useCallback((field, value) => {
+      userEditedRef.current = true;
       setVesselPrincipal((prev) => ({ ...prev, [field]: value }));
     }, []);
 
     const handleVesselChartererChange = useCallback((field, value) => {
+      userEditedRef.current = true;
       setVesselCharterer((prev) => ({ ...prev, [field]: value }));
     }, []);
 
@@ -1096,7 +1114,10 @@ const createEmptyPartySection = () => ({
                     </>
                   }
                   commentsValue={creditControllerRemarks}
-                  onCommentsChange={(e) => setCreditControllerRemarks(e.target.value)}
+                  onCommentsChange={(e) => {
+                    userEditedRef.current = true;
+                    setCreditControllerRemarks(e.target.value);
+                  }}
                   commentsPlaceholder="Enter remarks / recommendation from Credit Controller"
                   documents={creditControllerDocuments}
                   onDocumentsChange={setCreditControllerDocuments}
