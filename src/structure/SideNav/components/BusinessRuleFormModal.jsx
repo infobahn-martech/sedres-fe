@@ -5349,6 +5349,12 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
   useEffect(() => {
     if (ruleBoardIds && boardChoiceFieldIds) boardChoiceFieldIds.split(',').forEach((id) => getBoardChoices(id, ruleBoardIds));
   }, [ruleBoardIds, boardChoiceFieldIds]);
+  // AND rows: each regular field's choices for the rule's boards, loaded again when the Board rows change
+  const andRegularFieldIds = conditions.filter((c) => c.fieldType === 'regular' && c.fieldId != null).map((c) => c.fieldId).join(',');
+  useEffect(() => {
+    if (!show || !ruleBoardIds || !andRegularFieldIds) return;
+    andRegularFieldIds.split(',').forEach((id) => getBoardChoices(id, ruleBoardIds));
+  }, [show, ruleBoardIds, andRegularFieldIds]);
 
   // Empty while the boards' list is still loading; every row when there is no list to filter by.
   const onRuleBoards = (rows, idKey, actionKey) => {
@@ -6668,8 +6674,7 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
     }
 
     if (fieldType && fieldId != null) {
-      const selectedBoardIds = boardConditionRows.map((row) => row.boardId).filter(Boolean).join(',');
-      getFieldDetails(fieldType, fieldId, { boardIds: selectedBoardIds });
+      getFieldDetails(fieldType, fieldId);
     }
   };
 
@@ -8101,7 +8106,12 @@ function BusinessRuleFormModal({ show, rule: ruleProp, businessRuleId, boardName
                     (c) => cond.fieldType === 'regular' && String(c.fieldId) === String(cond.fieldId)
                   );
                   const detailsKey = cond.fieldType && cond.fieldId != null ? `${cond.fieldType}-${cond.fieldId}` : null;
-                  const details = detailsKey ? fieldDetailsByKey[detailsKey] : null;
+                  const fullDetails = detailsKey ? fieldDetailsByKey[detailsKey] : null;
+                  // A list field shows only the choices of the rule's boards (full list until those arrive)
+                  const boardOptions = cond.fieldType === 'regular' && ruleBoardIds ? boardChoicesByKey[`${cond.fieldId}:${ruleBoardIds}`] : undefined;
+                  const details = fullDetails && fullDetails.option_source === 'list' && Array.isArray(boardOptions)
+                    ? { ...fullDetails, options: boardOptions }
+                    : fullDetails;
                   const detailsLoading = detailsKey ? Boolean(isLoadingFieldDetails[detailsKey]) : false;
                   const operators = getConditionOperators(details, cond.desiredOperatorLabel);
                   const showOperator = operators.length > 0 && Number(details?.has_operator) !== 0;
