@@ -103,6 +103,11 @@ function getAllowedMenus(user) {
   return roleId ? ROLE_MASTER_MENUS[roleId] : null;
 }
 
+/** True when a limited role is granted the menu by its own config, whatever the backend permissions say. */
+export function isMenuGrantedByRole(user, menuName) {
+  return Boolean(getAllowedMenus(user)?.[menuName]);
+}
+
 /** True when the user's role has a limited Master Module menu config. */
 export function hasMasterModuleAccess(user) {
   return getAllowedMenus(user) !== null;

@@ -4,6 +4,8 @@ import CommonHeader from '../../components/CommonHeader';
 import usePermissions from '../../shared/hooks/usePermissions';
 import { MWP_TAB_PERMISSIONS } from '../../shared/constants/permissions';
 import { ROUTE_PATHS } from '../../router/paths';
+import { isMenuGrantedByRole } from '../../shared/helpers/roleMasterMenuAccess';
+import useAuthReducer from '../../store/AuthReducer';
 import useMwpReminderReducer from '../../store/MwpReminderReducer';
 import VesselsTab from './VesselsTab';
 import NotificationsTab from './NotificationsTab';
@@ -29,7 +31,9 @@ function MWPManagement() {
   const [searchParams] = useSearchParams();
   const { hasPermission } = usePermissions();
   // Gated here, not in RouteGuard: it lets MWP Supervisor through before any permission check.
-  const allowedTabs = TABS.filter((tab) => hasPermission(MWP_TAB_PERMISSIONS[tab.key]));
+  const userProfile = useAuthReducer((state) => state.userProfile);
+  const grantedByRole = isMenuGrantedByRole(userProfile, 'MWP Management');
+  const allowedTabs = TABS.filter((tab) => grantedByRole || hasPermission(MWP_TAB_PERMISSIONS[tab.key]));
   const activeTab = allowedTabs.find((tab) => tab.key === searchParams.get('tab'));
 
   useEffect(() => {
