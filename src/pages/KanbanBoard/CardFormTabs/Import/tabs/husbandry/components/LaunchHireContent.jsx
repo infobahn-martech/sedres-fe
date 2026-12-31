@@ -6,8 +6,6 @@ import { notify } from "@/components/Toaster";
 import { FormSection, FormField, FormSelect, FormGroup, PremiumCardHeader, ReactQuillEditor } from "./Husbandry.components";
 import AttachmentsList from "../../appointment/AttachmentsList";
 import HusbandryServiceRequestsTable from "./HusbandryServiceRequestsTable";
-import CrewSelectionField from "./CrewSelectionField";
-import { manualCrewIdsField, manualCrewIdsFromChange, resolveCrewPayloadIds } from "./crewPayloadIds";
 import { useRequestEmailCrewValidation } from "./useRequestEmailCrewValidation";
 import { useServiceLineItemsModal } from "./useServiceLineItemsModal";
 import { getApiMessage } from "./apiMessage";
@@ -22,6 +20,7 @@ const REQUEST_EMAIL_EXT_RE = /\.(msg|eml|pdf|doc|docx)$/i;
 const REQUEST_EMAIL_TYPE_WARNING = "Only .msg, .eml, .pdf, .doc, .docx files are allowed for request email.";
 
 const DRAFT_FIELDS = {
+  launchHireServiceId: "",
   launchHireLocation: "",
   launchHireBookingDate: "",
   launchHireBookingTime: "",
@@ -72,16 +71,15 @@ const LaunchHireContent = ({
   card,
   onLaunchHireSaved,
   onRequestCountChange,
-  onGoToCrew,
-  crewUploadMode = false,
 }) => {
   const callId = formValues.call_id || formValues.callId || formValues.card_call_id || card?.call_id || card?.id;
   const { errors: fieldErrors, validate, resetValidation } = useRequestEmailCrewValidation(formValues, {
     requestEmailField: "launchHireRequestEmailFile",
-    crewField: "launchHireSelectedCrew",
   });
   const { showSavedLineItems, lineItemsModal } = useServiceLineItemsModal(callId);
   const { launchHireRequests, isLoadingRequests, getLaunchHireRequests, createCrewChangeBooking } = useLaunchHireServiceReducer();
+  const { serviceData, getLaunchHireServiceData } = useLaunchHireServiceReducer();
+  const serviceOptions = serviceData.map((s) => ({ value: String(s.launchhire_service_id), label: s.service_name }));
   const [saving, setSaving] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [isDraggingEmail, setIsDraggingEmail] = useState(false);
@@ -99,11 +97,15 @@ const LaunchHireContent = ({
   }, [callId, getLaunchHireRequests]);
 
   useEffect(() => {
+    // shortcut: single page of 1000 services, add server search if the master list outgrows it
+    void getLaunchHireServiceData({ page: 1, limit: 1000 });
+  }, [getLaunchHireServiceData]);
+
+  useEffect(() => {
     onRequestCountChange?.(launchHireRequests.length);
   }, [launchHireRequests, onRequestCountChange]);
 
   // Discard any draft entered on a previous visit — this tab always opens blank.
-  // Crew is kept so a selection assigned from the Crew Management dashboard carries over.
   useEffect(() => {
     resetDraft();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -160,6 +162,10 @@ const LaunchHireContent = ({
     const requestEmailFile = (formValues.launchHireRequestEmailFile || [])
       .map((a) => a?.file ?? a)
       .find((f) => f instanceof File);
+    if (!formValues.launchHireServiceId) {
+      notify("Please select a launch hire service.", "error", "top-center");
+      return;
+    }
     if (!formValues.launchHireLocation) {
       notify("Please select a location.", "error", "top-center");
       return;
@@ -170,15 +176,11 @@ const LaunchHireContent = ({
       return;
     }
 
-    const crewPayload = resolveCrewPayloadIds(
-      formValues.launchHireSelectedCrew,
-      formValues[manualCrewIdsField("launchHireSelectedCrew")]
-    );
     const formData = new FormData();
     formData.append("call_id", callId);
     formData.append("booking_datetime", bookingDatetime);
     formData.append("location", formValues.launchHireLocation);
-    formData.append(crewPayload.listKey, JSON.stringify(crewPayload.ids));
+    formData.append("launch_hire_service_id", formValues.launchHireServiceId);
     formData.append("request_email", requestEmailFile);
     formData.append("remarks", formValues.launchHireDescription || "");
     (formValues.launchHireDocuments || [])
@@ -193,8 +195,6 @@ const LaunchHireContent = ({
       resetValidation();
       showSavedLineItems(response);
       resetDraft();
-      setField("launchHireSelectedCrew", []);
-      setField(manualCrewIdsField("launchHireSelectedCrew"), null);
       onLaunchHireSaved?.();
       await getLaunchHireRequests(callId);
     } catch (err) {
@@ -275,18 +275,16 @@ const LaunchHireContent = ({
                     </FormField>
                   </FormGroup>
 
-                  <CrewSelectionField
-                    callId={callId ? String(callId) : ""}
-                    selected={formValues.launchHireSelectedCrew || []}
-                    onChange={(ids, meta) => {
-                      setField("launchHireSelectedCrew", ids);
-                      setField(manualCrewIdsField("launchHireSelectedCrew"), manualCrewIdsFromChange(meta));
-                    }}
-                    accent={LAUNCH_HIRE_ACCENT}
-                    onGoToCrew={onGoToCrew}
-                    uploadMode={crewUploadMode}
-                    error={fieldErrors.crew}
-                  />
+                  <FormGroup icon="list" label="Launch Hire Service *" accent={LAUNCH_HIRE_ACCENT}>
+                    <FormField>
+                      <FormSelect
+                        value={formValues.launchHireServiceId || ""}
+                        onChange={handleChange("launchHireServiceId")}
+                        options={serviceOptions}
+                        placeholder="Select launch hire service..."
+                      />
+                    </FormField>
+                  </FormGroup>
 
                   <FormGroup icon="folder" label="Documents" accent={LAUNCH_HIRE_ACCENT}>
                     <FormField className="cf-field-full">
@@ -370,8 +368,6 @@ LaunchHireContent.propTypes = {
   card: PropTypes.object,
   onLaunchHireSaved: PropTypes.func,
   onRequestCountChange: PropTypes.func,
-  onGoToCrew: PropTypes.func,
-  crewUploadMode: PropTypes.bool,
 };
 
 export default LaunchHireContent;
