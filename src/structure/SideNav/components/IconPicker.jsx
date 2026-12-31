@@ -1,105 +1,47 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import PropTypes from 'prop-types';
+import * as LuIcons from 'react-icons/lu';
 import DynamicIcon from './DynamicIcon';
+import './IconPicker.scss';
 
-/** Curated react-icons/fi + react-icons/lu exports (names must match package exports). */
-const ICON_PICKER_OPTIONS = [
-    { key: 'FiGrid', category: 'General', label: 'Grid' },
-    { key: 'FiLayers', category: 'General', label: 'Layers' },
-    { key: 'FiHome', category: 'General', label: 'Home' },
-    { key: 'FiSearch', category: 'General', label: 'Search' },
-    { key: 'FiSettings', category: 'Settings', label: 'Settings' },
-    { key: 'FiTool', category: 'Settings', label: 'Tool' },
-    { key: 'FiBell', category: 'Communication', label: 'Bell' },
-    { key: 'FiMessageCircle', category: 'Communication', label: 'Message' },
-    { key: 'FiMessageSquare', category: 'Communication', label: 'Message square' },
-    { key: 'FiMail', category: 'Communication', label: 'Mail' },
-    { key: 'FiPhone', category: 'Communication', label: 'Phone' },
-    { key: 'FiSend', category: 'Communication', label: 'Send' },
-    { key: 'FiMic', category: 'Communication', label: 'Mic' },
-    { key: 'FiVideo', category: 'Communication', label: 'Video' },
-    { key: 'FiCamera', category: 'Communication', label: 'Camera' },
-    { key: 'FiWifi', category: 'Communication', label: 'WiFi' },
-    { key: 'LuHeadphones', category: 'Communication', label: 'Headphones' },
-    { key: 'LuMegaphone', category: 'Communication', label: 'Megaphone' },
-    { key: 'FiUser', category: 'User', label: 'User' },
-    { key: 'FiUsers', category: 'User', label: 'Users' },
-    { key: 'FiBriefcase', category: 'User', label: 'Briefcase' },
-    { key: 'FiFile', category: 'Document', label: 'File' },
-    { key: 'FiFileText', category: 'Document', label: 'File text' },
-    { key: 'FiFolder', category: 'Document', label: 'Folder' },
-    { key: 'FiClipboard', category: 'Document', label: 'Clipboard' },
-    { key: 'FiPaperclip', category: 'Document', label: 'Paperclip' },
-    { key: 'LuBookOpen', category: 'Document', label: 'Book' },
-    { key: 'LuClipboardList', category: 'Document', label: 'Checklist' },
-    { key: 'FiCalendar', category: 'Calendar', label: 'Calendar' },
-    { key: 'LuCalendarClock', category: 'Calendar', label: 'Calendar clock' },
-    { key: 'LuHourglass', category: 'Calendar', label: 'Hourglass' },
-    { key: 'FiGlobe', category: 'Location', label: 'Globe' },
-    { key: 'LuMapPin', category: 'Location', label: 'Map pin' },
-    { key: 'LuNavigation', category: 'Location', label: 'Navigation' },
-    { key: 'FiAnchor', category: 'Maritime', label: 'Anchor' },
-    { key: 'LuShip', category: 'Maritime', label: 'Ship' },
-    { key: 'LuShipWheel', category: 'Maritime', label: 'Ship wheel' },
-    { key: 'LuLifeBuoy', category: 'Maritime', label: 'Life buoy' },
-    { key: 'LuWarehouse', category: 'Maritime', label: 'Warehouse' },
-    { key: 'LuTowerControl', category: 'Maritime', label: 'Tower' },
-    { key: 'LuPlane', category: 'Travel', label: 'Plane' },
-    { key: 'LuTrainFront', category: 'Travel', label: 'Train' },
-    { key: 'LuCar', category: 'Travel', label: 'Car' },
-    { key: 'FiTruck', category: 'Travel', label: 'Truck' },
-    { key: 'FiPackage', category: 'Travel', label: 'Package' },
-    { key: 'FiLock', category: 'Security', label: 'Lock' },
-    { key: 'FiUnlock', category: 'Security', label: 'Unlock' },
-    { key: 'LuShield', category: 'Security', label: 'Shield' },
-    { key: 'FiAlertTriangle', category: 'Warning', label: 'Warning' },
-    { key: 'LuBug', category: 'Warning', label: 'Bug' },
-    { key: 'FiHeart', category: 'General', label: 'Heart' },
-    { key: 'FiStar', category: 'General', label: 'Star' },
-    { key: 'LuSparkles', category: 'General', label: 'Sparkles' },
-    { key: 'LuRocket', category: 'General', label: 'Rocket' },
-    { key: 'FiCheck', category: 'Actions', label: 'Check' },
-    { key: 'FiX', category: 'Actions', label: 'Close' },
-    { key: 'FiPlus', category: 'Actions', label: 'Plus' },
-    { key: 'FiUpload', category: 'Actions', label: 'Upload' },
-    { key: 'FiDownload', category: 'Actions', label: 'Download' },
-    { key: 'LuCloudUpload', category: 'Actions', label: 'Cloud upload' },
-    { key: 'LuCloudDownload', category: 'Actions', label: 'Cloud download' },
-    { key: 'LuUsb', category: 'Hardware', label: 'USB' },
-    { key: 'LuCpu', category: 'Hardware', label: 'CPU' },
-    { key: 'LuDatabase', category: 'Hardware', label: 'Database' },
-    { key: 'LuServer', category: 'Hardware', label: 'Server' },
-    { key: 'LuTerminal', category: 'Hardware', label: 'Terminal' },
-    { key: 'LuCode', category: 'Hardware', label: 'Code' },
-    { key: 'LuBuilding2', category: 'Business', label: 'Building' },
-    { key: 'LuSun', category: 'General', label: 'Sun' },
-    { key: 'LuMoon', category: 'General', label: 'Moon' },
+const PREVIEW_COUNT = 12;
+
+const names = (list) => list.split(' ').map((name) => `Lu${name}`);
+
+/** Lucide line icons (react-icons/lu); the saved value is the export name. */
+const CATEGORIES = [
+    ['Default', names('Paperclip CloudUpload Copy Brush Pencil CircleHelp WalletCards BellOff Search Settings ThumbsDown Ban Layers Grid2X2 House Star Heart Flag Bookmark Tag Zap Sparkles Rocket Bug Eye Trash2 Link Filter Lock LockOpen')],
+    ['Arrows & Navigation', names('ArrowUp ArrowDown ArrowLeft ArrowRight ArrowUpLeft ArrowUpRight ArrowDownLeft ArrowDownRight ArrowUpFromLine ArrowDownToLine ArrowLeftFromLine ArrowRightFromLine ArrowUpDown ArrowLeftRight ChevronUp ChevronDown ChevronLeft ChevronRight RefreshCw RotateCcw Undo Redo Move Shuffle Repeat Compass Navigation Map MapPin Route')],
+    ['People & Users', names('User Users UserRound UsersRound UserCheck UserX UserPlus UserMinus UserCog UserSearch CircleUser Contact IdCard Handshake Baby PersonStanding Accessibility HardHat')],
+    ['Communication', names('Mail MailOpen Send Inbox MessageCircle MessageSquare MessagesSquare Phone PhoneCall PhoneIncoming PhoneOutgoing Video Camera Mic Headphones Megaphone Bell BellRing AtSign Wifi Radio Rss Share2 Globe')],
+    ['Files & Documents', names('File FileText FileCheck FilePlus FileX FileSearch FileSpreadsheet Folder FolderOpen Clipboard ClipboardList ClipboardCheck Book BookOpen Notebook Newspaper Archive Printer Signature Stamp Image Download Upload Save')],
+    ['Time & Calendar', names('Calendar CalendarDays CalendarCheck CalendarClock CalendarPlus CalendarX Clock AlarmClock Timer Hourglass History Watch Sun Moon')],
+    ['Maritime & Transport', names('Anchor Ship ShipWheel Sailboat LifeBuoy Waves Warehouse TowerControl Container Package PackageCheck Forklift Truck Car Bus TrainFront Plane PlaneTakeoff PlaneLanding Fuel Construction Wrench Hammer Factory')],
+    ['Business & Finance', names('Briefcase Building Building2 Landmark Store ShoppingCart ShoppingBag CreditCard Wallet Banknote Coins DollarSign Receipt Calculator ChartBar ChartLine ChartPie TrendingUp TrendingDown Target Award Trophy Scale Percent')],
+    ['Status & Warning', names('Check CircleCheck X CircleX Plus CirclePlus Minus CircleMinus Info TriangleAlert CircleAlert OctagonAlert Shield ShieldCheck ShieldAlert Siren Flame ThumbsUp Activity Loader Pause Play')],
+    ['All icons', Object.keys(LuIcons)],
 ];
 
-const normalize = (s) => s.toLowerCase();
+const ALL_KEYS = [...new Set(CATEGORIES.flatMap(([, keys]) => keys))];
+
+const toLabel = (key) => key.slice(2).replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase();
 
 /**
- * Floating icon picker: filter input, scrollable grid, keyboard-accessible buttons.
+ * Floating icon picker: filter across the whole set, or browse categories with "Show all".
  */
 const IconPicker = ({ isOpen, selectedIconKey, onSelect }) => {
     const [filter, setFilter] = useState('');
-
-    const filtered = useMemo(() => {
-        const q = filter.trim();
-        if (!q) return ICON_PICKER_OPTIONS;
-        const n = normalize(q);
-        return ICON_PICKER_OPTIONS.filter(
-            (opt) =>
-                normalize(opt.key).includes(n) ||
-                normalize(opt.label).includes(n) ||
-                normalize(opt.category).includes(n)
-        );
-    }, [filter]);
+    const [openCategory, setOpenCategory] = useState(null);
 
     if (!isOpen) return null;
 
+    const query = filter.trim().toLowerCase().replace(/\s+/g, '');
+    const sections = query
+        ? [['Results', ALL_KEYS.filter((key) => key.slice(2).toLowerCase().includes(query))]]
+        : CATEGORIES;
+
     return (
-        <div className="icon-picker-popup" role="dialog" aria-label="Choose icon">
+        <div className="icon-picker-popup icon-picker-grouped" role="dialog" aria-label="Choose icon">
             <input
                 type="text"
                 className="icon-picker-filter"
@@ -110,29 +52,48 @@ const IconPicker = ({ isOpen, selectedIconKey, onSelect }) => {
                 onMouseDown={(e) => e.stopPropagation()}
             />
             <div className="icon-picker-scroll">
-                <div className="icon-picker-grid">
-                    {filtered.map((opt) => {
-                        const selected = selectedIconKey === opt.key;
-                        const tooltip = `${opt.category} — ${opt.label}`;
-                        return (
-                            <button
-                                key={opt.key}
-                                type="button"
-                                className={`icon-picker-item ${selected ? 'selected' : ''}`}
-                                onClick={() => {
-                                    onSelect(opt.key);
-                                    setFilter('');
-                                }}
-                                title={tooltip}
-                                aria-label={tooltip}
-                                aria-pressed={selected}
-                            >
-                                <DynamicIcon iconKey={opt.key} size={20} />
-                            </button>
-                        );
-                    })}
-                </div>
-                {filtered.length === 0 && (
+                {sections.map(([title, keys]) => {
+                    const expanded = Boolean(query) || openCategory === title;
+                    const previewCount = title === 'All icons' ? 0 : PREVIEW_COUNT;
+                    return (
+                        <section key={title}>
+                            <div className="icon-picker-section-header">
+                                <span>{title}</span>
+                                {!query && (
+                                    <button
+                                        type="button"
+                                        aria-expanded={expanded}
+                                        onClick={() => setOpenCategory(expanded ? null : title)}
+                                    >
+                                        {expanded ? 'Show less' : 'Show all'}
+                                    </button>
+                                )}
+                            </div>
+                            <div className="icon-picker-grid">
+                                {(expanded ? keys : keys.slice(0, previewCount)).map((key) => {
+                                    const selected = selectedIconKey === key;
+                                    return (
+                                        <button
+                                            key={key}
+                                            type="button"
+                                            className={`icon-picker-item ${selected ? 'selected' : ''}`}
+                                            onClick={() => {
+                                                onSelect(key);
+                                                setFilter('');
+                                            }}
+                                            title={toLabel(key)}
+                                            aria-label={toLabel(key)}
+                                            aria-pressed={selected}
+                                        >
+                                            <DynamicIcon iconKey={key} size={20} />
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        </section>
+                    );
+                })}
+                {query && sections[0][1].length === 0 && (
                     <div className="icon-picker-empty">No icons match your filter.</div>
                 )}
             </div>

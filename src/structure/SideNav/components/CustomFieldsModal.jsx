@@ -6,6 +6,7 @@ import PropTypes from 'prop-types';
 import NewCustomFieldModal from './NewCustomFieldModal';
 import DeleteConfirmationModal from '../../../components/DeleteConfirmationModal';
 import useCustomFieldReducer from '../../../store/CustomFieldReducer';
+import SettingsSidebar from '../../Header/SettingsSidebar';
 import '../../../design/scss/blockers-modal.scss';
 import '../../../design/scss/structure/side-nav/BlockersListModal.scss';
 import '../../../design/scss/structure/side-nav/CustomFieldsModal.scss';
@@ -172,6 +173,7 @@ const CustomFieldsModal = ({ show, onClose }) => {
         scrollable
         size="xl"
       >
+        <SettingsSidebar />
         <Modal.Header className="blockers-modal-header">
           <div className="blockers-modal-header-text">
             <Modal.Title className="blockers-modal-title">Custom Fields</Modal.Title>

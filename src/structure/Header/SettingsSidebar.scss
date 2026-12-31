@@ -1,0 +1,106 @@
+$sidebar-width: 240px;
+
+// Each Settings modal's box becomes a grid: its header spans the top, the sidebar sits under it on the left.
+:has(> .settings-sidebar) {
+  display: grid !important;
+  grid-template-columns: $sidebar-width minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.settings-sidebar ~ * {
+  grid-column: 2;
+  min-width: 0;
+  min-height: 0;
+}
+
+.settings-sidebar + * {
+  grid-column: 1 / -1;
+  grid-row: 1;
+}
+
+.settings-sidebar {
+  grid-column: 1;
+  grid-row: 2 / span 2;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px;
+  background: var(--surface-primary, #fff);
+  border-right: 1px solid rgba(15, 23, 42, 0.12);
+  text-align: left;
+
+  .settings-sidebar-title {
+    padding: 8px 8px 16px;
+    font-size: 15px;
+    white-space: nowrap;
+    font-weight: 700;
+  }
+
+  .settings-sidebar-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 8px;
+    border: 0;
+    border-radius: 20px;
+    background: transparent;
+    color: inherit;
+    font-size: 14px;
+    text-align: left;
+
+    &:hover,
+    &.is-active {
+      background: rgba(0, 54, 140, 0.1);
+    }
+  }
+
+  .settings-sidebar-subitem {
+    padding-left: 44px;
+  }
+
+  .settings-sidebar-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: #00368c;
+    color: #fff;
+  }
+
+  .settings-sidebar-chevron {
+    margin-left: auto;
+
+    &.is-open {
+      transform: rotate(180deg);
+    }
+  }
+}
+
+@media (max-width: 767px) {
+  :has(> .settings-sidebar) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr);
+  }
+
+  .settings-sidebar ~ * {
+    grid-column: 1;
+  }
+
+  .settings-sidebar {
+    grid-row: 2;
+    max-height: 30vh;
+    border-right: 0;
+    border-bottom: 1px solid rgba(15, 23, 42, 0.12);
+  }
+}
+
+// Switching sidebar items swaps modals; without this the backdrop fades in again each time.
+body:has(.settings-sidebar) {
+  .modal.fade,
+  .modal-backdrop.fade,
+  .modal.fade .modal-dialog {
+    transition: none !important;
+  }
+}

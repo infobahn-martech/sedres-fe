@@ -1833,7 +1833,8 @@ const SalesOrderList = ({
   const handleFieldChange = (orderId, field, value) => {
     const updatedList = salesOrderList.map((order) => {
       if (order.id !== orderId) return order;
-      const overrides = { [field]: value };
+      // priceEditable keeps the price input open once typing makes a 0 price non-zero.
+      const overrides = { [field]: value, ...(field === "unitPrice" ? { priceEditable: true } : {}) };
       return { ...order, ...overrides, totalAmount: calcRowTotal(order, overrides) };
     });
     handleChange("salesOrderList")({ target: { value: updatedList } });
@@ -1851,6 +1852,7 @@ const SalesOrderList = ({
       tax_percentage: parseFloat(String(order.taxCode ?? "0").replace(/%/g, "")) || 0,
       vendor_id: order.supplierCode || "",
       remarks: (order.remarks || "").trim(),
+      ...(order.priceEditable ? { unit_price: Math.max(0, parseFloat(order.unitPrice) || 0) } : {}),
     };
     try {
       await updateSalesOrderItemAmount(payload);
@@ -2970,7 +2972,21 @@ const SalesOrderList = ({
       {/* Unit Price */}
       <td>
         <div className="sales-order-table-cell">
-          {formatCurrencySAR(order.unitPrice || 0)}
+          {!readOnly && (order.priceEditable || !Number(order.unitPrice)) ? (
+            <input
+              type="number"
+              min="0"
+              step="0.01"
+              value={order.unitPrice ?? 0}
+              onChange={(e) => handleFieldChange(order.id, "unitPrice", e.target.value)}
+              onBlur={() => order.priceEditable && handleUpdateItemAmount(order)}
+              className="sales-order-qty-input"
+              style={cellStyle}
+              aria-label="Unit price"
+            />
+          ) : (
+            formatCurrencySAR(order.unitPrice || 0)
+          )}
         </div>
       </td>
 

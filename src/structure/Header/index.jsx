@@ -23,6 +23,7 @@ import CustomFieldsModal from '../SideNav/components/CustomFieldsModal';
 const CallTypeBuilderModal = lazy(() => import('../../pages/CallType/CallTypeBuilderModal'));
 const CustomTemplateListModal = lazy(() => import('../../pages/CustomTemplate/CustomTemplateListModal'));
 import ToolsMenu, { ToolModals } from './ToolsMenu';
+import { SettingsNavContext } from './settingsNavContext';
 import { useLayoutView } from '../../shared/context/LayoutViewContext';
 import { useThemeStore } from '../../store/themeStore';
 import useCardModalStore from '../../store/cardModalStore';
@@ -295,6 +296,7 @@ function Header({ onMenuToggle, mobileMenuOpen: externalMobileMenuOpen, activePo
   const handleCardManagementSubmenuClick = (item) => {
     setShowCardManagementSubmenu(false);
     setShowSettingsSubmenu(false);
+    setShowBusinessRulesModal(false);
     setShowBlockersModal(false);
     setShowStickersModal(false);
     setShowTagsModal(false);
@@ -303,6 +305,7 @@ function Header({ onMenuToggle, mobileMenuOpen: externalMobileMenuOpen, activePo
     setShowCallTypeBuilderModal(false);
     setShowTemplatesListModal(false);
 
+    if (item.modal === 'business rules') setShowBusinessRulesModal(true);
     if (item.modal === 'blockers') setShowBlockersModal(true);
     if (item.modal === 'stickers') setShowStickersModal(true);
     if (item.modal === 'tags') setShowTagsModal(true);
@@ -311,6 +314,16 @@ function Header({ onMenuToggle, mobileMenuOpen: externalMobileMenuOpen, activePo
     if (item.modal === 'templates') setShowCallTypeBuilderModal(true);
     if (item.modal === 'templates list') setShowTemplatesListModal(true);
   };
+
+  const activeSettingsModal = [
+    [showBusinessRulesModal, 'business rules'],
+    [showBlockersModal, 'blockers'],
+    [showStickersModal, 'stickers'],
+    [showTagsModal, 'tags'],
+    [showTypesModal, 'types'],
+    [showCustomFieldsModal, 'custom fields'],
+    [showTemplatesListModal, 'templates list'],
+  ].find(([isOpen]) => isOpen)?.[1];
 
   const handleUserCircleClick = () => {
     setShowUserDropdown(!showUserDropdown);
@@ -710,6 +723,9 @@ function Header({ onMenuToggle, mobileMenuOpen: externalMobileMenuOpen, activePo
         onClose={() => setShowDocumentsModal(false)}
       />}
 
+      <SettingsNavContext.Provider
+        value={{ active: activeSettingsModal, items: cardManagementSubmenu, onSelect: handleCardManagementSubmenuClick }}
+      >
       {/* Settings: Business Rules Modal */}
       {!!showBusinessRulesModal && (
         <BusinessRulesModal show={showBusinessRulesModal} onClose={() => setShowBusinessRulesModal(false)} />
@@ -751,6 +767,7 @@ function Header({ onMenuToggle, mobileMenuOpen: externalMobileMenuOpen, activePo
           </Suspense>
         </ModalErrorBoundary>
       )}
+      </SettingsNavContext.Provider>
 
       {/* Tools Modals */}
       <ToolModals activeTool={activeTool} onClose={() => setActiveTool(null)} />
