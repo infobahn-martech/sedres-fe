@@ -1291,8 +1291,6 @@ function Husbandry({
             card={card}
             onLaunchHireSaved={handleLaunchHireSaved}
             onRequestCountChange={handleLaunchHireRequestCount}
-            onGoToCrew={handleGoToCrewTab}
-            crewUploadMode={crewServiceFromOverview}
           />
         );
       case CREW_MANAGEMENT_SUBTABS.HOTEL:
