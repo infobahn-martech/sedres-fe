@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
+import { format, isValid } from "date-fns";
 import GroupSettingsIcon from "@/assets/images/cv.png";
 import { notify } from "@/components/Toaster";
 import { FormSection, FormField, FormSelect, FormGroup, PremiumCardHeader, ReactQuillEditor } from "./Husbandry.components";
@@ -29,12 +30,32 @@ const DRAFT_FIELDS = {
   launchHireDescription: "",
 };
 
+const SERVICE_TYPE_LABELS = { crew_change: "Crew Change", crew_immigration_batch: "Crew Immigration" };
+
+const formatBookingDateTime = (raw) => {
+  const date = raw ? new Date(String(raw).replace(" ", "T")) : null;
+  return date && isValid(date) ? format(date, "dd/MM/yyyy hh:mm a") : raw;
+};
+
+// Crew change rows carry sign_on/sign_off lists, immigration rows carry batches.
+const summarizeCrew = (r) => {
+  if (r?.sign_on || r?.sign_off) return `${r.sign_on?.length ?? 0} on / ${r.sign_off?.length ?? 0} off`;
+  if (r?.batches?.length) return `${r.batches.length} ${r.batches.length === 1 ? "batch" : "batches"}`;
+  return "";
+};
+
+// Fields of launch_hire/get_launchhire_bookings_by_call rows.
 const LAUNCH_HIRE_REQUEST_COLUMNS = [
-  { key: "location", header: "Location", accessor: (r) => r?.location },
-  { key: "type_of_service", header: "Type of Service", accessor: (r) => r?.type_of_service ?? r?.service_type },
+  { key: "type_of_service", header: "Type of Service", accessor: (r) => SERVICE_TYPE_LABELS[r?.item_type] ?? r?.item_type },
   { key: "status", header: "Status", accessor: (r) => r?.status, type: "status" },
-  { key: "requested_date", header: "Requested", accessor: (r) => r?.created_date, type: "date" },
-  { key: "document", header: "Document", accessor: (r) => r?.document_url, type: "document" },
+  { key: "location", header: "Location", accessor: (r) => r?.location },
+  { key: "booking_datetime", header: "Booking Date", accessor: (r) => formatBookingDateTime(r?.booking_datetime) },
+  { key: "billing_entity", header: "Billing Entity", accessor: (r) => r?.billing_entity?.billing_entity },
+  { key: "vessel", header: "Vessel", accessor: (r) => r?.vessel?.vessel_name },
+  { key: "operator", header: "Operator", accessor: (r) => r?.operator?.name },
+  { key: "captain", header: "Captain", accessor: (r) => r?.captain?.captain_name },
+  { key: "taxi_boat", header: "Taxi Boat", accessor: (r) => r?.fleet?.taxi_boat_name },
+  { key: "crew", header: "Crew", accessor: summarizeCrew },
 ];
 
 const fileToAttachment = (file) => ({ name: file.name, file, size: file.size, type: file.type });
@@ -87,11 +108,6 @@ const LaunchHireContent = ({
     resetDraft();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  const launchHireRequestRows = launchHireRequests.map((row) => ({
-    ...row,
-    document_url: row?.request_email_url || row?.documents?.[0]?.file_url || "",
-  }));
 
   const setRequestEmailFromFiles = (files) => {
     const raw = Array.from(files || []);
@@ -331,9 +347,10 @@ const LaunchHireContent = ({
                 title="Launch Hire requests"
                 subtitle="All launch hire bookings for this job"
                 icon="list"
-                requests={launchHireRequestRows}
+                requests={launchHireRequests}
                 loading={isLoadingRequests}
                 columns={LAUNCH_HIRE_REQUEST_COLUMNS}
+                getRowId={(r) => r?.launch_hire_booking_id}
                 serviceType="LAUNCH_HIRE"
                 emptyMessage="No launch hire requests found"
                 accent={LAUNCH_HIRE_ACCENT}

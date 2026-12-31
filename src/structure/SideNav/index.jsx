@@ -55,7 +55,7 @@ import { useKanbanSidebarBridge } from '../../store/kanbanSidebarBridge';
 import useKanbanCardViewStore, { CARD_VIEW_LEVELS } from '../../store/kanbanCardViewStore';
 import { ROUTE_PATHS } from '../../router/paths';
 import { hasKanbanFullSidebar } from '../../shared/helpers/restrictedBoardUser';
-import { isMasterMenuAllowed, filterMasterSubMenus } from '../../shared/helpers/roleMasterMenuAccess';
+import { isMasterMenuAllowed, filterMasterSubMenus, isMenuGrantedByRole } from '../../shared/helpers/roleMasterMenuAccess';
 import usePermissions from '../../shared/hooks/usePermissions';
 import { PERMISSION_MODULES, PERMISSION_SUBMODULES, PERMISSION_ACTIONS, MWP_TAB_PERMISSIONS } from '../../shared/constants/permissions';
 import { ROLES, hasRole } from '../../shared/constants/roles';
@@ -1170,7 +1170,9 @@ function SideNav({ isMobileMenuOpen, onCloseMobileMenu, activePortal = null }) {
               // Filtered at render time: menuState is a mount-time snapshot.
               .map((e) => {
                 if (e.menu !== 'MWP Management') return e;
-                const subMenus = e.subMenus.filter((s) => hasPermission(MWP_TAB_PERMISSIONS[s.tab]));
+                const subMenus = isMenuGrantedByRole(userProfile, e.menu)
+                  ? e.subMenus
+                  : e.subMenus.filter((s) => hasPermission(MWP_TAB_PERMISSIONS[s.tab]));
                 return { ...e, subMenus, hasPermission: subMenus.length > 0 };
               })
               .filter((e) => e.hasPermission === true)
