@@ -254,6 +254,112 @@
 }
 
 @media ($sm-767) {
+    // Shows the table section right under the header.
+    .portal-dashboard--table-first {
+        display: flex;
+        flex-direction: column;
+
+        .dashboard-header {
+            order: -2;
+            display: block;
+            padding: 16px 18px;
+            border-radius: 16px;
+            background: linear-gradient(135deg, #00368c, #2a6fd6);
+            box-shadow: 0 8px 20px rgba(0, 54, 140, 0.22);
+
+            .dashboard-title {
+                margin: 0 0 4px;
+                font-size: 20px;
+                color: #fff;
+            }
+
+            .dashboard-subtitle {
+                margin: 0;
+                font-size: 13px;
+                color: rgba(255, 255, 255, 0.82);
+            }
+        }
+
+        // Delivery Status stays two per row, even below 480px.
+        .vendor-invoice-status-cards {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 10px;
+        }
+
+        .portal-dashboard__table {
+            order: -1;
+
+            // Each row becomes a card with "label: value" lines, so nothing scrolls sideways.
+            .vendor-table {
+                display: block;
+
+                thead {
+                    display: none;
+                }
+
+                tbody,
+                tr,
+                td {
+                    display: block;
+                }
+
+                tbody tr {
+                    position: relative;
+                    border-bottom: 1px solid var(--border-primary);
+
+                    &:last-child {
+                        border-bottom: none;
+                    }
+                }
+
+                tbody td {
+                    border-bottom: none;
+                }
+
+                tbody td[data-label] {
+                    display: flex;
+                    justify-content: space-between;
+                    gap: 12px;
+                    padding: 6px 14px;
+                    text-align: right;
+                    overflow-wrap: anywhere;
+
+                    &::before {
+                        content: attr(data-label);
+                        flex-shrink: 0;
+                        font-weight: 600;
+                        color: var(--text-secondary);
+                        text-align: left;
+                    }
+                }
+
+                // First line leaves room for the expand arrow.
+                tbody td.vendor-table__expand-col + td {
+                    padding: 14px 44px 6px 14px;
+                }
+
+                tbody td.vendor-table__expand-col {
+                    position: absolute;
+                    top: 2px;
+                    right: 0;
+                    width: auto;
+                }
+
+                tbody tr.vendor-table__expanded-row td {
+                    padding: 0;
+                }
+            }
+
+            .vendor-table__expanded-content {
+                padding: 12px;
+            }
+
+            .trip-details__tiles {
+                grid-template-columns: 1fr;
+            }
+        }
+    }
+
     .portal-dashboard {
         .dashboard-header {
             margin-bottom: 20px;

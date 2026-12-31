@@ -305,6 +305,82 @@ function Notes({ card }) {
         <div className="cardform-body cardform-body--feed-tab">
             <div className="notes-tab">
                 <div className="notes-tab-layout">
+                    <section className="notes-tab-list" aria-label="Notes">
+                        <div className="notes-tab-panel">
+                            <div className="notes-tab-list-header">
+                                <p className="notes-tab-list-title">Notes</p>
+                                {hasNotes ? (
+                                    <span className="notes-tab-list-count">{notes.length}</span>
+                                ) : null}
+                            </div>
+                            <div className="notes-tab-list-scroll">
+                                {isNotesLoading ? (
+                                    <div className="notes-tab-empty">
+                                        <p>Loading notes...</p>
+                                    </div>
+                                ) : !hasNotes ? (
+                                    <div className="notes-tab-empty">
+                                        <FiFileText size={28} />
+                                        <p>No notes added yet.</p>
+                                    </div>
+                                ) : (
+                                    <ul className="notes-tab-list-items">
+                                        {notes.map((note, index) => (
+                                            <li
+                                                className={`notes-tab-note-card${editingNoteId === note.id ? " notes-tab-note-card--editing" : ""}`}
+                                                key={note.id ?? index}
+                                            >
+                                                <div
+                                                    className="notes-tab-note-avatar"
+                                                    style={{ background: getAvatarColor(note.userName) }}
+                                                >
+                                                    {getInitial(note.userName)}
+                                                </div>
+                                                <div className="notes-tab-note-content">
+                                                    <div className="notes-tab-note-header">
+                                                        {note.userName ? (
+                                                            <p className="notes-tab-note-author">{note.userName}</p>
+                                                        ) : <span />}
+                                                        <div className="notes-tab-note-actions">
+                                                            <button
+                                                                type="button"
+                                                                className="notes-tab-icon-btn"
+                                                                onClick={() => handleEditOpen(note)}
+                                                                aria-label="Edit note"
+                                                                disabled={isSaving}
+                                                            >
+                                                                <FiEdit2 size={13} />
+                                                            </button>
+                                                            <button
+                                                                type="button"
+                                                                className="notes-tab-icon-btn notes-tab-icon-btn--danger"
+                                                                onClick={() => handleDeleteOpen(note)}
+                                                                aria-label="Delete note"
+                                                                disabled={isSaving}
+                                                            >
+                                                                <FiTrash2 size={13} />
+                                                            </button>
+                                                        </div>
+                                                    </div>
+                                                    <div
+                                                        className="notes-tab-note-body"
+                                                        dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(note.content) }}
+                                                    />
+                                                    {note.updated_date || note.created_date ? (
+                                                        <p className="notes-tab-note-time">
+                                                            <FiClock size={11} />
+                                                            {note.updated_date ?? note.created_date}
+                                                        </p>
+                                                    ) : null}
+                                                </div>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                )}
+                            </div>
+                        </div>
+                    </section>
+
                     <section className="notes-tab-editor" aria-label="Write a note">
                         <div className={`notes-tab-panel notes-tab-panel--editor${editingNoteId ? " is-editing" : ""}`}>
                             <div className="notes-tab-editor-body">
@@ -409,82 +485,6 @@ function Notes({ card }) {
                                             : (isSaving ? "Saving..." : "Save note")}
                                     </button>
                                 </div>
-                            </div>
-                        </div>
-                    </section>
-
-                    <section className="notes-tab-list" aria-label="Notes">
-                        <div className="notes-tab-panel">
-                            <div className="notes-tab-list-header">
-                                <p className="notes-tab-list-title">Notes</p>
-                                {hasNotes ? (
-                                    <span className="notes-tab-list-count">{notes.length}</span>
-                                ) : null}
-                            </div>
-                            <div className="notes-tab-list-scroll">
-                                {isNotesLoading ? (
-                                    <div className="notes-tab-empty">
-                                        <p>Loading notes...</p>
-                                    </div>
-                                ) : !hasNotes ? (
-                                    <div className="notes-tab-empty">
-                                        <FiFileText size={28} />
-                                        <p>No notes added yet.</p>
-                                    </div>
-                                ) : (
-                                    <ul className="notes-tab-list-items">
-                                        {notes.map((note, index) => (
-                                            <li
-                                                className={`notes-tab-note-card${editingNoteId === note.id ? " notes-tab-note-card--editing" : ""}`}
-                                                key={note.id ?? index}
-                                            >
-                                                <div
-                                                    className="notes-tab-note-avatar"
-                                                    style={{ background: getAvatarColor(note.userName) }}
-                                                >
-                                                    {getInitial(note.userName)}
-                                                </div>
-                                                <div className="notes-tab-note-content">
-                                                    <div className="notes-tab-note-header">
-                                                        {note.userName ? (
-                                                            <p className="notes-tab-note-author">{note.userName}</p>
-                                                        ) : <span />}
-                                                        <div className="notes-tab-note-actions">
-                                                            <button
-                                                                type="button"
-                                                                className="notes-tab-icon-btn"
-                                                                onClick={() => handleEditOpen(note)}
-                                                                aria-label="Edit note"
-                                                                disabled={isSaving}
-                                                            >
-                                                                <FiEdit2 size={13} />
-                                                            </button>
-                                                            <button
-                                                                type="button"
-                                                                className="notes-tab-icon-btn notes-tab-icon-btn--danger"
-                                                                onClick={() => handleDeleteOpen(note)}
-                                                                aria-label="Delete note"
-                                                                disabled={isSaving}
-                                                            >
-                                                                <FiTrash2 size={13} />
-                                                            </button>
-                                                        </div>
-                                                    </div>
-                                                    <div
-                                                        className="notes-tab-note-body"
-                                                        dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(note.content) }}
-                                                    />
-                                                    {note.updated_date || note.created_date ? (
-                                                        <p className="notes-tab-note-time">
-                                                            <FiClock size={11} />
-                                                            {note.updated_date ?? note.created_date}
-                                                        </p>
-                                                    ) : null}
-                                                </div>
-                                            </li>
-                                        ))}
-                                    </ul>
-                                )}
                             </div>
                         </div>
                     </section>

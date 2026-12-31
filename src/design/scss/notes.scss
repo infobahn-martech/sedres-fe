@@ -230,6 +230,16 @@
   }
 }
 
+/* The composer sits at the bottom, so the @mention list opens upwards, over the list. */
+.notes-tab-panel.notes-tab-panel--editor {
+  overflow: visible;
+}
+
+.notes-tab-panel--editor .notes-tab-mention-dropdown {
+  top: auto;
+  bottom: 100%;
+}
+
 .notes-tab-mention-status {
   margin: 0;
   padding: 10px 14px;
