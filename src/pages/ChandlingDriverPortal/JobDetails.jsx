@@ -98,24 +98,15 @@ const UndoStep = ({ row, onClose }) => {
     );
 };
 
-// Client order: Ready for Loading is shown before Arrived at Loading Bay.
-const stepRank = ({ step }) => (/ready.*loading/i.test(step) ? 0 : /arrived.*loading/i.test(step) ? 1 : 2);
-
 const JobDetails = ({ row }) => {
     const { isSavingStep, updateDeliveryStep } = useChandlingDriverDashboardReducer();
     const [isUndoing, setIsUndoing] = useState(false);
-    const steps = row.steps.toSorted((a, b) => stepRank(a) - stepRank(b));
-    // Falls back to the backend's next_step if it rejects our order, so the driver is never stuck.
-    const [isOrderRejected, setIsOrderRejected] = useState(false);
-    const nextStep = isOrderRejected ? row.nextStep : row.nextStep && steps.find(({ datetime }) => !datetime)?.step;
     // Only the latest tapped step can be undone, so the undo icon sits on that card.
-    const lastTappedStep = steps.findLast(({ datetime }) => datetime)?.step;
+    const lastTappedStep = row.steps.findLast(({ datetime }) => datetime)?.step;
 
     const handleNextStep = async () => {
-        if (await updateDeliveryStep({ card_id: row.cardId, driver_status: nextStep }, row.driverId)) {
+        if (await updateDeliveryStep({ card_id: row.cardId, driver_status: row.nextStep }, row.driverId)) {
             notify('Status updated', 'success');
-        } else if (nextStep !== row.nextStep) {
-            setIsOrderRejected(true);
         }
     };
     const [editing, setEditing] = useState(null); // step name
@@ -124,7 +115,7 @@ const JobDetails = ({ row }) => {
     return (
         <div className="trip-details">
             <div className="trip-details__tiles">
-                {steps.map(({ step, datetime }) => (
+                {row.steps.map(({ step, datetime }) => (
                     <Tile
                         key={step}
                         label={step}
@@ -142,7 +133,7 @@ const JobDetails = ({ row }) => {
                                     </button>
                                 )}
                             </div>
-                        ) : step === nextStep && (
+                        ) : step === row.nextStep && (
                             // stretched-link makes the whole card clickable.
                             <button type="button" className="btn btn-link btn-sm p-0 ms-auto stretched-link" onClick={handleNextStep} disabled={isSavingStep} aria-label={`Mark ${step}`}>
                                 <FiChevronRight />
