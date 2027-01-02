@@ -129,22 +129,23 @@ ApiCardBlockerBadge.propTypes = {
 };
 
 /** Centered row below the entity logo: dynamic Fi/Lu icon from API `stickerIcon`. */
-function ApiCardStickerBadge({ card }) {
+function ApiCardStickerBadge({ card, inline = false }) {
   const IconComponent = resolveIconComponentStrict(card.stickerIcon);
 
   if (!IconComponent) return null;
 
-  return (
-    <div className="card-api-sticker-row" title={card.stickerName}>
-      <span
-        className="card-api-sticker-badge"
-        style={{ backgroundColor: card.stickerColor || "#2563eb" }}
-        aria-hidden
-      >
-        <IconComponent size={14} color="#fff" />
-      </span>
-    </div>
+  const badge = (
+    <span
+      className="card-api-sticker-badge"
+      style={{ backgroundColor: card.stickerColor || "#2563eb" }}
+      title={card.stickerName}
+      aria-hidden
+    >
+      <IconComponent size={14} color="#fff" />
+    </span>
   );
+
+  return inline ? badge : <div className="card-api-sticker-row">{badge}</div>;
 }
 
 ApiCardStickerBadge.propTypes = {
@@ -153,6 +154,7 @@ ApiCardStickerBadge.propTypes = {
     stickerColor: PropTypes.string,
     stickerName: PropTypes.string,
   }).isRequired,
+  inline: PropTypes.bool,
 };
 
 /** API `tag_name` with a price-tag icon in `tag_color`; near-white colours keep the text colour so the icon stays visible. */
@@ -1119,6 +1121,7 @@ function ApiKanbanCardShrunk({ card, setSelectedCard }) {
   return (
     <div className="card-content-compact card-content-compact--api">
       {card.cardTypeIcon && <ApiCardTypeIcon card={card} />}
+      <ApiCardStickerBadge card={card} />
       <div className="card-api-title-row card-api-title-row--compact">
         <div
           className="card-title-compact card-title-compact--api card-api-title-text"
@@ -1261,6 +1264,7 @@ function CardCompactRow({ card, setSelectedCard, selectToggle = null }) {
       >
         {displayTitle}
       </span>
+      <ApiCardStickerBadge card={card} inline />
       <ApiCardUserAvatars card={card} />
       {selectToggle}
     </div>

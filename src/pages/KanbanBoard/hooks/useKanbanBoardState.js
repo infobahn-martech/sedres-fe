@@ -359,6 +359,10 @@ export default function useKanbanBoardState(selectedBoardId) {
       sticker_name: meta.name,
       sticker_color_code: meta.color_code,
       sticker_icon_name: meta.icon_name,
+      // CardItem draws the badge from these keys.
+      stickerName: meta.name,
+      stickerColor: meta.color_code,
+      stickerIcon: meta.icon_name,
     };
     setWorkflows((prev) =>
       prev.map((wf) => {
