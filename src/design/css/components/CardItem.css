@@ -2141,6 +2141,21 @@
 
 .card-api-child-link svg {
   flex-shrink: 0;
+  stroke-width: 3;
+}
+
+/* Card icons were too faint to see. Light theme only (darkening would hide them on dark cards);
+   filter keeps each icon's own stage / tag colour, which is set inline. */
+.kanban-card--api:not(.kanban-card-dark):not([data-theme="dark"] *)
+  :is(.card-api-child-link, .card-api-tag, .card-api-secondary, .card-api-docs-line, .card-api-task-flow, .card-api-sales-order-copy) svg {
+  filter: brightness(0.7) saturate(1.3);
+  stroke-width: 3;
+}
+
+.kanban-card--api:not(.kanban-card-dark):not([data-theme="dark"] *)
+  .card-api-count-badge--service:not(:hover) .card-api-count-badge-icon {
+  background: rgba(15, 118, 110, 0.18);
+  color: #0f5f59;
 }
 
 .card-api-child-link-title {
