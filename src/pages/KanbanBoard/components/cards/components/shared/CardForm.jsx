@@ -2456,6 +2456,13 @@ function CardForm({
       meta.color = String(snapColor).trim();
     }
 
+    // type/tag/blocker/sticker in get_call_detail belong to the call's main card: use them only for that card
+    const openedCardId = String(card?.card_id ?? card?.id ?? "").trim();
+    const snapCardId = String(snap.kanban_card_id ?? "").trim();
+    if (openedCardId && snapCardId && openedCardId !== snapCardId) {
+      return Object.keys(meta).length ? meta : null;
+    }
+
     const ct = snap.card_type;
     if (ct && typeof ct === "object") {
       if (ct.card_type_id != null) meta.card_type_id = ct.card_type_id;
@@ -2499,7 +2506,7 @@ function CardForm({
     }
 
     return Object.keys(meta).length ? meta : null;
-  }, [callDetailSnapshot]);
+  }, [callDetailSnapshot, card?.card_id, card?.id]);
 
   // Card passed to the TopBar: card management metadata from the call detail
   // seeds the selection, while live card values (e.g. after a picker edit) win.
