@@ -1839,6 +1839,7 @@ const renderTabContent = (
           editable
           boardId={boardId}
           cardColor={card?.color}
+          cardId={card?.id}
         />
       );
     }

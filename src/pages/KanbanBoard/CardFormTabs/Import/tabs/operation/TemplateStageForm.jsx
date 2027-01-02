@@ -273,6 +273,7 @@ function TemplateStageForm({
   canDeleteTimeObject = true,
   narrowColumn = false,
   onDirtyChange,
+  footer = null,
 }) {
   // A SABER / Weather Forecast change re-requests get_call_detail with those values; its response
   // ({ detail, stage }) then drives this stage's fields, values and email template until the shared
@@ -1339,6 +1340,7 @@ function TemplateStageForm({
                   canAdd={canAddTimeObject}
                   canDelete={canDeleteTimeObject}
                 />
+                {footer}
               </OperationFormCard>
               {showEmailPreview && (
                 <OperationFormCard className="operation-email-column">
@@ -1392,6 +1394,7 @@ TemplateStageForm.propTypes = {
   canDeleteTimeObject: PropTypes.bool,
   narrowColumn: PropTypes.bool,
   onDirtyChange: PropTypes.func,
+  footer: PropTypes.node,
 };
 
 export default TemplateStageForm;

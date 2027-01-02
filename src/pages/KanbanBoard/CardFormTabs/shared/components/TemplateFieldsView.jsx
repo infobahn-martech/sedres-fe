@@ -16,6 +16,7 @@ import {
   normalizeTemplateTabs,
   sortTemplateFields,
 } from "../utils/callDetailTemplate";
+import { DeliveryTimeline } from "@/pages/KanbanBoard/components/delivery/DeliveryTimes";
 import useDependentFieldOptions from "../hooks/useDependentFieldOptions";
 
 const openFile = (url) => {
@@ -97,7 +98,7 @@ const UNAVAILABLE_TEXT = "This section isn't available in this version of the ap
 // configured fields read-only, or an explanatory empty state. A tab with subtabs gets the
 // same side menu as Operation, one subtab at a time. With `editable`, Chandling boards get
 // the auto-saving stage form instead; every other workspace stays read-only.
-export function TemplateTabPanel({ tab, detail, editable = false, boardId, cardColor }) {
+export function TemplateTabPanel({ tab, detail, editable = false, boardId, cardColor, cardId }) {
   const sharedCall = useContext(CallDetailContext);
   const [isChandling, setIsChandling] = useState(false);
   useEffect(() => {
@@ -121,6 +122,7 @@ export function TemplateTabPanel({ tab, detail, editable = false, boardId, cardC
   const active = sections.find((section) => section.id === pickedId) ?? sections[0] ?? tab;
 
   const canEdit = editable && isChandling && Boolean(sharedCall?.callId) && Boolean(active.fields?.length);
+  const timeline = /logistic/i.test(`${tab.label} ${active.label}`) ? <DeliveryTimeline cardId={cardId} /> : null;
   const body = canEdit ? (
     <TemplateStageForm
       key={`${sharedCall.callId}:${active.tabId}`}
@@ -134,6 +136,7 @@ export function TemplateTabPanel({ tab, detail, editable = false, boardId, cardC
       canAddTimeObject={false}
       canDeleteTimeObject={false}
       narrowColumn
+      footer={timeline}
     />
   ) : (
     <div className="cardform-body card-form-panel general-tab-body general-tab-body--view-mode">
@@ -145,6 +148,7 @@ export function TemplateTabPanel({ tab, detail, editable = false, boardId, cardC
             <span className="detail-row-empty">{UNAVAILABLE_TEXT}</span>
           </DetailBox>
         )}
+        {timeline}
       </div>
     </div>
   );
@@ -166,6 +170,7 @@ TemplateTabPanel.propTypes = {
   editable: PropTypes.bool,
   boardId: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
   cardColor: PropTypes.string,
+  cardId: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
   tab: PropTypes.shape({
     id: PropTypes.string,
     label: PropTypes.string,

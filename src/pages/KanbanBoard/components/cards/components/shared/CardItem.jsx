@@ -11,6 +11,7 @@ import "@/design/scss/pages/kanban-board/signatureCheck.scss";
 import { Tooltip } from "react-tooltip";
 import "@/design/css/components/CardItem.css";
 import CardMoreMenu from "./CardMoreMenu";
+import { CardStepTime } from "../../../delivery/DeliveryTimes";
 // Company logos
 import saudimarcapLogo from "@/assets/images/saudimarcap.png";
 import saipemLogo from "@/assets/images/saipem.png";
@@ -1153,6 +1154,7 @@ function ApiKanbanCardFull({
   cardsById,
   transportOnlyIcons = false,
   showInvoiceDownload = false,
+  columnTitle = "",
 }) {
   // Full card: card name is the primary title (vessel name moves to the top row).
   const displayTitle = hasText(card.title)
@@ -1219,6 +1221,7 @@ function ApiKanbanCardFull({
             </span>
           </p>
         ) : null}
+        <CardStepTime cardId={card.id} columnTitle={columnTitle} />
         <ApiCardTaskDocs card={card} />
       </div>
 
@@ -1532,6 +1535,7 @@ function CardItem({
                 cardsById={cardsById}
                 transportOnlyIcons={isTransportCoordinatorWorkflow}
                 showInvoiceDownload={isDaBoardCard}
+                columnTitle={columnTitle}
               />
             )
           ) : isShrunk ? (
