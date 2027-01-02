@@ -44,8 +44,8 @@ function ChandlingDriverDashboard() {
             statusCards={[
                 { label: 'Active', value: count('active'), statusClass: 'status-pending' },
                 { label: 'Assigned', value: count('assigned'), statusClass: 'status-approved' },
-                { label: 'Arrived at Loading Bay', value: count('arrived_at_loading_bay'), statusClass: 'status-pending' },
                 { label: 'Ready for Loading', value: count('ready_for_loading'), statusClass: 'status-pending' },
+                { label: 'Arrived at Loading Bay', value: count('arrived_at_loading_bay'), statusClass: 'status-pending' },
                 { label: 'Truck Departed', value: count('truck_departed'), statusClass: 'status-pending' },
                 { label: 'Truck at Port', value: count('truck_at_port'), statusClass: 'status-pending' },
                 { label: 'Delivered', value: count('delivered'), statusClass: 'status-completed' },
