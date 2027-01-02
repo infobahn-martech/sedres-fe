@@ -36,6 +36,35 @@ const RefreshGateway = axios.create({
   timeout: 30000,
 });
 
+/* Saves/moves (any non-GET request): lets a background board refresh skip or drop a read that would undo them. */
+let pendingWrites = 0;
+let startedWrites = 0;
+const isWrite = (config) => Boolean(config) && String(config.method).toLowerCase() !== "get";
+const endWrite = (config) => {
+  if (isWrite(config)) pendingWrites -= 1;
+};
+export const hasPendingWrite = () => pendingWrites > 0;
+export const getWriteCount = () => startedWrites;
+
+Gateway.interceptors.request.use((config) => {
+  if (isWrite(config)) {
+    pendingWrites += 1;
+    startedWrites += 1;
+  }
+  return config;
+});
+// Registered before the 401 handler, so a retried request is counted out once per attempt.
+Gateway.interceptors.response.use(
+  (response) => {
+    endWrite(response.config);
+    return response;
+  },
+  (error) => {
+    endWrite(error?.config);
+    return Promise.reject(error);
+  }
+);
+
 // ✅ Attach token
 Gateway.interceptors.request.use(
   (config) => {

@@ -11,10 +11,19 @@ import {
 import useWorkSpaceReducer from "../../../store/WorkSpaceReducer";
 import kanbanBoardService from "../../../services/kanbanBoardService";
 import daService from "../../../services/daService";
+import { getWriteCount, hasPendingWrite } from "../../../gateway/gateway";
 import useBatchMoveStore from "../../../store/batchMoveStore";
 import { findWorkflowByCardId } from "../utils/boardHelpers";
 import { reorderWorkflowsByPinState } from "../utils/workflowHelpers";
 import { DEFAULT_CARD_SCOPE } from "../utils/cardScopeFilter";
+
+const AUTO_REFRESH_MS = 30000;
+
+/* Not a moment to replace the board: tab hidden, a save/move still running, or a card being dragged. */
+const isBoardBusy = () =>
+  document.visibilityState !== "visible" ||
+  hasPendingWrite() ||
+  Boolean(document.querySelector(".kanban-card.dragging"));
 
 const isOperatorBoardId = (id) => String(id ?? "").toLowerCase() === "operator";
 
@@ -134,7 +143,8 @@ export default function useKanbanBoardState(selectedBoardId) {
   );
 
   // silent: no loader, and a failure keeps the board already on screen.
-  const refetchBoard = useCallback(async ({ silent } = {}) => {
+  // isStale: drops the response if the board must no longer be replaced with it.
+  const refetchBoard = useCallback(async ({ silent, isStale } = {}) => {
     if (!selectedBoardId || isOperatorBoardId(selectedBoardId)) return;
     if (!silent) {
       setBoardLoading(true);
@@ -145,7 +155,7 @@ export default function useKanbanBoardState(selectedBoardId) {
         selectedBoardId,
         cardScopeRef.current
       );
-      if (boardIdRef.current !== selectedBoardId) return;
+      if (boardIdRef.current !== selectedBoardId || isStale?.()) return;
       loadBatches(selectedBoardId);
       setWorkflows(mapped);
       setBoardBackground(extractFullBoardBackground(payload));
@@ -224,6 +234,34 @@ export default function useKanbanBoardState(selectedBoardId) {
       cancelled = true;
     };
   }, [selectedBoardId]);
+
+  /* Picks up other users' changes (e.g. linked child cards on another board). Paused while a card form
+     is open so typed values stay; closing the form already re-reads the board. */
+  const isCardOpen = Boolean(selectedCard);
+  useEffect(() => {
+    if (!selectedBoardId || isCardOpen) return undefined;
+    let stopped = false;
+    let running = false;
+    const refresh = async () => {
+      if (running || isBoardBusy()) return;
+      running = true;
+      const writes = getWriteCount();
+      const scopes = cardScopeRef.current;
+      await refetchBoard({
+        silent: true,
+        isStale: () =>
+          stopped || isBoardBusy() || writes !== getWriteCount() || scopes !== cardScopeRef.current,
+      });
+      running = false;
+    };
+    const timer = setInterval(refresh, AUTO_REFRESH_MS);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [selectedBoardId, isCardOpen, refetchBoard]);
 
   useEffect(() => {
     const handleShowWorkspaces = () => setShowWorkspaces(true);
